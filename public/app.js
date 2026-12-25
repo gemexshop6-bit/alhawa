@@ -1463,6 +1463,7 @@ async function loadWallet() {
     topupPaused = !!pk.topupPaused || !pk.vodafone;
     if (topupPaused) {
       $('#vfLabel').textContent = 'الشحن متوقف مؤقتًا';
+      if ($('#pkgMethod')) $('#pkgMethod').style.display = 'none';
       $('#vfNumber').textContent = '—';
       $('#vfNumber').style.color = 'var(--dim)';
       $('#vfHint').textContent = 'الشحن هيرجع أول ما رقم التحويل يتظبط';
@@ -1471,6 +1472,7 @@ async function loadWallet() {
       if ($('#uploadBox')) { $('#uploadBox').style.opacity = '.45'; $('#uploadBox').style.pointerEvents = 'none'; }
     } else {
       $('#vfLabel').textContent = 'حوّل على رقم فودافون كاش';
+      if ($('#pkgMethod')) $('#pkgMethod').style.display = '';
       $('#vfNumber').textContent = pk.vodafone;
       $('#vfNumber').style.color = '';
       $('#vfHint').textContent = 'وبعدها ارفع صورة التحويل واكتب رقمك';
