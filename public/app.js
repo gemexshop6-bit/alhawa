@@ -207,14 +207,6 @@ function netErrHtml(btnId, msg) {
   </div>`;
 }
 function bindNetRetry(id, fn) { const b = document.getElementById(id); if (b) b.onclick = () => { b.textContent = 'بيحاول…'; b.disabled = true; fn(); }; }
-function bindOfflineBar() {
-  const bar = $('#offlineBar');
-  if (!bar) return;
-  const sync = () => { bar.style.display = navigator.onLine ? 'none' : 'block'; };
-  window.addEventListener('online', sync);
-  window.addEventListener('offline', sync);
-  sync();
-}
 
 async function loadRooms() {
   let rooms = [];
@@ -306,7 +298,7 @@ function bindSearch() {
     show('explore'); loadExplore();
   });
 }
-bindOfflineBar(); bindSearch();
+bindSearch();
 
 async function loadNotif() {
   try {
