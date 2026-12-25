@@ -1029,6 +1029,54 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 
+/* ---------- host tools: pinned comment, chat lock, banned words ---------- */
+function paintPinned() {
+  const p = roomMeta?.pinned;
+  const bar = $('#pinnedBar');
+  if (!bar) return;
+  if (!p) { bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  if ($('#pinnedTxt')) $('#pinnedTxt').textContent = p.name + ': ' + p.text;
+  if ($('#pinnedClear')) $('#pinnedClear').style.display = isHost ? 'block' : 'none';
+}
+function paintHostStrip() {
+  const strip = $('#hostStrip');
+  if (!strip) return;
+  if (!isHost) { strip.style.display = 'none'; return; }
+  strip.style.display = 'block';
+  const v = $('#roomViewers')?.textContent || '0';
+  const coins = roomMeta?.coins || 0;
+  if ($('#hostStats')) $('#hostStats').textContent = 'مشاهدين ' + v + ' · كسبت ' + coins + ' كوين في البث ده';
+  if ($('#hostLockChat')) $('#hostLockChat').textContent = roomMeta?.chatLocked ? 'فتح الشات' : 'قفل الشات';
+}
+async function hostMod(action, payload) {
+  try {
+    const r = await api('/api/rooms/' + roomId + '/moderate', { method: 'POST', body: JSON.stringify({ action, ...(payload || {}) }) });
+    if (action === 'pin' || action === 'unpin') { roomMeta.pinned = r.pinned || null; paintPinned(); toast(r.pinned ? 'التعليق اتثبت' : 'التثبيت اتشال'); }
+    if (action === 'lockChat') { roomMeta.chatLocked = !!r.chatLocked; paintHostStrip(); toast(r.chatLocked ? 'الشات اتقفل' : 'الشات اتفتح'); }
+    if (action === 'banword') { roomMeta.bannedWords = r.bannedWords || []; paintWords(); }
+    return r;
+  } catch (e) { toast('مش قادر أنفذ — جرّب تاني'); return null; }
+}
+if ($('#pinnedClear')) $('#pinnedClear').onclick = () => hostMod('unpin');
+if ($('#hostLockChat')) $('#hostLockChat').onclick = () => hostMod('lockChat', { value: !roomMeta?.chatLocked });
+function paintWords() {
+  const list = roomMeta?.bannedWords || [];
+  if (!$('#wordList')) return;
+  $('#wordList').innerHTML = list.length
+    ? list.map(w => `<span class="chip on" data-word="${esc(w)}" style="cursor:pointer">${esc(w)} ✕</span>`).join('')
+    : '<div class="sub" style="font-size:11px">مفيش كلمات محظورة</div>';
+  $$('#wordList [data-word]').forEach(el => el.onclick = async () => { await hostMod('banword', { word: el.dataset.word, remove: true }); });
+}
+if ($('#hostWords')) $('#hostWords').onclick = () => { paintWords(); $('#wordsSheet').classList.add('on'); };
+if ($('#wordsSheet')) $('#wordsSheet').onclick = e => { if (e.target.id === 'wordsSheet') e.currentTarget.classList.remove('on'); };
+if ($('#wordAdd')) $('#wordAdd').onclick = async () => {
+  const w = ($('#wordInput')?.value || '').trim();
+  if (!w) return toast('اكتب الكلمة الأول');
+  const r = await hostMod('banword', { word: w });
+  if (r) { $('#wordInput').value = ''; toast('الكلمة اتحظرت'); }
+};
+
 /* ---------- record your own stream (nothing is uploaded) ---------- */
 let srRecorder = null, srChunks = [], srTimer = null, srStartedAt = 0, srBlob = null, srExt = 'webm';
 
@@ -1552,6 +1600,8 @@ async function enterRoom(id, host) {
   }
   roomMeta = info?.room || null;
   if (roomMeta) recordWatch(roomMeta);
+  paintPinned();
+  paintHostStrip();
   if (!host && roomMeta && roomMeta.entryPrice > 0 && !roomMeta.paid) {
     openPaywall(roomMeta);
     return;
@@ -1796,6 +1846,7 @@ function openMsgMenu(el) {
   acts.push({ label: 'احظر المستخدم', run: () => blockUser(userId, name) });
   if (isHost || session?.user?.role === 'moderator' || session?.user?.role === 'admin') {
     acts.push({ label: 'امسح الرسالة', run: () => modAction('deleteMsg', { msgId: id }) });
+    acts.push({ label: 'ثبّت الرسالة فوق', run: () => hostMod('pin', { msgId: id }) });
     acts.push({ label: 'كتم 10 دقايق', run: () => modAction('mute', { userId, minutes: 10 }) });
     acts.push({ label: 'اطرده من البث', run: () => modAction('kick', { userId }) });
   }
@@ -1902,6 +1953,8 @@ async function sendChat() {
     el.value = text;
     document.querySelectorAll('[data-msg="' + tmpId + '"]').forEach(n => n.remove());
     toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده'
+      : e.message === 'banned_word' ? 'الرسالة فيها كلمة ممنوعة في البث ده'
+      : e.message === 'muted' ? 'انت مكتوم مؤقتًا في البث ده'
       : e.message === 'slow_down' ? 'استنى شوية بين الرسايل'
       : e.message === 'offline' || !navigator.onLine ? 'مفيش نت — الرسالة لسه مش مبعوتة'
       : 'مش قادر أبعت الرسالة — جرّب تاني');

@@ -950,6 +950,32 @@ async function handleRequest(req, env, ctx) {
         await audit(env, u.name, 'kick', b.userId, { roomId: room.id });
         return j({ ok: true });
       }
+      if (b.action === 'pin' || b.action === 'unpin') {
+        if (b.action === 'unpin') room.pinned = null;
+        else {
+          const msgs = (await getJson(env, 'm:' + room.id)) || [];
+          const m = msgs.find(x => x.id === b.msgId);
+          if (!m) return j({ error: 'not_found' }, 404);
+          room.pinned = { id: m.id, name: m.name, text: m.text, at: Date.now() };
+        }
+        await putJson(env, 'r:' + room.id, room);
+        await audit(env, u.name, b.action === 'pin' ? 'pin_message' : 'unpin_message', room.id, { roomId: room.id });
+        return j({ ok: true, pinned: room.pinned || null });
+      }
+      if (b.action === 'lockChat') {
+        room.chatLocked = !!b.value;
+        await putJson(env, 'r:' + room.id, room);
+        await audit(env, u.name, b.value ? 'lock_chat' : 'unlock_chat', room.id, { roomId: room.id });
+        return j({ ok: true, chatLocked: room.chatLocked });
+      }
+      if (b.action === 'banword') {
+        const word = clean(b.word, 24).trim();
+        const list = Array.isArray(room.bannedWords) ? room.bannedWords : [];
+        if (!word) return j({ error: 'empty' }, 400);
+        room.bannedWords = b.remove ? list.filter(w => w !== word) : Array.from(new Set(list.concat([word]))).slice(-50);
+        await putJson(env, 'r:' + room.id, room);
+        return j({ ok: true, bannedWords: room.bannedWords });
+      }
       return j({ error: 'bad_action' }, 400);
     }
 
@@ -1241,7 +1267,7 @@ async function handleRequest(req, env, ctx) {
       }
       const uu = await currentUser(env, req).catch(() => null);
       const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));
-      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', likes: room.likes || 0, paid: !!paid } });
+      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', likes: room.likes || 0, paid: !!paid, pinned: room.pinned || null, chatLocked: !!room.chatLocked, bannedWords: room.bannedWords || [], coins: room.coins || 0 } });
     }
 
     const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
@@ -1267,6 +1293,12 @@ async function handleRequest(req, env, ctx) {
         const b = await req.json().catch(() => ({}));
         const text = clean(b.text, 200);
         if (!text) return j({ error: 'empty' }, 400);
+        /* the host can block words; a blocked word refuses the message instead of silently editing it */
+        const words = Array.isArray(room.bannedWords) ? room.bannedWords : [];
+        if (words.length && u.id !== room.hostId) {
+          const nt = norm(text);
+          if (words.some(w => nt.includes(norm(w)))) return j({ error: 'banned_word' }, 422);
+        }
         if (!(await rateLimit(env, 'chat:' + u.id, 15, 60))) return j({ error: 'slow_down' }, 429);
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const bdg = await userBadge(env, u.id);
