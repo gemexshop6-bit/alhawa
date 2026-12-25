@@ -196,6 +196,7 @@
       <div id="profStreams"></div>
       <div class="rows" style="margin-top:14px">
         <div class="row-item" data-go="wallet"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">المحفظة</div><div class="t2">اشحن كوينز وابعت هدايا</div></div><div class="val" id="profCoins">0</div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" id="refRow"><div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div><div class="tt"><div class="t1">كوبون الإحالة</div><div class="t2" id="refSub">اعزم أصحابك وخدوا كوينز</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="tournament"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">مسابقة الأسبوع</div><div class="t2">نافس على جوائز بالكوينز</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="clips"><div class="ti"><svg class="ic"><use href="#i-play"/></svg></div><div class="tt"><div class="t1">الكليبس</div><div class="t2">كليبس من البثوث</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="teamRow"><div class="ti"><svg class="ic"><use href="#i-users"/></svg></div><div class="tt"><div class="t1">فريقي</div><div class="t2" id="teamSub">اعمل فريق أو انضم بكود</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -492,6 +493,27 @@
       <div class="between" style="margin-bottom:8px"><div class="h3" id="cpTitle">كليب</div><div class="sub" id="cpMeta" style="font-size:11px"></div></div>
       <video id="cpVideo" controls playsinline style="width:100%;border-radius:16px;background:#000;max-height:60vh"></video>
       <div class="cta" id="cpClose" style="margin-top:12px;height:44px;background:rgba(255,255,255,.08)">اقفل</div>
+    </div>
+  </div>
+
+  <!-- referral sheet -->
+  <div id="refSheet" class="msheet">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="h3" style="margin-bottom:8px">كوبون الإحالة</div>
+      <div class="card" style="text-align:center;padding:14px">
+        <div class="sub" style="font-size:11.5px">كودك</div>
+        <div style="font-size:22px;font-weight:900;letter-spacing:2px;margin-top:6px" dir="ltr" id="refCode">—</div>
+        <div class="sub" style="margin-top:8px;font-size:11px" id="refReward">—</div>
+        <div class="cta" id="refCopy" style="margin-top:10px;height:40px;font-size:12.5px">انسخ الكود</div>
+        <div class="sub" style="margin-top:8px;font-size:11px" id="refInvited">—</div>
+      </div>
+      <div style="height:1px;background:var(--line);margin:16px 0"></div>
+      <div class="sub" style="font-size:11.5px;margin-bottom:6px">عندك كود من صاحبك؟</div>
+      <div class="field"><svg class="ic" style="width:18px;height:18px;stroke:#A89689"><use href="#i-gift"/></svg>
+        <input id="refInput" placeholder="اكتب كود الإحالة" maxlength="12" style="text-transform:uppercase"></div>
+      <div class="cta" id="refRedeem" style="margin-top:10px;height:46px">استخدم الكود</div>
+      <div class="sub" id="refNote" style="margin-top:8px;font-size:11px;text-align:center">الكود بيتستخدم مرة واحدة لكل حساب</div>
     </div>
   </div>
 

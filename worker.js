@@ -211,7 +211,7 @@ const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u00
 
 async function getSettings(env) {
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, tournamentPrizes: [500, 300, 200], tournamentOn: true, ...st };
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, tournamentPrizes: [500, 300, 200], tournamentOn: true, referralReward: 50, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -473,6 +473,52 @@ export default {
         if (c) out.push(c);
       }
       return j({ clips: out });
+    }
+
+    if (p === '/api/referral' && req.method === 'GET') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const st = await getSettings(env);
+      if (!u.ref) {
+        u.ref = 'AH' + u.id.slice(0, 4).toUpperCase();
+        await putJson(env, 'u:' + u.id, u);
+        await putJson(env, 'ref:' + u.ref, u.id);
+      }
+      const invited = (await getJson(env, 'refinv:' + u.id)) || [];
+      return j({ code: u.ref, reward: Number(st.referralReward) || 50, invited: invited.length, redeemed: u.refRedeemed || null });
+    }
+
+    if (p === '/api/referral/redeem' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (u.refRedeemed) return j({ error: 'already_redeemed' }, 409);
+      const b = await req.json().catch(() => ({}));
+      const code = String(b.code || '').trim().toUpperCase().slice(0, 12);
+      if (!code) return j({ error: 'bad_code' }, 400);
+      if (u.ref && code === u.ref) return j({ error: 'own_code' }, 400);
+      const ownerId = await getJson(env, 'ref:' + code);
+      if (!ownerId) return j({ error: 'bad_code' }, 404);
+      const owner = await getJson(env, 'u:' + ownerId);
+      if (!owner) return j({ error: 'bad_code' }, 404);
+      const st = await getSettings(env);
+      const reward = Math.max(0, Math.floor(Number(st.referralReward) || 50));
+      if (reward) {
+        u.coins = (u.coins || 0) + reward;
+        owner.coins = (owner.coins || 0) + reward;
+      }
+      u.refRedeemed = { code, at: Date.now(), ownerId };
+      await putJson(env, 'u:' + u.id, u);
+      await putJson(env, 'u:' + owner.id, owner);
+      const inv = (await getJson(env, 'refinv:' + owner.id)) || [];
+      inv.push({ userId: u.id, name: u.name, at: Date.now(), reward });
+      await putJson(env, 'refinv:' + owner.id, inv.slice(-500));
+      if (reward) {
+        const pl = (await getJson(env, 'led:platform')) || [];
+        pl.push({ id: uid(6), at: Date.now(), kind: 'referral', from: owner.name, to: u.name, coins: reward * 2, note: 'كوبون إحالة ' + code });
+        await putJson(env, 'led:platform', pl.slice(-2000));
+      }
+      await audit(env, u.name, 'referral_redeem', owner.name, { code, reward });
+      return j({ ok: true, coins: u.coins, reward, inviter: owner.name });
     }
 
     if (p === '/api/tournament' && req.method === 'GET') {

@@ -337,7 +337,7 @@ async function loadProfile() {
   } catch {}
   $('#profAv').textContent = u.name.trim().charAt(0);
   $('#statCoins').textContent = u.coins ?? 0;
-  loadTeam();
+  loadTeam(); loadReferral();
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
@@ -555,6 +555,38 @@ function levelFromXp(xp) {
 }
 if ($('#teamSheet')) $('#teamSheet').onclick = e => { if (e.target.id === 'teamSheet') e.currentTarget.classList.remove('on'); };
 if ($('#teamRow')) $('#teamRow').onclick = () => { $('#teamSheet').classList.add('on'); loadTeam(); };
+
+/* ---------- referral coupons ---------- */
+async function loadReferral() {
+  try {
+    const d = await api('/api/referral');
+    if ($('#refCode')) $('#refCode').textContent = d.code;
+    if ($('#refReward')) $('#refReward').textContent = d.reward + ' كوين ليك و' + d.reward + ' كوين لصاحبك';
+    if ($('#refInvited')) $('#refInvited').textContent = d.invited ? ('عزمت ' + d.invited + ' صاحب') : 'لسه معزمتش حد';
+    if ($('#refSub')) $('#refSub').textContent = d.redeemed ? 'انت استخدمت كود بالفعل' : ('اعزم أصحابك وخدوا ' + d.reward + ' كوين');
+    if ($('#refNote')) $('#refNote').textContent = d.redeemed ? 'انت استخدمت كود ' + d.redeemed.code + ' قبل كده' : 'الكود بيتستخدم مرة واحدة لكل حساب';
+  } catch {}
+}
+if ($('#refSheet')) $('#refSheet').onclick = e => { if (e.target.id === 'refSheet') e.currentTarget.classList.remove('on'); };
+if ($('#refRow')) $('#refRow').onclick = () => { $('#refSheet').classList.add('on'); loadReferral(); };
+if ($('#refCopy')) $('#refCopy').onclick = async () => {
+  const code = $('#refCode').textContent.trim();
+  try { await navigator.clipboard.writeText(code); toast('اتنسخ الكود'); }
+  catch { toast('الكود: ' + code); }
+};
+if ($('#refRedeem')) $('#refRedeem').onclick = async () => {
+  const code = ($('#refInput').value || '').trim().toUpperCase();
+  if (code.length < 4) return toast('اكتب الكود');
+  try {
+    const r = await api('/api/referral/redeem', { method: 'POST', body: JSON.stringify({ code }) });
+    setCoins(r.coins);
+    toast('+' + r.reward + ' كوين — شكرًا لـ ' + r.inviter);
+    loadReferral();
+  } catch (e) {
+    const m = { already_redeemed: 'انت استخدمت كود قبل كده', own_code: 'ده كودك انت', bad_code: 'الكود غلط' };
+    toast(m[e.message] || 'مش قادر أستخدم الكود');
+  }
+};
 
 /* ---------- weekly tournament ---------- */
 async function loadTournament() {
