@@ -1838,9 +1838,12 @@ $('#boxBtn').onclick = async () => {
 };
 
 
+let erMin = 100, erAvail = 0;
 async function loadEarnings() {
   try {
     const d = await api('/api/earnings');
+    erMin = Number(d.minWithdraw) || 100;
+    erAvail = Number(d.balance) || 0;
     $('#erAvail').textContent = d.balance.toFixed(2);
     $('#erTotal').textContent = d.total.toFixed(2) + ' ج.م';
     $('#erPaid').textContent = d.paidOut.toFixed(2) + ' ج.م';
@@ -1869,6 +1872,8 @@ $('#wdBtn').onclick = async () => {
   const amount = Number($('#wdAmount').value);
   const vodafone = $('#wdNumber').value.trim();
   if (!(amount > 0)) return toast('اكتب مبلغ صحيح');
+  if (amount < erMin) return toast('الحد الأدنى للسحب ' + erMin + ' ج.م');
+  if (amount > erAvail) return toast('المتاح للسحب ' + erAvail.toFixed(2) + ' ج.م بس');
   if (!/^01\d{9}$/.test(vodafone)) return toast('رقم فودافون كاش لازم 11 رقم ويبدأ بـ 01');
   wdSending = true;
   const btn = $('#wdBtn'), label = btn.textContent;
