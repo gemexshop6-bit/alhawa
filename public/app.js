@@ -264,9 +264,7 @@ async function toggleFollow() {
   try {
     const d = await api('/api/follow', { method: 'POST', body: JSON.stringify({ userId: roomMeta.hostId, follow: !followingHost }) });
     followingHost = d.following;
-    followingHost = false;
-  renderFollowButton();
-  if (!host && roomMeta) api('/api/follow?userId=' + roomMeta.hostId).then(d => { followingHost = d.following; renderFollowButton(); }).catch(() => {});
+    renderFollowButton();
     toast(followingHost ? 'بقيت متابع ' + roomMeta.hostName : 'شيلت المتابعة');
   } catch { toast('مش قادر أعمل ده'); }
 }
@@ -284,6 +282,9 @@ async function enterRoom(id, host) {
   show('room');
   const info = await api('/api/rooms/' + id).catch(() => null);
   roomMeta = info?.room || null;
+  followingHost = false;
+  renderFollowButton();
+  if (!host && roomMeta && roomMeta.hostId) api('/api/follow?userId=' + roomMeta.hostId).then(d => { followingHost = !!d.following; renderFollowButton(); }).catch(() => {});
   const hostName = roomMeta?.hostName || 'بث';
   $('#roomHostName').textContent = hostName;
   $('#roomHostAv').textContent = hostName.trim().charAt(0);
