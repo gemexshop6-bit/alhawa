@@ -386,6 +386,9 @@ function startMicMeter() {
   if (!previewStream || !previewStream.getAudioTracks().length) return;
   try {
     micCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (micCtx.state === 'suspended') micCtx.resume().catch(() => {});
+    if ($('#meterCtrl')) $('#meterCtrl').style.display = 'flex';
+    setTimeout(() => { if (micCtx && micCtx.state !== 'running' && $('#meterCtrl')) $('#meterCtrl').style.display = 'none'; }, 1200);
     const src = micCtx.createMediaStreamSource(previewStream);
     const an = micCtx.createAnalyser(); an.fftSize = 256; src.connect(an);
     const data = new Uint8Array(an.frequencyBinCount);
