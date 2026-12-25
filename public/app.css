@@ -154,3 +154,21 @@ body{font-size:14px}
   font:900 11px Cairo,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer}
 .utitle{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);
   border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+
+/* free gift banner (top supporter of this stream) */
+.freegift{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:14px;
+  background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-family:Cairo,system-ui,sans-serif}
+.freegift .fg1{font-size:12px;font-weight:900}
+.freegift .fg2{font-size:10px;font-weight:800;opacity:.72;margin-top:2px}
+.freegift .fgb{background:#0A0705;color:#FFD98A;font-size:11px;font-weight:900;border-radius:10px;padding:7px 14px}
+
+/* supporter entry effect */
+#fx.entry .fxart{display:none}
+#fx.entry .fxin{background:radial-gradient(120% 90% at 50% 0%,rgba(255,179,32,.22),transparent 70%)}
+.entrycard{display:flex;flex-direction:column;align-items:center;gap:8px;animation:entryIn .5s cubic-bezier(.2,.9,.2,1)}
+.entryav{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;font-size:26px;font-weight:900;color:#0A0705;
+  background:linear-gradient(135deg,#FFD98A,#FFB320);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 12px 34px rgba(255,150,0,.5)}
+.entryname{font-size:16px;font-weight:900;color:#fff}
+.entrytitle{font-size:10.5px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);border-radius:7px;padding:2px 8px}
+.entrysub{font-size:11px;font-weight:800;color:#FFDC85}
+@keyframes entryIn{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}

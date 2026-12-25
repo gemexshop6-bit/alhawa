@@ -254,7 +254,7 @@ async function loadNotif() {
     }
     $('#notifList').innerHTML = d.notifications.map(n => `<div class="nitem" data-room="${n.roomId || ''}">
       <div class="avwrap">${avin(n.hostName || '؟', 40)}</div>
-      <div class="body"><div class="l1"><b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}</div>
+      <div class="body"><div class="l1">${n.type === 'freegift' ? esc(n.title || 'هديتك المجانية جاهزة') : `<b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}`}</div>
       <div class="l2">${new Date(n.at).toLocaleString('ar-EG')}</div></div>
       ${n.read ? '' : '<div class="unread" style="position:relative;top:0;left:0"></div>'}</div>`).join('');
     $$('#notifList [data-room]').forEach(el => el.onclick = () => { if (el.dataset.room) enterRoom(el.dataset.room, false); });
@@ -292,6 +292,13 @@ async function loadProfile() {
   $('#profName').textContent = u.name;
   $('#profTag').textContent = '@' + u.name + (u.title ? ' · ' + u.title : '');
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
+  try {
+    const d = await api('/api/me');
+    if (d.monthlyRank) {
+      const row = $('#profBadges');
+      if (row) row.insertAdjacentHTML('afterbegin', `<div class="badge" style="background:rgba(255,198,61,.16);border-color:rgba(255,198,61,.45);color:#FFDC85"><svg><use href="#i-crown"/></svg>توب ${d.monthlyRank} الشهر</div>`);
+    }
+  } catch {}
   $('#profAv').textContent = u.name.trim().charAt(0);
   $('#statCoins').textContent = u.coins ?? 0;
   let rooms = [];
@@ -417,6 +424,19 @@ async function enterRoom(id, host) {
   followingHost = false;
   renderFollowButton();
   if (!host && roomMeta && roomMeta.hostId) api('/api/follow?userId=' + roomMeta.hostId).then(d => { followingHost = !!d.following; renderFollowButton(); }).catch(() => {});
+  if (!host) {
+    api('/api/me').then(d => {
+      const u = d.user || {};
+      if (d.monthlyRank && d.monthlyRank > 0) u.monthRank = d.monthlyRank;
+      const isSupporter = !!(d.badge && d.badge.tier >= 1) || (d.monthlyRank > 0);
+      if (isSupporter) showEntry(u, d);
+      const fg = d.freeGift;
+      if (fg && fg.roomId === id && !fg.used && $('#freeGiftBtn')) {
+        $('#freeGiftBtn').style.display = 'flex';
+        $('#freeGiftBtn').dataset.gift = fg.giftId || 'rose';
+      } else if ($('#freeGiftBtn')) $('#freeGiftBtn').style.display = 'none';
+    }).catch(() => {});
+  } else if ($('#freeGiftBtn')) $('#freeGiftBtn').style.display = 'none';
   const hostName = roomMeta?.hostName || 'بث';
   $('#roomHostName').textContent = hostName;
   $('#roomHostAv').textContent = hostName.trim().charAt(0);
@@ -645,6 +665,42 @@ async function pollGifts() {
     if (newest.id !== lastGiftId) { const first = !lastGiftId; lastGiftId = newest.id; if (!first) playGift(newest); }
   } catch {}
 }
+function showEntry(u, me) {
+  const fx = $('#fx');
+  const rank = me?.monthlyRank || 0;
+  const badgeName = rank === 1 ? 'أكبر داعم الشهر ده' : rank === 2 ? 'تاني أكبر داعم الشهر ده' : rank === 3 ? 'تالت أكبر داعم الشهر ده' : (me?.badge?.name || 'داعم');
+  fx.classList.add('entry');
+  fx.style.setProperty('--dur', '3s');
+  fx.dataset.tier = rank ? 3 : 2;
+  fx.dataset.kind = 'entry';
+  $('#fxArt').innerHTML = '';
+  $('#fxParticles').innerHTML = '';
+  const who = document.createElement('div');
+  who.className = 'entrycard';
+  who.innerHTML = `<div class="entryav">${esc((u.name || '؟').trim().charAt(0))}</div>
+    <div class="entryname">${esc(u.name || '')}${u.title ? ` <span class="entrytitle">${esc(u.title)}</span>` : ''}</div>
+    <div class="entrysub">${esc(badgeName)} دخل البث</div>`;
+  fx.querySelector('.fxin').prepend(who);
+  $('#fxWho').textContent = '';
+  $('#fxName').textContent = '';
+  $('#fxPrice').textContent = '';
+  fx.classList.add('on');
+  clearTimeout(fx._t);
+  fx._t = setTimeout(() => { fx.classList.remove('on', 'entry'); who.remove(); }, 3000);
+}
+if ($('#freeGiftBtn')) $('#freeGiftBtn').onclick = async () => {
+  const giftId = $('#freeGiftBtn').dataset.gift || 'rose';
+  try {
+    const r = await api('/api/rooms/' + roomId + '/gift', { method: 'POST', body: JSON.stringify({ giftId, free: true }) });
+    $('#freeGiftBtn').style.display = 'none';
+    toast('اتبعتت هديتك المجانية');
+    if (r.event) playGift(r.event);
+    loadChat();
+  } catch (e) {
+    toast(e.message === 'no_free_gift' ? 'الهدية المجانية دي مش متاحة دلوقتي' : 'مش قادر أبعت الهدية');
+  }
+};
+
 const FX_TIER = { rose: 1, heart: 1, teddy: 2, crown: 2, lion: 3, rocket: 3, pyramids: 4 };
 function playGift(ev) {
   if (!ev) return;

@@ -114,6 +114,50 @@ async function userBadge(env, userId) {
   return { total, badge: badgeFor(total) };
 }
 
+function monthKey(d) {
+  const t = new Date((d || Date.now()) + 2 * 3600 * 1000); // Cairo approx (UTC+2)
+  return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0');
+}
+
+async function allUsers(env) {
+  const idx = await env.KV.list({ prefix: 'u:', limit: 500 });
+  const out = [];
+  for (const k of idx.keys) {
+    const u = await getJson(env, k.name);
+    if (u && !u.banned) out.push(u);
+  }
+  return out;
+}
+
+async function monthlyBoard(env) {
+  const mk = monthKey();
+  const users = await allUsers(env);
+  const rows = users.map(u => ({
+    id: u.id, name: u.name,
+    coins: (u.mStat && u.mStat.m === mk) ? (u.mStat.coins || 0) : 0
+  })).filter(r => r.coins > 0).sort((a, b) => b.coins - a.coins);
+  return { month: mk, rows };
+}
+
+async function monthlyRank(env, userId) {
+  const b = await monthlyBoard(env);
+  const i = b.rows.findIndex(r => r.id === userId);
+  return i >= 0 && i < 3 ? i + 1 : 0;
+}
+
+async function topSupporterOf(env, hostId, withinMs) {
+  const since = Date.now() - (withinMs || 30 * 24 * 3600 * 1000);
+  const users = await allUsers(env);
+  let best = null, bestCoins = 0;
+  for (const u of users) {
+    if (u.id === hostId) continue;
+    const h = (await getJson(env, 'gh:' + u.id)) || [];
+    const total = h.reduce((a, x) => a + ((x.hostId === hostId && x.at >= since) ? (x.coins || 0) : 0), 0);
+    if (total > bestCoins) { bestCoins = total; best = u; }
+  }
+  return best ? { user: best, coins: bestCoins } : null;
+}
+
 async function audit(env, actor, action, target, meta) {
   const list = (await getJson(env, 'audit')) || [];
   list.push({ id: uid(6), at: Date.now(), actor, action, target, meta: meta || null });
@@ -325,6 +369,11 @@ export default {
       return j({ ok: true, reward: m.reward, coins: u.coins });
     }
 
+    if (p === '/api/leaderboard/monthly') {
+      const b = await monthlyBoard(env);
+      return j({ month: b.month, top: b.rows.slice(0, 10) });
+    }
+
     if (p === '/api/leaderboard') {
       const ids = (await getJson(env, 'rooms')) || [];
       const range = url.searchParams.get('range') || 'day';
@@ -505,7 +554,9 @@ export default {
       const b = await userBadge(env, u.id);
       const followers = ((await getJson(env, 'fol:' + u.id)) || []).length;
       const following = ((await getJson(env, 'fol:following:' + u.id)) || []);
-      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, badge: b.badge, givenCoins: b.total, followers });
+      let mRank = 0;
+      try { mRank = await monthlyRank(env, u.id); } catch {}
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
     }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
@@ -554,6 +605,19 @@ export default {
       const b = await req.json().catch(()=>({}));
       const id = uid(6);
       const room = { id, title: clean(b.title, 60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category: String(b.category||'دردشة').slice(0,12), ended:false, viewers: 1, lastSeen: Date.now(), createdAt: Date.now() };
+      try {
+        const top = await topSupporterOf(env, u.id, 30 * 24 * 3600 * 1000);
+        if (top && top.user && top.user.id !== u.id) {
+          const su = top.user;
+          if (!su.freeGift || su.freeGift.used) {
+            su.freeGift = { roomId: id, hostId: u.id, hostName: u.name, giftId: 'rose', at: Date.now(), used: false };
+            await putJson(env, 'u:' + su.id, su);
+            const nl = (await getJson(env, 'n:' + su.id)) || [];
+            nl.unshift({ id: uid(6), at: Date.now(), type: 'freegift', hostId: u.id, hostName: u.name, roomId: id, title: u.name + ' بدأ بث — هديتك المجانية جاهزة', read: false });
+            await putJson(env, 'n:' + su.id, nl.slice(0, 60));
+          }
+        }
+      } catch {}
       await putJson(env, 'r:' + id, room);
       const ids = (await getJson(env, 'rooms')) || [];
       ids.push(id);
@@ -629,35 +693,51 @@ export default {
       const gift = (await giftsList(env)).find(g => g.id === b.giftId);
       if (!gift) return j({ error: 'unknown_gift' }, 400);
       if (!(await rateLimit(env, 'gift:' + u.id, 30, 60))) return j({ error: 'slow_down' }, 429);
-      if ((u.coins || 0) < gift.price) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
-      u.coins = (u.coins || 0) - gift.price;
+      const wantsFree = b.free === true;
+      let freeOk = false;
+      if (wantsFree) {
+        const fg = u.freeGift;
+        if (fg && fg.roomId === room.id && !fg.used && gift.id === (fg.giftId || 'rose')) freeOk = true;
+        else return j({ error: 'no_free_gift' }, 403);
+      }
+      if (!freeOk && (u.coins || 0) < gift.price) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
+      if (!freeOk) {
+        u.coins = (u.coins || 0) - gift.price;
+      } else {
+        u.freeGift = { ...u.freeGift, used: true, usedAt: Date.now() };
+      }
       await putJson(env, 'u:' + u.id, u);
       const events = (await getJson(env, 'g:' + room.id)) || [];
       const dbl = st2.doubleUntil && st2.doubleUntil > Date.now();
-      const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: gift.price, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl, at: Date.now() };
-      await bumpDaily(env, u.id, { gift: gift.price });
-      {
+      const paidPrice = freeOk ? 0 : gift.price;
+      const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: paidPrice, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl && !freeOk, free: !!freeOk, at: Date.now() };
+      if (!freeOk) {
+        await bumpDaily(env, u.id, { gift: gift.price });
+        const mk = monthKey();
+        const mCoins = (u.mStat && u.mStat.m === mk) ? (u.mStat.coins || 0) : 0;
+        u.mStat = { m: mk, coins: mCoins + gift.price };
+        await putJson(env, 'u:' + u.id, u);
         const gh = (await getJson(env, 'gh:' + u.id)) || [];
         gh.push({ at: Date.now(), coins: gift.price, giftId: gift.id, roomId: room.id, hostId: room.hostId });
         await putJson(env, 'gh:' + u.id, gh.slice(-1000));
       }
       {
         const stl = await getSettings(env);
-        const gross = Math.round(gift.price * stl.coinEgp * 100) / 100;
+        const gross = freeOk ? 0 : Math.round(gift.price * stl.coinEgp * 100) / 100;
         const sharePct = Number(stl.earningsSplit) || 0;
         const hostEgp = Math.round(gross * sharePct) / 100;
         const led = (await getJson(env, 'led:' + room.hostId)) || [];
-        led.push({ id: uid(6), at: Date.now(), kind: 'gift', roomId: room.id, roomTitle: room.title, giftId: gift.id, giftName: gift.name, fromId: u.id, from: u.name, coins: gift.price, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
+        led.push({ id: uid(6), at: Date.now(), kind: 'gift', roomId: room.id, roomTitle: room.title, giftId: gift.id, giftName: gift.name, fromId: u.id, from: u.name, coins: freeOk ? 0 : gift.price, free: !!freeOk, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
         await putJson(env, 'led:' + room.hostId, led.slice(-2000));
       }
       events.push(ev);
       if (room.round && room.round.endsAt > Date.now()) {
         room.round.scores = room.round.scores || {};
-        room.round.scores[u.name] = (room.round.scores[u.name] || 0) + gift.price * (dbl ? 2 : 1);
+        room.round.scores[u.name] = (room.round.scores[u.name] || 0) + (freeOk ? 0 : gift.price * (dbl ? 2 : 1));
         await putJson(env, 'r:' + room.id, room);
       }
       await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
-      return j({ ok: true, coins: u.coins, event: ev });
+      return j({ ok: true, coins: u.coins, free: freeOk, event: ev });
     }
 
     const giftList = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gifts$/);
