@@ -9,12 +9,74 @@ let selectedPkg = null, shotData = null, backTarget = 'home', curScreen = 'home'
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
 
+let netFails = 0, netDown = false;
+function netBar(mode, text) {
+  const bar = $('#netbar');
+  if (!bar) return;
+  if (!mode) { bar.hidden = true; netDown = false; return; }
+  bar.hidden = false;
+  bar.classList.toggle('off', mode === 'off');
+  $('#netText').textContent = text;
+}
+function noteOk() {
+  netFails = 0;
+  if (netDown) { netDown = false; netBar(null); resync(); }
+}
+function noteFail() {
+  netFails++;
+  if (netFails >= 2 && !netDown) {
+    netDown = true;
+    netBar('weak', roomId ? 'النت ضعيف — بنحاول نرجع للبث' : 'النت ضعيف — بنحاول نوصل');
+  }
+}
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(session ? { authorization: 'Bearer ' + session.token } : {}), ...(opts.headers || {}) } });
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(session ? { authorization: 'Bearer ' + session.token } : {}), ...(opts.headers || {}) } });
+  } catch (e) {
+    noteFail();
+    throw e;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || res.status);
+  noteOk();
   return data;
 }
+
+/* ---------- reconnect ---------- */
+let rejoinTries = 0, rejoinTimer = null;
+async function resync() {
+  if (!roomId) {
+    if (curScreen === 'home') loadRooms();
+    else if (curScreen === 'explore') loadExplore();
+    return;
+  }
+  loadChat(); pollRound(); pollGifts();
+  if (!lk || lk.state === 'disconnected') reconnectRoom();
+}
+async function reconnectRoom() {
+  if (!roomId || isHost) return;
+  if (rejoinTimer) return;
+  rejoinTries = 0;
+  const attempt = async () => {
+    if (!roomId) { rejoinTimer = null; return; }
+    if (!navigator.onLine) { netBar('off', 'مفيش نت — بنحاول نرجع للبث'); rejoinTimer = setTimeout(attempt, 4000); return; }
+    netBar('weak', 'بنحاول نرجع للبث… (' + (rejoinTries + 1) + '/5)');
+    const ok = await connectLive(roomId, false);
+    rejoinTries++;
+    if (ok) { rejoinTries = 0; rejoinTimer = null; netBar(null); toast('رجعنا للبث'); loadChat(); return; }
+    if (rejoinTries >= 5) {
+      rejoinTimer = null;
+      netBar('off', 'مش قادرين نرجع للبث — اتأكد من النت');
+      return;
+    }
+    rejoinTimer = setTimeout(attempt, Math.min(15000, 2000 * rejoinTries));
+  };
+  rejoinTimer = setTimeout(attempt, 1500);
+}
+window.addEventListener('online', () => { netBar(null); rejoinTries = 0; if (rejoinTimer) { clearTimeout(rejoinTimer); rejoinTimer = null; } resync(); });
+window.addEventListener('offline', () => netBar('off', 'مفيش نت — بنحاول نرجع'));
+if ($('#netRetry')) $('#netRetry').onclick = () => { if (rejoinTimer) { clearTimeout(rejoinTimer); rejoinTimer = null; } rejoinTries = 0; netBar('weak', 'بنحاول نرجع…'); resync(); if (roomId && !isHost) reconnectRoom(); };
 
 /* ---------- icons ---------- */
 function giftArt2(id, size) {
@@ -260,7 +322,7 @@ function attachTrack(track) {
 }
 function startHeartbeat() {
   if (hbTimer) clearInterval(hbTimer);
-  const ping = async () => { if (!roomId) return; try { await api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers: lk ? lk.numParticipants : 1 }) }); } catch {} };
+  const ping = async () => { if (!roomId) return; try { await api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers: lk ? lk.numParticipants : 1 }) }); } catch (e) { if (e instanceof TypeError) noteFail(); } };
   ping(); hbTimer = setInterval(ping, 20000);
 }
 function elapsed(from) {
@@ -350,30 +412,59 @@ async function enterRoom(id, host) {
   watchTimer = setInterval(() => { if (roomId) api('/api/missions', { method: 'POST', body: JSON.stringify({ watchSeconds: 60 }) }).catch(() => {}); }, 60000);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
 
+  const liveOk = await connectLive(id, host);
+  if (liveOk) startHeartbeat();
+}
+
+let lkModule = null, lkWatch = null;
+async function connectLive(id, host) {
   try {
     const cfg = await api('/api/config');
-    if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return; }
+    if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return false; }
     const { token, url } = await api('/api/token?room=' + id);
-    const LK = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs');
+    if (!lkModule) lkModule = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs');
+    const LK = lkModule;
+    try { await lk?.disconnect(); } catch {}
     lk = new LK.Room({ adaptiveStream: false, dynacast: false });
-    lk.on(LK.RoomEvent.TrackSubscribed, t => attachTrack(t));
-    lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (pub.track) attachTrack(pub.track); });
-    lk.on(LK.RoomEvent.Disconnected, () => { if (!isHost) { toast('انقطع الاتصال'); leaveRoom(); } });
-    const count = () => { $('#roomViewers').textContent = lk ? lk.numParticipants : 0; };
+    const myRoom = lk;
+    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk === myRoom) attachTrack(t); });
+    lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track) attachTrack(pub.track); });
+    lk.on(LK.RoomEvent.Reconnecting, () => { if (lk === myRoom && !netDown) netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); });
+    lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
+    lk.on(LK.RoomEvent.Disconnected, () => {
+      if (lk !== myRoom) return;
+      if (host) { toast('الاتصال بالبث اتقطع'); netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); reconnectHost(); }
+      else reconnectRoom();
+    });
+    const count = () => { if (lk === myRoom) $('#roomViewers').textContent = lk.numParticipants; };
     lk.on(LK.RoomEvent.ParticipantConnected, count);
     lk.on(LK.RoomEvent.ParticipantDisconnected, count);
-    setInterval(count, 2500);
+    if (!lkWatch) lkWatch = setInterval(() => { if (lk) $('#roomViewers').textContent = lk.numParticipants; }, 2500);
     await lk.connect(url, token);
+    if (lk !== myRoom) return false;
     count();
     if (host) {
       await lk.localParticipant.enableCameraAndMicrophone();
       lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
     }
-    startHeartbeat();
+    netBar(null);
+    return true;
   } catch (err) {
     console.error('livekit', err);
-    toast('الفيديو مش اشتغل: ' + (err?.message || err));
+    noteFail();
+    return false;
   }
+}
+
+async function reconnectHost() {
+  if (!roomId || !isHost) return;
+  for (let i = 0; i < 5 && roomId; i++) {
+    await new Promise(r => setTimeout(r, Math.min(15000, 2000 * (i + 1))));
+    if (!roomId) return;
+    netBar('weak', 'بنحاول نرجع نبث… (' + (i + 1) + '/5)');
+    if (await connectLive(roomId, true)) { netBar(null); toast('رجعنا نبث'); startHeartbeat(); return; }
+  }
+  if (roomId) netBar('off', 'الاتصال ضاع — اقفل وابدأ بث تاني');
 }
 
 async function leaveRoom() {
@@ -388,6 +479,8 @@ async function leaveRoom() {
   if (roundTimer) { clearInterval(roundTimer); roundTimer = null; }
   const rb = $('#roundBanner'); if (rb) rb.classList.add('hidden');
   lastGiftId = null;
+  if (rejoinTimer) { clearTimeout(rejoinTimer); rejoinTimer = null; }
+  rejoinTries = 0; netBar(null);
   const v = $('#stageVideo'); if (v) v.srcObject = null;
   $('#roomChat').innerHTML = ''; $('#watchChat').innerHTML = '';
   $('#giftSheet').classList.remove('on');
