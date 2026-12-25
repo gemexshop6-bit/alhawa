@@ -463,6 +463,7 @@ function showVidFallback(on, msg, retry) {
     if ($('#vfName')) $('#vfName').textContent = roomMeta?.hostName || 'المذيع';
     if ($('#vfMsg') && msg) $('#vfMsg').textContent = msg;
     if ($('#vfRetry')) $('#vfRetry').style.display = retry ? 'inline-flex' : 'none';
+    if ($('#noCamBanner')) $('#noCamBanner').style.display = 'none';
     f.style.display = 'flex';
   } else f.style.display = 'none';
 }
