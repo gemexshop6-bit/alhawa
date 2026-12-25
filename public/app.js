@@ -454,7 +454,7 @@ $('#startBtn').onclick = async () => {
 };
 
 /* ---------- room ---------- */
-let videoAttached = false;
+let videoAttached = false, vidFallbackOn = false;
 function showVidFallback(on, msg, retry) {
   const f = $('#vidFallback');
   if (!f) return;
@@ -464,8 +464,9 @@ function showVidFallback(on, msg, retry) {
     if ($('#vfMsg') && msg) $('#vfMsg').textContent = msg;
     if ($('#vfRetry')) $('#vfRetry').style.display = retry ? 'inline-flex' : 'none';
     if ($('#noCamBanner')) $('#noCamBanner').style.display = 'none';
+    vidFallbackOn = true;
     f.style.display = 'flex';
-  } else f.style.display = 'none';
+  } else { vidFallbackOn = false; f.style.display = 'none'; }
 }
 if ($('#vfRetry')) $('#vfRetry').onclick = async () => {
   const b = $('#vfRetry');
@@ -1147,12 +1148,12 @@ async function enterRoom(id, host) {
 
   const liveOk = await connectLive(id, host);
   if (liveOk) startHeartbeat();
-  if (!liveOk && host && $('#noCamBanner')) $('#noCamBanner').style.display = 'flex';
+  if (!liveOk && host && $('#noCamBanner') && !vidFallbackOn) $('#noCamBanner').style.display = 'flex';
   if (!host) {
     setTimeout(() => {
       if (!roomId || isHost) return;
       const hasVideo = lk && lk.remoteParticipants && [...lk.remoteParticipants.values()].some(p => p.videoTrackPublications && [...p.videoTrackPublications.values()].some(pub => pub.isSubscribed && pub.track));
-      if (!hasVideo && $('#noCamBanner')) {
+      if (!hasVideo && $('#noCamBanner') && !vidFallbackOn) {
         const b = $('#noCamBanner');
         b.querySelector('div[style*="flex:1"]').innerHTML = '<div style="font-size:11.5px;font-weight:900">المذيع مش بيبث فيديو دلوقتي</div><div class="sub" style="font-size:10.5px">الشات والهدايا شغالين</div>';
         const btn = b.querySelector('#noCamShare'); if (btn) btn.style.display = 'none';
@@ -1160,7 +1161,7 @@ async function enterRoom(id, host) {
       }
     }, 6000);
   }
-  if (!liveOk && !host && $('#noCamBanner')) {
+  if (!liveOk && !host && $('#noCamBanner') && !vidFallbackOn) {
     const b = $('#noCamBanner');
     b.querySelector('div[style*="flex:1"]').innerHTML = '<div style="font-size:11.5px;font-weight:900">الفيديو مش واصل</div><div class="sub" style="font-size:10.5px">الشات والهدايا شغالين — جرّب تقفل وتفتح</div>';
     const btn = b.querySelector('#noCamShare'); if (btn) btn.style.display = 'none';
