@@ -53,6 +53,14 @@
   .tag2.app{background:rgba(255,92,0,.18);color:#FFB27A}
   .tag2.rej{background:rgba(255,45,85,.16);color:#FF9DB0}
   .sw{display:flex;align-items:center;justify-content:space-between;padding:9px 0;font-size:12.5px;font-weight:800}
+  @media (min-width:900px){
+    #app{max-width:none;width:100%}
+    .adm{max-width:1140px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+    .adm > .h{grid-column:1/-1;margin-bottom:4px}
+    .adm > .box{margin-bottom:0}
+    .adm > #loginBox{grid-column:1/-1}
+    .kv{grid-template-columns:repeat(4,1fr)}
+  }
   #bigShot{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;z-index:99;padding:20px}
   #bigShot img{max-width:100%;max-height:90vh;border-radius:14px}
   @media (max-width:520px){
