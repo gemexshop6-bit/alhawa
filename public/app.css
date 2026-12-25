@@ -130,3 +130,11 @@ body{font-size:14px}
 @keyframes fxrocket{0%{transform:translate(-30px,180px) scale(.5) rotate(35deg);opacity:0}20%{transform:translate(0,0) scale(1.1) rotate(0);opacity:1}60%{transform:translate(10px,-20px) scale(1)}100%{transform:translate(24px,-46px) scale(1.05)}}
 @keyframes fxrise{0%{transform:translateY(120px) scale(.6);opacity:0}22%{transform:translateY(0) scale(1.12);opacity:1}40%{transform:translateY(0) scale(1)}100%{transform:translateY(-10px) scale(1.05)}}
 @keyframes fxfloat{0%{transform:translateY(0) scale(.6);opacity:0}18%{opacity:.9}100%{transform:translateY(-320px) scale(1.1);opacity:0}}
+
+/* compact viewer panel so nothing clips on short screens */
+#wpanel{padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+#wpanel .quick .qgift{height:50px}
+#watchChat{max-height:78px}
+#wpanel .inputbar{height:44px}
+#wpanel .iconbtn{flex:0 0 auto}
+#wpanel .row.gap9{gap:7px}
