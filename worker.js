@@ -228,6 +228,30 @@ export default {
       return j({ givers: top(givers), hosts: top(hosts) });
     }
 
+
+    const roundM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/round$/);
+    if (roundM) {
+      const room = await getJson(env, 'r:' + roundM[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      const live = room.round && room.round.endsAt > Date.now();
+      if (req.method === 'GET') {
+        const scores = live ? Object.entries(room.round.scores || {}).map(([name, coins]) => ({ name, coins })).sort((a, b) => b.coins - a.coins) : [];
+        return j({ active: !!live, endsAt: live ? room.round.endsAt : null, scores, winner: room.round && room.round.winner ? room.round.winner : null });
+      }
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (room.hostId !== u.id) return j({ error: 'not_host' }, 403);
+      const b = await req.json().catch(() => ({}));
+      if (b.action === 'start') {
+        room.round = { startedAt: Date.now(), endsAt: Date.now() + 180000, scores: {} };
+      } else if (b.action === 'stop') {
+        const top = Object.entries((room.round && room.round.scores) || {}).map(([name, coins]) => ({ name, coins })).sort((a, b) => b.coins - a.coins)[0] || null;
+        room.round = { startedAt: 0, endsAt: 0, scores: {}, winner: top };
+      }
+      await putJson(env, 'r:' + room.id, room);
+      return j({ ok: true, round: room.round });
+    }
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -333,6 +357,11 @@ export default {
       const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: gift.price, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl, at: Date.now() };
       await bumpDaily(env, u.id, { gift: gift.price });
       events.push(ev);
+      if (room.round && room.round.endsAt > Date.now()) {
+        room.round.scores = room.round.scores || {};
+        room.round.scores[u.name] = (room.round.scores[u.name] || 0) + gift.price * (dbl ? 2 : 1);
+        await putJson(env, 'r:' + room.id, room);
+      }
       await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
       return j({ ok: true, coins: u.coins, event: ev });
     }

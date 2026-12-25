@@ -4,7 +4,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
-let watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
+let roundTimer = null, watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
 let selectedPkg = null, shotData = null, backTarget = 'home', curScreen = 'home';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
@@ -204,6 +204,35 @@ function elapsed(from) {
   return m < 1 ? 'بث من ثواني' : 'بث من ' + m + ' دقيقة';
 }
 
+
+let roundTimer = null;
+async function pollRound() {
+  if (!roomId) return;
+  try {
+    const r = await api('/api/rooms/' + roomId + '/round');
+    const b = $('#roundBanner');
+    if (r.active) {
+      b.classList.remove('hidden');
+      const top = r.scores[0];
+      $('#roundTitle').textContent = 'جولة شغالة — اللي بيبعت أكتر بيكسب';
+      $('#roundSub').textContent = top ? ('المتصدر: ' + top.name + ' · ' + top.coins + ' كوين') : 'مفيش هدايا في الجولة لسه';
+      const left = Math.max(0, Math.floor((r.endsAt - Date.now()) / 1000));
+      $('#roundTime').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    } else if (r.winner) {
+      b.classList.remove('hidden');
+      $('#roundTitle').textContent = 'خلصت الجولة';
+      $('#roundSub').textContent = 'كسب ' + r.winner.name + ' بـ ' + r.winner.coins + ' كوين';
+      $('#roundTime').textContent = 'تم';
+    } else {
+      b.classList.add('hidden');
+    }
+  } catch {}
+}
+$('#railRound').onclick = async () => {
+  try { await api('/api/rooms/' + roomId + '/round', { method: 'POST', body: JSON.stringify({ action: 'start' }) }); toast('بدأت جولة 3 دقايق'); pollRound(); }
+  catch { toast('مش قادر أبدأ الجولة'); }
+};
+
 async function enterRoom(id, host) {
   roomId = id; isHost = host;
   const s = $('#s-room');
@@ -223,6 +252,11 @@ async function enterRoom(id, host) {
   $('#roomViewers').textContent = '1';
   loadChat(); chatTimer = setInterval(loadChat, 2500);
   renderSupporters([]);
+  if (host) { $('#railRound').style.display = 'grid'; $('#railRoundLbl').style.display = 'block'; }
+  else { $('#railRound').style.display = 'none'; $('#railRoundLbl').style.display = 'none'; }
+  pollRound();
+  if (roundTimer) clearInterval(roundTimer);
+  roundTimer = setInterval(pollRound, 4000);
   if (watchTimer) clearInterval(watchTimer);
   watchTimer = setInterval(() => { if (roomId) api('/api/missions', { method: 'POST', body: JSON.stringify({ watchSeconds: 60 }) }).catch(() => {}); }, 60000);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
@@ -262,6 +296,8 @@ async function leaveRoom() {
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+  if (roundTimer) { clearInterval(roundTimer); roundTimer = null; }
+  const rb = $('#roundBanner'); if (rb) rb.classList.add('hidden');
   lastGiftId = null;
   const v = $('#stageVideo'); if (v) v.srcObject = null;
   $('#roomChat').innerHTML = ''; $('#watchChat').innerHTML = '';
