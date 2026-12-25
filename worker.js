@@ -897,7 +897,10 @@ export default {
       if (!r || r.ended) return j({ error: 'ended' }, 404);
       const b = await req.json().catch(() => ({}));
       r.lastSeen = Date.now();
-      if (typeof b.viewers === 'number') r.viewers = Math.max(0, Math.min(999999, b.viewers));
+      if (typeof b.viewers === 'number') {
+        r.viewers = Math.max(0, Math.min(999999, b.viewers));
+        r.peakViewers = Math.max(r.peakViewers || 1, r.viewers);
+      }
       await putJson(env, 'r:' + r.id, r);
       return j({ ok: true });
     }
@@ -951,7 +954,20 @@ export default {
         room.lastSeen = Date.now();
         await putJson(env, 'r:' + room.id, room);
         await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
-        return j({ ok:true });
+        const evs = (await getJson(env, 'g:' + room.id)) || [];
+        const st = await getSettings(env);
+        const giftCoins = evs.reduce((a, e) => a + ((e && e.gift && e.gift.price ? e.gift.price : 0) * (e && e.count ? e.count : 1)), 0);
+        const split = typeof st.earningsSplit === 'number' ? st.earningsSplit : 50;
+        const cegp = typeof st.coinEgp === 'number' ? st.coinEgp : 0.5;
+        const summary = {
+          durationSec: Math.max(0, Math.round((Date.now() - (room.createdAt || Date.now())) / 1000)),
+          peakViewers: room.peakViewers || room.viewers || 1,
+          likes: room.likes || 0,
+          giftCount: evs.length,
+          giftCoins,
+          hostEgp: Math.round(giftCoins * cegp * (split / 100) * 100) / 100
+        };
+        return j({ ok:true, summary });
       }
       const uu = await currentUser(env, req).catch(() => null);
       const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));

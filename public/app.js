@@ -1213,7 +1213,8 @@ async function reconnectHost() {
 async function leaveRoom() {
   const wasHost = isHost, rid = roomId;
   if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
-  try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
+  try { if (wasHost && rid && !endedAlready) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
+  endedAlready = false;
   try { await lk?.disconnect(); } catch {}
   if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
   lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
@@ -1244,10 +1245,39 @@ function askConfirm(title, body, okText) {
     $('#cfCancel').onclick = () => done(false);
   });
 }
+function fmtDur(sec) {
+  const m = Math.floor(sec / 60), s2 = sec % 60;
+  if (m >= 60) return Math.floor(m / 60) + ' س ' + (m % 60) + ' د';
+  return m > 0 ? (m + ' د ' + s2 + ' ث') : (s2 + ' ث');
+}
+function showEndSummary(sum) {
+  const el = $('#endSummary');
+  if (!el || !sum) return;
+  const cell = (n, l, c) => `<div style="background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:15px;padding:11px 8px">
+    <div style="font-size:16px;font-weight:900;color:${c || '#FFDC85'}">${n}</div>
+    <div class="sub" style="font-size:10px;margin-top:3px">${l}</div></div>`;
+  $('#esGrid').innerHTML =
+    cell(fmtDur(sum.durationSec || 0), 'مدة البث') +
+    cell(sum.peakViewers || 0, 'أعلى مشاهدين', '#fff') +
+    cell(sum.giftCount || 0, 'هدايا اتستلمت', '#fff') +
+    cell((sum.giftCoins || 0) + ' كوين', 'قيمة الهدايا') +
+    cell((sum.hostEgp || 0) + ' ج.م', 'نصيبك (بيتاح بعد المراجعة)', '#7EE2B8') +
+    cell(sum.likes || 0, 'لايكات', '#fff');
+  $('#esSub').textContent = (session?.user?.name ? session.user.name + ' · ' : '') + 'ملخص بثك';
+  el.style.display = 'grid';
+}
+if ($('#esOk')) $('#esOk').onclick = () => { $('#endSummary').style.display = 'none'; show('home'); };
+let endedAlready = false;
 $('#roomEnd').onclick = async () => {
   const ok = await askConfirm('إنهاء البث؟', 'البث هيقفل على كل المشاهدين ومش هتقدر ترجع لنفس البث تاني.', 'إنهاء البث');
   if (!ok) return;
-  toast('تم إنهاء البث'); leaveRoom();
+  let sum = null;
+  try { const r = await api('/api/rooms/' + roomId + '/end', { method: 'POST', body: '{}' }); sum = r.summary || null; }
+  catch (e) { toast('مش قادر أنهي البث — اتأكد من النت وجرّب تاني'); return; }
+  endedAlready = true;
+  toast('تم إنهاء البث');
+  await leaveRoom();
+  showEndSummary(sum);
 };
 $('#roomBack').onclick = leaveRoom;
 $('#watchClose').onclick = leaveRoom;
