@@ -2,6 +2,14 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const fmtTime = t => {
+  const d = new Date(t);
+  if (!d || isNaN(d.getTime())) return '';
+  const now = new Date();
+  const o = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' };
+  if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', o).format(d); } catch { return ''; }
+};
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
 let roundTimer = null, watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
@@ -358,7 +366,7 @@ async function loadNotif() {
     $('#notifList').innerHTML = d.notifications.map(n => `<div class="nitem" data-room="${n.roomId || ''}">
       <div class="avwrap">${avin(n.hostName || '؟', 40)}</div>
       <div class="body"><div class="l1">${n.type === 'freegift' ? esc(n.title || 'هديتك المجانية جاهزة') : `<b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}`}</div>
-      <div class="l2">${new Date(n.at).toLocaleString('ar-EG')}</div></div>
+      <div class="l2">${fmtTime(n.at)}</div></div>
       ${n.read ? '' : '<div class="unread" style="position:relative;top:0;left:0"></div>'}</div>`).join('');
     $$('#notifList [data-room]').forEach(el => el.onclick = () => { if (el.dataset.room) enterRoom(el.dataset.room, false); });
     api('/api/notifications', { method: 'POST', body: '{}' }).catch(() => {});
@@ -1794,13 +1802,13 @@ async function loadEarnings() {
     const stLabel = { pending: 'قيد المراجعة', approved: 'اتوافق عليه', rejected: 'مرفوض', paid: 'اتحوّل' };
     $('#wdList').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
-      <div class="tt"><div class="t1">${w.amount.toFixed(2)} ج.م</div><div class="t2">${new Date(w.at).toLocaleString('ar-EG')} · ${esc(w.vodafone)}</div></div>
+      <div class="tt"><div class="t1">${w.amount.toFixed(2)} ج.م</div><div class="t2">${fmtTime(w.at)} · ${esc(w.vodafone)}</div></div>
       <div class="val" style="color:${w.status === 'paid' ? '#7EE2B8' : w.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${stLabel[w.status] || w.status}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">مفيش طلبات سحب</div></div></div>';
     $('#erTx').innerHTML = d.tx.length ? d.tx.map(t => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div>
       <div class="tt"><div class="t1">${esc(t.giftName)} من ${esc(t.from)}</div>
-        <div class="t2">${esc(t.roomTitle || '')} · ${new Date(t.at).toLocaleString('ar-EG')} · ${t.sharePct}%</div></div>
+        <div class="t2">${esc(t.roomTitle || '')} · ${fmtTime(t.at)} · ${t.sharePct}%</div></div>
       <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${t.hostEgp.toFixed(2)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش أرباح — ابدأ بث واستقبل هدايا</div></div></div>';
   } catch {
@@ -1865,7 +1873,7 @@ async function loadWallet() {
     loadMissions(); loadLeaders();
     $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="rows" style="margin-bottom:8px"><div class="row-item" style="border:none">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
-      <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${new Date(o.at).toLocaleString('ar-EG')}</div></div>
+      <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${fmtTime(o.at)}</div></div>
       <div class="val" style="color:${o.status === 'approved' ? '#7EE2B8' : o.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div>
     </div></div>`).join('') : emptyBox('i-wallet', 'مفيش طلبات شحن لسه', 'اختار حزمة وارفع صورة التحويل');
   } catch {

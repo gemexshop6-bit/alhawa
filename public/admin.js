@@ -1,6 +1,14 @@
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const fmtTime = t => {
+  const d = new Date(t);
+  if (!d || isNaN(d.getTime())) return '';
+  const now = new Date();
+  const o = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' };
+  if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', o).format(d); } catch { return ''; }
+};
 let key = localStorage.getItem('alhawa_admin') || '';
 let data = null;
 
@@ -64,7 +72,7 @@ function render() {
   $('#orders').innerHTML = orders.length ? orders.map(o => `<div class="li">
     ${o.shot ? `<img class="shot" src="${o.shot}" data-big="${o.id}">` : `<div class="shot" style="display:grid;place-items:center;background:rgba(255,255,255,.05);font-size:9px;color:#8E7F74">مفيش صورة</div>`}
     <div class="grow"><div class="t1">${esc(o.userName || '')} · ${o.coins} كوين · ${o.egp} ج.م</div>
-      <div class="t2">من ${esc(o.sender || '')} · ${new Date(o.at).toLocaleString('ar-EG')}</div></div>
+      <div class="t2">من ${esc(o.sender || '')} · ${fmtTime(o.at)}</div></div>
     <div class="tag2 ${o.status === 'approved' ? 'app' : o.status === 'rejected' ? 'rej' : ''}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'مستني'}</div>
     ${o.status === 'pending' ? `<button class="b ok" data-approve="${o.id}" data-user="${o.userId}">قبول</button>
     <button class="b no" data-reject="${o.id}" data-user="${o.userId}">رفض</button>` : ''}
@@ -132,7 +140,7 @@ function render() {
     const st = { pending: 'قيد المراجعة', approved: 'اتوافق', rejected: 'مرفوض', paid: 'اتحوّل' };
     $('#withdrawals').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="li">
       <div class="grow"><div class="t1">${esc(w.userName)} · ${w.amount.toFixed(2)} ج.م</div>
-        <div class="t2">${esc(w.vodafone)} · ${new Date(w.at).toLocaleString('ar-EG')}</div></div>
+        <div class="t2">${esc(w.vodafone)} · ${fmtTime(w.at)}</div></div>
       <div class="tag2 ${w.status === 'paid' ? 'app' : w.status === 'rejected' ? 'rej' : ''}">${st[w.status] || w.status}</div>
       ${w.status === 'pending' ? `<button class="b ok" data-wd="${w.id}" data-st="approved">موافقة</button><button class="b no" data-wd="${w.id}" data-st="rejected">رفض</button>` : ''}
       ${w.status === 'approved' ? `<button class="b ok" data-wd="${w.id}" data-st="paid">تم التحويل</button>` : ''}
@@ -146,7 +154,7 @@ function render() {
   api('/api/admin/reports').then(d => {
     $('#reports').innerHTML = d.reports.length ? d.reports.map(r => `<div class="li">
       <div class="grow"><div class="t1">${esc(r.target || '')} · ${esc(r.reason || '')}</div>
-      <div class="t2">من ${esc(r.by)} · ${new Date(r.at).toLocaleString('ar-EG')}</div></div>
+      <div class="t2">من ${esc(r.by)} · ${fmtTime(r.at)}</div></div>
       <div class="tag2 ${r.status === 'open' ? '' : 'app'}">${r.status === 'open' ? 'مفتوح' : 'اتعالج'}</div>
       ${r.status === 'open' ? `<button class="b ok" data-rep="${r.id}">تم</button>` : ''}
     </div>`).join('') : '<div class="t2">مفيش بلاغات</div>';
@@ -156,7 +164,7 @@ function render() {
     const map = { ban: 'حظر', unban: 'فك حظر', warn: 'إنذار', coins: 'تعديل رصيد', topup_approve: 'قبول شحن', topup_reject: 'رفض شحن', end_stream: 'إنهاء بث' };
     $('#audit').innerHTML = d.audit.length ? d.audit.slice(0, 30).map(a => `<div class="li">
       <div class="grow"><div class="t1">${map[a.action] || esc(a.action)} · ${esc(a.target || '')}</div>
-      <div class="t2">${new Date(a.at).toLocaleString('ar-EG')}${a.meta ? ' · ' + esc(Object.entries(a.meta).map(([k, v]) => k + ': ' + v).join(' · ')) : ''}</div></div>
+      <div class="t2">${fmtTime(a.at)}${a.meta ? ' · ' + esc(Object.entries(a.meta).map(([k, v]) => k + ': ' + v).join(' · ')) : ''}</div></div>
     </div>`).join('') : '<div class="t2">مفيش عمليات لسه</div>';
   }).catch(() => {});
   $$('[data-big]').forEach(img => img.onclick = () => { $('#bigShot').querySelector('img').src = img.src; $('#bigShot').style.display = 'grid'; });
@@ -200,7 +208,7 @@ async function loadAdminClips() {
   try {
     const { clips } = await api('/api/admin/clips');
     $('#adminClips').innerHTML = clips.length ? clips.map(c => `<div class="li">
-      <div class="grow"><div class="t1">${esc(c.title)}</div><div class="t2">${esc(c.userName)} · ${(c.size / 1048576).toFixed(1)} ميجا · ${new Date(c.at).toLocaleString('ar-EG')}</div></div>
+      <div class="grow"><div class="t1">${esc(c.title)}</div><div class="t2">${esc(c.userName)} · ${(c.size / 1048576).toFixed(1)} ميجا · ${fmtTime(c.at)}</div></div>
       <a class="b" href="/clip/${c.id}" target="_blank" rel="noopener">فتح</a>
       <button class="b no" data-delclip="${c.id}">مسح</button></div>`).join('') : '<div class="t2">مفيش كليبس</div>';
     $$('[data-delclip]').forEach(b => b.onclick = () => {
