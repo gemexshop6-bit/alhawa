@@ -53,13 +53,13 @@
     .kv{grid-template-columns:repeat(2,1fr)}
     .kv .n{font-size:17px}
     .box{padding:12px;border-radius:18px}
-    .li{gap:8px;padding:11px 0}
-    .li .grow{min-width:100%;flex-basis:100%}
-    .li .grow + .b, .li .grow + input.num, .li .grow + select.num{margin-inline-start:auto}
-    input.num{width:100%;flex:1 1 110px}
-    select.num{flex:1 1 110px;width:auto!important}
-    .b{height:40px;font-size:12px;flex:1 1 auto}
-    .shot{width:48px;height:48px}
+    .li{gap:8px;padding:12px 0}
+    .li .shot{width:44px;height:44px;order:1}
+    .li .grow{flex:1 1 calc(100% - 54px);min-width:0;order:1}
+    .li .tag2{order:2;margin-inline-end:auto}
+    .li .b{order:3;flex:1 1 auto;min-width:86px;height:40px;font-size:12px}
+    .li input.num{order:3;flex:1 1 88px;width:auto}
+    .li select.num{order:3;flex:1 1 96px;width:auto!important}
   }
 </style>
 </head>
