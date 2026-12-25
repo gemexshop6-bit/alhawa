@@ -1020,7 +1020,7 @@ async function handleRequest(req, env) {
         await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
         const evs = (await getJson(env, 'g:' + room.id)) || [];
         const st = await getSettings(env);
-        const giftCoins = evs.reduce((a, e) => a + ((e && e.gift && e.gift.price ? e.gift.price : 0) * (e && e.count ? e.count : 1)), 0);
+        const giftCoins = evs.reduce((a, e) => a + ((Number(e && e.price) || 0) * (e && e.double ? 2 : 1) * (e && e.count ? e.count : 1)), 0);
         const split = typeof st.earningsSplit === 'number' ? st.earningsSplit : 50;
         const cegp = typeof st.coinEgp === 'number' ? st.coinEgp : 0.5;
         const summary = {
