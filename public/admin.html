@@ -58,7 +58,11 @@
     .adm{max-width:1140px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
     .adm > .h{grid-column:1/-1;margin-bottom:4px}
     .adm > .box{margin-bottom:0}
-    .adm > #loginBox{grid-column:1/-1}
+    .adm > #loginBox,.adm > #panel{grid-column:1/-1}
+    #panel{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+    #panel.hidden{display:none}
+    #panel > .box{margin-bottom:0}
+    #panel > .box:nth-child(1){grid-column:1/-1}
     .kv{grid-template-columns:repeat(4,1fr)}
   }
   #bigShot{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;z-index:99;padding:20px}
