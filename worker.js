@@ -632,7 +632,11 @@ async function handleRequest(req, env, ctx) {
       return j({ ok: true, reward: 0, xp: m.xp || 0, coins: u.coins || 0 });
     }
 
+    /* clips are video files: nothing of the sort is stored on our side for now */
     if (p === '/api/clips' && req.method === 'POST') {
+      return j({ error: 'clips_off' }, 410);
+    }
+    if (p === '/api/clips-off-unused' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
       const st = await getSettings(env);

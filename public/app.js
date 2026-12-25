@@ -1029,6 +1029,86 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 
+/* ---------- record your own stream (nothing is uploaded) ---------- */
+let srRecorder = null, srChunks = [], srTimer = null, srStartedAt = 0, srBlob = null, srExt = 'webm';
+
+function srTick() {
+  if (!srStartedAt) return;
+  const s = Math.floor((Date.now() - srStartedAt) / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  if ($('#recLbl')) $('#recLbl').textContent = 'إيقاف ' + mm + ':' + ss;
+}
+function srReset() {
+  if (srTimer) { clearInterval(srTimer); srTimer = null; }
+  srStartedAt = 0;
+  if ($('#recDot')) $('#recDot').style.background = '#FF2D55';
+  if ($('#recLbl')) $('#recLbl').textContent = 'سجّل بثك';
+}
+async function srStart() {
+  if (!isHost) return;
+  const stream = previewStream || hostScreenStream;
+  if (!stream) return toast('شغّل الكاميرا أو الشاشة الأول');
+  if (srRecorder && srRecorder.state === 'recording') return;
+  let mime = '';
+  const tries = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for (const t of tries) { try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) { mime = t; break; } } catch {} }
+  try {
+    srRecorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 1200000 } : undefined);
+  } catch { return toast('المتصفح ده مش بيسجل فيديو'); }
+  srExt = mime.indexOf('mp4') === 0 ? 'mp4' : 'webm';
+  srChunks = [];
+  srRecorder.ondataavailable = e => { if (e.data && e.data.size) srChunks.push(e.data); };
+  srRecorder.onstop = () => {
+    srReset();
+    if (!srChunks.length) return toast('التسجيل طلع فاضي');
+    srBlob = new Blob(srChunks, { type: mime || 'video/webm' });
+    const mb = srBlob.size / (1024 * 1024);
+    if ($('#recInfo')) $('#recInfo').textContent = 'التسجيل جاهز — ' + mb.toFixed(1) + ' ميجا (' + srExt + ')';
+    $('#recSheet').classList.add('on');
+  };
+  try { srRecorder.start(2000); } catch { return toast('مش قادر أبدأ التسجيل'); }
+  srStartedAt = Date.now();
+  if ($('#recDot')) $('#recDot').style.background = '#FF2D55';
+  srTimer = setInterval(recTick, 1000);
+  srTick();
+  toast('بدأ التسجيل على جهازك');
+}
+function srStop() {
+  try { if (srRecorder && srRecorder.state === 'recording') srRecorder.stop(); } catch {}
+}
+if ($('#recBtn')) $('#recBtn').onclick = () => {
+  if (srRecorder && srRecorder.state === 'recording') srStop();
+  else srStart();
+};
+if ($('#recSheet')) $('#recSheet').onclick = e => { if (e.target.id === 'recSheet') e.currentTarget.classList.remove('on'); };
+function srFileName() {
+  const n = (session?.user?.name || 'بث').replace(/[^\w\u0600-\u06FF]+/g, '-');
+  return 'alhawa-' + n + '-' + new Date().toISOString().slice(0, 10) + '.' + srExt;
+}
+if ($('#recShare')) $('#recShare').onclick = async () => {
+  if (!srBlob) return;
+  const file = new File([srBlob], srFileName(), { type: srBlob.type });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'بثي على على الهوا', text: 'بثي على على الهوا' });
+      $('#recSheet').classList.remove('on');
+      return;
+    }
+    toast('المتصفح ده مش بيدعم مشاركة الفيديو — نزّله وارفعه بنفسك');
+  } catch (e) { /* the user closed the share sheet */ }
+};
+if ($('#recDownload')) $('#recDownload').onclick = () => {
+  if (!srBlob) return;
+  const url = URL.createObjectURL(srBlob);
+  const a = document.createElement('a');
+  a.href = url; a.download = srFileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $('#recSheet').classList.remove('on');
+  toast('الفيديو اتحفظ على جهازك — ارفعه من هناك');
+};
+
 /* ---------- share ---------- */
 function shareLink(id) { return location.origin + '/r/' + (id || roomId); }
 
@@ -1187,6 +1267,8 @@ function currentRoomStream() {
 
 function openClipSheet() {
   if (!roomId) return toast('افتح بث الأول');
+  toast('تسجيل الكليبس اتوقف — استخدم «سجّل بثك» من شاشة البث');
+  return;
   const stream = currentRoomStream();
   if (!stream) return toast('مفيش فيديو متاح للتسجيل دلوقتي');
   recStream = stream;
@@ -1445,6 +1527,7 @@ async function enterRoom(id, host) {
   $('#wpanel').style.display = host ? 'none' : 'block';
   $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
+  if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
   $('#watchGift').style.display = host ? 'none' : '';
   $('#watchClose').style.display = host ? 'none' : '';
@@ -1675,6 +1758,7 @@ let endedAlready = false;
 $('#roomEnd').onclick = async () => {
   const ok = await askConfirm('إنهاء البث؟', 'البث هيقفل على كل المشاهدين ومش هتقدر ترجع لنفس البث تاني.', 'إنهاء البث');
   if (!ok) return;
+  try { if (srRecorder && srRecorder.state === 'recording') srStop(); } catch {}
   let sum = null;
   try { const r = await api('/api/rooms/' + roomId + '/end', { method: 'POST', body: '{}' }); sum = r.summary || null; }
   catch (e) { toast('مش قادر أنهي البث — اتأكد من النت وجرّب تاني'); return; }
