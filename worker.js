@@ -66,12 +66,16 @@ async function audit(env, actor, action, target, meta) {
   await putJson(env, 'audit', list.slice(-500));
 }
 async function rateLimit(env, key, limit, windowSec) {
-  const k = 'rl:' + key;
-  const cur = (await getJson(env, k)) || { n: 0, reset: Date.now() + windowSec * 1000 };
-  if (Date.now() > cur.reset) { cur.n = 0; cur.reset = Date.now() + windowSec * 1000; }
-  cur.n += 1;
-  await putJson(env, k, cur, windowSec + 5);
-  return cur.n <= limit;
+  try {
+    const k = 'rl:' + key;
+    const cur = (await getJson(env, k)) || { n: 0, reset: Date.now() + windowSec * 1000 };
+    if (Date.now() > cur.reset) { cur.n = 0; cur.reset = Date.now() + windowSec * 1000; }
+    cur.n += 1;
+    if (cur.n <= limit + 3) await putJson(env, k, cur, windowSec + 5);
+    return cur.n <= limit;
+  } catch (e) {
+    return true; // never break the flow because the counter failed
+  }
 }
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
