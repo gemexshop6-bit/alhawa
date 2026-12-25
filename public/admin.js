@@ -47,9 +47,6 @@ function showPanel(on) {
 async function load() {
   try {
     data = await api('/api/admin/overview');
-    showPanel(true);
-    if ($('#loginMsg')) $('#loginMsg').style.display = 'none';
-    render();
   } catch (e) {
     showPanel(false);
     const msg = $('#loginMsg');
@@ -59,7 +56,11 @@ async function load() {
     }
     if (key) { $('#pass').value = ''; }
     if (msg && key) { msg.textContent = 'كلمة السر غلط'; msg.style.display = 'block'; }
+    return;
   }
+  showPanel(true);
+  if ($('#loginMsg')) $('#loginMsg').style.display = 'none';
+  try { render(); } catch (err) { /* a rendering slip must never bounce the owner back to the password box */ }
 }
 
 function render() {
