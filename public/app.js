@@ -1551,7 +1551,11 @@ async function connectLive(id, host) {
     const cfg = await api('/api/config');
     if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return false; }
     const { token, url } = await api('/api/token?room=' + id);
-    if (!lkModule) lkModule = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs');
+    if (!lkModule) {
+      /* our own copy first: no third-party CDN between the viewer and the stream, and it is cached by the browser */
+      try { lkModule = await import('/vendor/livekit-client.esm.min.mjs'); }
+      catch { lkModule = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.min.mjs'); }
+    }
     const LK = lkModule;
     try { await lk?.disconnect(); } catch {}
     lk = new LK.Room({ adaptiveStream: false, dynacast: false });
