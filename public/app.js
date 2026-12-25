@@ -200,10 +200,12 @@ async function checkBattleInvite() {
 
 async function loadRooms() {
   let rooms = [];
+  if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = '<div class="card" style="text-align:center"><div class="sub">بيحمّل…</div></div>';
   try { rooms = (await api('/api/rooms')).rooms; } catch {}
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
   checkBattleInvite();
+  if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = rooms.length > 1 ? 'flex' : 'none';
   if (!rooms.length) {
     hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
     grid.innerHTML = '';
