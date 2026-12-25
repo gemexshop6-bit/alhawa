@@ -1038,17 +1038,39 @@ if ($('#promoPay')) $('#promoPay').onclick = async () => {
 if ($('#scOpen')) $('#scOpen').onclick = () => {
   if (!roomId) return;
   if ($('#scCoins')) $('#scCoins').textContent = session?.user?.coins ?? 0;
+  scPaint();
   $('#scSheet').classList.add('on');
   setTimeout(() => $('#scInput') && $('#scInput').focus(), 250);
 };
 if ($('#scSheet')) $('#scSheet').onclick = e => { if (e.target.id === 'scSheet') e.currentTarget.classList.remove('on'); };
+function scPaint() {
+  const b = $('#scSend');
+  if (!b) return;
+  const coins = session?.user?.coins ?? 0;
+  const short = scAmount - coins;
+  b.classList.toggle('off', short > 0);
+  b.textContent = short > 0 ? `ناقصك ${short} كوين — اشحن الأول` : `ابعت السوبر شات · ${scAmount} كوين`;
+}
 if ($('#scAmounts')) $$('#scAmounts .chip').forEach(c => c.onclick = () => {
   $$('#scAmounts .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); scAmount = Number(c.dataset.sc) || 10;
+  scPaint();
 });
+let scSending = false;
 if ($('#scSend')) $('#scSend').onclick = async () => {
   const text = ($('#scInput').value || '').trim();
-  if (!text) return toast('اكتب رسالة الأول');
+  if (!text) { toast('اكتب رسالة الأول'); $('#scInput').focus(); return; }
   if (!roomId) return;
+  const coins = session?.user?.coins ?? 0;
+  if (scAmount > coins) {
+    $('#scSheet').classList.remove('on');
+    toast(`ناقصك ${scAmount - coins} كوين — اشحن الأول`);
+    show('wallet');
+    return;
+  }
+  if (scSending) return;
+  scSending = true;
+  const sbtn = $('#scSend'); const slabel = sbtn.textContent;
+  if (sbtn) { sbtn.textContent = 'بيبعت…'; sbtn.classList.add('off'); }
   try {
     const r = await api('/api/rooms/' + roomId + '/superchat', { method: 'POST', body: JSON.stringify({ coins: scAmount, text }) });
     setCoins(r.coins);
@@ -1060,6 +1082,9 @@ if ($('#scSend')) $('#scSend').onclick = async () => {
     if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية');
     else if (e.message === 'entry_required') toast('لازم تدخل البث الأول');
     else toast('مش قادر أبعت السوبر شات');
+  } finally {
+    scSending = false;
+    if (sbtn) { sbtn.textContent = slabel; scPaint(); }
   }
 };
 
@@ -1488,15 +1513,32 @@ function selectGift(id) {
   selectedGift = id;
   $$('#giftGrid .gitem').forEach(el => el.classList.toggle('on', el.dataset.gift === id));
   const g = giftCatalog.find(x => x.id === id);
-  if (!g) return;
+  const b = $('#sendGiftBtn');
+  if (!g || !b) return;
   const short = g.price - giftBalance();
-  $('#sendGiftBtn').textContent = short > 0 ? `ناقصك ${short} كوين — اشحن الأول` : `ابعت ${g.name} · ${g.price} كوين`;
+  b.classList.remove('off');
+  b.textContent = short > 0 ? `ناقصك ${short} كوين — اشحن الأول` : `ابعت ${g.name} · ${g.price} كوين`;
 }
 function giftSheetTo() {
   const n = roomMeta?.hostName;
-  if ($('#sheetTo')) $('#sheetTo').textContent = n ? 'لـ ' + n : 'ابعت هدية';
+  if ($('#sheetTo')) $('#sheetTo').textContent = n ? 'هدية لـ ' + n : 'ابعت هدية';
 }
-$('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); giftSheetTo(); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
+function giftBtnIdle() {
+  const b = $('#sendGiftBtn');
+  if (!b) return;
+  if (!selectedGift) { b.textContent = 'اختار هدية من فوق'; b.classList.add('off'); }
+  else { b.classList.remove('off'); selectGift(selectedGift); }
+}
+$('#railGift').onclick = () => {
+  const open = !$('#giftSheet').classList.contains('on');
+  $('#giftSheet').classList.toggle('on', open);
+  if (open) { giftSheetTo(); giftBtnIdle(); if (!$('#giftGrid').children.length) loadGiftCatalog(); }
+};
+if ($('#watchGift')) $('#watchGift').onclick = () => {
+  const open = !$('#giftSheet').classList.contains('on');
+  $('#giftSheet').classList.toggle('on', open);
+  if (open) { giftSheetTo(); giftBtnIdle(); if (!$('#giftGrid').children.length) loadGiftCatalog(); }
+};
 if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
 if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
 if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
@@ -1537,7 +1579,7 @@ async function sendSelectedGift() {
   giftSending = true;
   const btn = $('#sendGiftBtn');
   const label = btn ? btn.textContent : '';
-  if (btn) { btn.textContent = 'بيبعت…'; btn.style.opacity = '.6'; }
+  if (btn) { btn.textContent = 'بيبعت…'; btn.classList.add('off'); }
   try {
     const d = await api('/api/rooms/' + roomId + '/gift', { method: 'POST', body: JSON.stringify({ giftId: selectedGift }) });
     setCoins(d.coins); $('#giftSheet').classList.remove('on');

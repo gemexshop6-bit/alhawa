@@ -105,6 +105,7 @@ body{font-size:14px}
 .chfail .m{flex:1;min-width:0;font-size:11.5px;font-weight:800;color:#E8DED5}
 .chfail .r{flex:0 0 auto;height:30px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.1);
   border:1px solid rgba(255,255,255,.2);color:#fff;font-family:inherit;font-size:11px;font-weight:900;cursor:pointer}
+#sendGiftBtn.off,#scSend.off{opacity:.45;pointer-events:none;box-shadow:none}
 #roomSend.busy,#watchSend.busy{opacity:.45;pointer-events:none}
 
 #wpanel .inputbar input::placeholder{color:#A6B2C6}
