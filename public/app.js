@@ -205,7 +205,6 @@ function elapsed(from) {
 }
 
 
-let roundTimer = null;
 async function pollRound() {
   if (!roomId) return;
   try {
