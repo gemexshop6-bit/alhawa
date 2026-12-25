@@ -326,6 +326,6 @@ input,.field input{min-height:24px}
 .tag2.newtag{background:var(--grad);color:#1a0d03;border-color:transparent;font-weight:900}
 
 /* viewer-side video quality: automatic by default, the viewer can spend less data */
-.qchip{position:absolute;bottom:10px;inset-inline-start:10px;z-index:4;padding:5px 11px;border-radius:12px;
+.qchip{position:absolute;top:132px;left:14px;z-index:4;padding:5px 11px;border-radius:12px;
   background:rgba(8,11,17,.74);border:1px solid var(--line2);color:#F2E8DF;font-size:11px;font-weight:900;
   backdrop-filter:blur(10px);cursor:pointer;user-select:none}
