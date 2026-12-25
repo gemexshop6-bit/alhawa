@@ -399,12 +399,13 @@ async function loadMissions() {
     if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/4';
     $('#missions').innerHTML = d.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
-      const label = m.claimed ? 'اتقبضت' : (m.done ? 'استلم' : (m.unit === 'sec' ? Math.floor(m.progress) + ' ث' : m.progress + '/' + m.target));
+      const progLabel = m.unit === 'sec' ? (Math.floor(m.progress) + ' من 300 ثانية') : (m.progress + ' من ' + m.target);
+      const label = m.claimed ? 'تم' : (m.done ? 'استلم +' + m.reward : progLabel);
       return `<div class="row-item" data-claim="${m.id}" data-done="${m.done ? 1 : 0}" data-claimed="${m.claimed ? 1 : 0}">
         <div class="ti"><svg class="ic"><use href="#i-star"/></svg></div>
         <div class="tt"><div class="t1">${esc(m.name)}</div>
           <div class="t2"><div style="height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:5px"><div style="width:${pct}%;height:100%;background:var(--grad)"></div></div></div></div>
-        <div class="val" style="color:${m.claimed ? '#7EE2B8' : m.done ? '#FFDC85' : 'var(--dim2)'}">${m.claimed ? '✓ ' + label : (m.done ? label : '+' + m.reward)}</div>
+        <div class="val" style="color:${m.claimed ? '#7EE2B8' : m.done ? '#FFDC85' : 'var(--dim2)'}">${label}</div>
       </div>`;
     }).join('');
     $$('#missions [data-claim]').forEach(el => el.onclick = async () => {

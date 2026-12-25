@@ -218,6 +218,7 @@ export default {
         const evs = (await getJson(env, 'g:' + rid)) || [];
         for (const e of evs) {
           if (!e.at || e.at < since) continue;
+          if (!e.price) continue;
           const amt = (e.price || 0) * (e.double ? 2 : 1);
           if (e.from) givers[e.from] = (givers[e.from] || 0) + amt;
           if (e.hostName) hosts[e.hostName] = (hosts[e.hostName] || 0) + amt;
