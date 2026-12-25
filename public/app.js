@@ -338,6 +338,7 @@ async function loadProfile() {
   } catch {}
   $('#profAv').textContent = u.name.trim().charAt(0);
   $('#statCoins').textContent = u.coins ?? 0;
+  api('/api/me').then(d => { if ($('#statGifts') && typeof d.giftsSent === 'number') $('#statGifts').textContent = d.giftsSent; }).catch(() => {});
   loadTeam(); loadReferral();
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostName === u.name); } catch {}
@@ -1189,6 +1190,11 @@ function selectGift(id) {
   if (g) $('#sendGiftBtn').textContent = `ابعت ${g.name} · ${g.price} كوين`;
 }
 $('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
+if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
+if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
+if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
+if ($('#fabGo')) $('#fabGo').onclick = () => show('golive');
+
 if ($('#railLike')) $('#railLike').onclick = async () => {
   if (!roomId) return;
   try {

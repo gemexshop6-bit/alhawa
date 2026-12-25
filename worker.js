@@ -856,7 +856,9 @@ export default {
       let mRank = 0;
       try { mRank = await monthlyRank(env, u.id); } catch {}
       const lv = levelFor(u.xp || 0);
-      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, prefs: u.prefs || {}, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
+      let giftsSent = 0;
+      try { giftsSent = ((await getJson(env, 'gh:' + u.id)) || []).length; } catch {}
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, giftsSent, prefs: u.prefs || {}, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
     }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
