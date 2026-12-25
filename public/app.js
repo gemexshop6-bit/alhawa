@@ -814,13 +814,21 @@ async function loadClips() {
     if (!$('#clipsGrid')) return;
     $('#clipsGrid').innerHTML = d.clips.length ? d.clips.map(c => `<div class="vcard" data-clip="${c.id}">
       <div class="thumb" style="background:#000">
-        <video src="/clip/${c.id}" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover"></video>
+        <video src="/clip/${c.id}" preload="none" muted playsinline style="width:100%;height:100%;object-fit:cover" data-clipvid="${c.id}"></video>
         <div class="tagline"><div class="live" style="background:rgba(8,11,17,.7)"><svg class="ic" style="width:11px;height:11px"><use href="#i-play"/></svg></div></div>
       </div>
       <div class="meta"><div class="vt">${esc(c.title)}</div>
         <div class="vh"><span class="n">${esc(c.userName)}</span></div></div></div>`).join('')
       : emptyBox('i-play', 'مفيش كليبس لسه', 'سجّل كليب من أي بث وهو هيظهر هنا');
     $$('#clipsGrid [data-clip]').forEach(el => el.onclick = () => openClip(el.dataset.clip));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (en.isIntersecting) { const v = en.target; v.preload = 'metadata'; try { v.load(); } catch {} io.unobserve(v); }
+        });
+      }, { rootMargin: '120px' });
+      $$('#clipsGrid video[data-clipvid]').forEach(v => io.observe(v));
+    }
   } catch {}
 }
 
@@ -980,7 +988,9 @@ async function enterRoom(id, host) {
   if ($('#screenTag')) $('#screenTag').style.display = (!host && roomMeta && roomMeta.mode === 'screen') ? 'flex' : 'none';
   if ($('#railLikes')) $('#railLikes').textContent = (roomMeta && roomMeta.likes) || 0;
   renderFollowButton();
-  loadChat(); chatTimer = setInterval(loadChat, 2500);
+  loadChat();
+  if (chatTimer) clearInterval(chatTimer);
+  chatTimer = setInterval(() => { if (!document.hidden && navigator.onLine) loadChat(); }, 3500);
   renderSupporters([]);
   if (host) { $('#railRound').style.display = 'grid'; $('#railRoundLbl').style.display = 'block'; }
   if ($('#railScreen')) { $('#railScreen').style.display = host ? 'grid' : 'none'; $('#railScreenLbl').style.display = host ? 'block' : 'none'; }
@@ -997,6 +1007,12 @@ async function enterRoom(id, host) {
   const liveOk = await connectLive(id, host);
   if (liveOk) startHeartbeat();
   if (!liveOk && host && $('#noCamBanner')) $('#noCamBanner').style.display = 'flex';
+  if (!liveOk && !host && $('#noCamBanner')) {
+    const b = $('#noCamBanner');
+    b.querySelector('div[style*="flex:1"]').innerHTML = '<div style="font-size:11.5px;font-weight:900">الفيديو مش واصل</div><div class="sub" style="font-size:10.5px">الشات والهدايا شغالين — جرّب تقفل وتفتح</div>';
+    const btn = b.querySelector('#noCamShare'); if (btn) btn.style.display = 'none';
+    b.style.display = 'flex';
+  }
   if (liveOk && $('#noCamBanner')) $('#noCamBanner').style.display = 'none';
 }
 
