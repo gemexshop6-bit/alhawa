@@ -264,3 +264,8 @@ input,.field input{min-height:24px}
 .skhero{height:168px;margin-bottom:10px}
 .skgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .skgrid .sk{height:142px}
+
+/* room top bar: let the host chip shrink so the name ellipsises instead of overlapping the buttons */
+.hostchip{min-width:0}
+.hostchip>div:last-child{min-width:0}
+.hostchip .hn,.hostchip .hs{max-width:100%}
