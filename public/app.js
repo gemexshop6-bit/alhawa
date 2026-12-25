@@ -47,6 +47,15 @@ function sessionExpired() {
   show('login');
   toast('جلستك انتهت — ادخل باسمك تاني');
 }
+/* report a broken screen to the owner's log instead of leaving him blind: capped per page so it never floods */
+let clientErrSent = 0;
+function reportClientError(msg, where) {
+  if (clientErrSent >= 3) return;
+  clientErrSent++;
+  try { api('/api/client-error', { method: 'POST', body: JSON.stringify({ msg: String(msg || '').slice(0, 180), where: String(where || '').slice(0, 100) }) }).catch(() => {}); } catch {}
+}
+window.addEventListener('error', e => reportClientError(e.message, location.pathname + ':' + (e.lineno || 0)));
+window.addEventListener('unhandledrejection', e => reportClientError((e.reason && e.reason.message) || e.reason, location.pathname));
 let busyToastAt = 0;
 function storageBusy() {
   if (Date.now() - busyToastAt < 9000) return;

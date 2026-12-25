@@ -259,6 +259,16 @@ const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, verified: !!u.verified });
 
 async function getJson(env, key) { return await env.KV.get(key, 'json'); }
+/* keep a small, cheap ring of failures so the owner can see what broke without paying for a logging service */
+async function logError(env, kind, msg, extra) {
+  try {
+    const list = (await getJson(env, 'errs')) || [];
+    const hourAgo = Date.now() - 3600000;
+    if (list.filter(e => e.at > hourAgo).length >= 60) return;
+    list.push({ id: uid(6), at: Date.now(), kind: String(kind || 'app').slice(0, 20), msg: String(msg || '').slice(0, 300), extra: extra || null });
+    await putJson(env, 'errs', list.slice(-200));
+  } catch {}
+}
 /* one D1 round trip for a whole set of keys instead of one per key */
 async function getJsonMany(env, keys) {
   const out = new Array(keys.length).fill(null);
@@ -987,6 +997,18 @@ async function handleRequest(req, env, ctx) {
       return j({ error: 'bad_action' }, 400);
     }
 
+    if (p === '/api/health') {
+      const t0 = Date.now();
+      let db = false;
+      try { await env.KV.get('rooms'); db = true; } catch {}
+      return j({ ok: db, db, ms: Date.now() - t0, at: Date.now() });
+    }
+    if (p === '/api/client-error' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const ip = req.headers.get('cf-connecting-ip') || 'x';
+      if (await rateLimit(env, 'ce:' + ip, 8, 300)) await logError(env, 'client', clean(b.msg, 200) || 'unknown', { where: clean(b.where, 120) });
+      return j({ ok: true });
+    }
     if (p === '/api/report' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
@@ -1727,6 +1749,29 @@ async function handleRequest(req, env, ctx) {
         }
         return j({ withdrawals: all.slice(-200).reverse() });
       }
+      if (p === '/api/admin/errors') {
+        const list = (await getJson(env, 'errs')) || [];
+        if (req.method === 'POST') {
+          const b = await req.json().catch(() => ({}));
+          if (b.clear) { await putJson(env, 'errs', []); await audit(env, 'admin', 'errors_clear', '', {}); return j({ ok: true }); }
+          return j({ ok: false }, 400);
+        }
+        const dayAgo = Date.now() - 86400000;
+        return j({ errors: list.slice(-100).reverse(), last24: list.filter(e => e.at > dayAgo).length, total: list.length, now: Date.now() });
+      }
+      if (p === '/api/admin/backup') {
+        /* the owner's own copy: one JSON file with everything the site keeps, downloaded to his device */
+        const rows = await env.DB.prepare('SELECT k, v FROM kv WHERE v IS NOT NULL LIMIT 5000').all();
+        const data = {};
+        let skipped = 0;
+        for (const r of (rows.results || [])) {
+          try { data[r.k] = JSON.parse(r.v); } catch { data[r.k] = r.v; }
+        }
+        const all = await env.DB.prepare('SELECT COUNT(*) AS n FROM kv').first().catch(() => ({ n: null }));
+        if (all && all.n && all.n > Object.keys(data).length) skipped = all.n - Object.keys(data).length;
+        await audit(env, 'admin', 'backup_download', '', { keys: Object.keys(data).length });
+        return j({ at: Date.now(), keys: Object.keys(data).length, skipped, data });
+      }
       if (p === '/api/admin/reports') {
         const reports = (await getJson(env, 'reports')) || [];
         if (req.method === 'POST') {
@@ -1940,6 +1985,7 @@ export default {
     } catch (e) {
       const msg = String((e && e.message) || e);
       const quota = /KV put\(\) limit exceeded|limit exceeded for the day|daily limit/i.test(msg);
+      if (!quota) { try { await logError(env, 'server', msg, { path: new URL(req.url).pathname }); } catch {} }
       return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error' }), {
         status: quota ? 503 : 500,
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }

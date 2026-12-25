@@ -185,6 +185,26 @@ function render() {
       run(async () => { await api('/api/admin/withdrawals', { method: 'POST', body: JSON.stringify({ id: b.dataset.wd, status: b.dataset.st }) }); await load(); }, 'اتحدّث الطلب');
     });
   }).catch(() => {});
+  api('/api/admin/errors').then(d => {
+    if ($('#healthLine')) $('#healthLine').textContent = 'الموقع شغال — ' + (d.last24 || 0) + ' خطأ في آخر 24 ساعة';
+    if ($('#healthSub')) $('#healthSub').textContent = 'آخر فحص: ' + fmtTime(Date.now());
+    if ($('#errors')) {
+      const list = d.errors || [];
+      $('#errors').innerHTML = list.length ? list.slice(0, 12).map(e => `<div class="li"><div class="grow"><div class="t1">${esc(e.msg)}</div><div class="t2">${esc(e.kind)}${e.extra && e.extra.path ? ' · ' + esc(e.extra.path) : ''} · ${fmtTime(e.at)}</div></div></div>`).join('') : '<div class="t2">مفيش أخطاء مسجلة</div>';
+    }
+    if ($('#errClear')) $('#errClear').onclick = () => { if (!confirm('مسح كل الأخطاء المسجلة؟')) return; run(async () => { await api('/api/admin/errors', { method: 'POST', body: JSON.stringify({ clear: true }) }); await load(); }, 'اتمسحت الأخطاء'); };
+  }).catch(() => {});
+  if ($('#healthBtn')) $('#healthBtn').onclick = () => run(async () => { const h = await api('/api/health'); if ($('#healthLine')) $('#healthLine').textContent = h.ok ? ('الموقع شغال — الرد في ' + h.ms + ' مللي') : 'في مشكلة في الاتصال بقاعدة البيانات'; }, '');
+  if ($('#backupBtn')) $('#backupBtn').onclick = () => run(async () => {
+    const b = await api('/api/admin/backup');
+    const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const d2 = new Date();
+    a.download = 'alhawa-backup-' + d2.getFullYear() + '-' + String(d2.getMonth() + 1).padStart(2, '0') + '-' + String(d2.getDate()).padStart(2, '0') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'نزلت النسخة');
   api('/api/admin/reports').then(d => {
     $('#reports').innerHTML = d.reports.length ? d.reports.map(r => `<div class="li">
       <div class="grow"><div class="t1">${esc(r.target || '')} · ${esc(r.reason || '')}</div>
