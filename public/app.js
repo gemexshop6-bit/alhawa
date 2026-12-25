@@ -156,6 +156,30 @@ async function login() {
   } catch (e) { toast(e.message === 'banned' ? 'الحساب محظور' : 'حصل خطأ، جرب تاني'); }
 }
 $('#loginBtn').onclick = login;
+/* change the display name (name-only login, so the name is the identity) */
+if ($('#nameRow')) $('#nameRow').onclick = () => {
+  const box = $('#nameEdit');
+  const open = box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+  if (open && $('#newName')) { $('#newName').value = session?.user?.name || ''; $('#newName').focus(); }
+};
+if ($('#saveName')) $('#saveName').onclick = async () => {
+  const name = ($('#newName').value || '').trim();
+  if (name.length < 2) return toast('اكتب اسم من حرفين على الأقل');
+  if (name === (session?.user?.name || '')) return toast('ده اسمك الحالي');
+  const btn = $('#saveName'), label = btn.textContent;
+  btn.textContent = 'بيحفظ…'; btn.style.opacity = '.6';
+  try {
+    const d = await api('/api/name', { method: 'POST', body: JSON.stringify({ name }) });
+    if (session) { session.user = { ...session.user, name: d.name }; try { localStorage.setItem('alhawa', JSON.stringify(session)); } catch {} }
+    if ($('#setName')) $('#setName').textContent = d.name;
+    $('#nameEdit').style.display = 'none';
+    toast('الاسم اتغيّر');
+  } catch (e) {
+    toast(e.message === 'name_taken' ? 'الاسم ده مستخدم — جرّب غيره' : 'مش قادر أغيّر الاسم — جرّب تاني');
+  } finally { btn.textContent = label; btn.style.opacity = ''; }
+};
+
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 
 function paintUser() {

@@ -975,6 +975,32 @@ async function handleRequest(req, env) {
       return j({ notifications: list.slice(-50).reverse(), unread: list.filter(n => !n.read).length });
     }
 
+    if (p === '/api/name' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const name = clean(b.name, 24).replace(/[<>\/]/g, '');
+      if (name.length < 2) return j({ error: 'name_required' }, 400);
+      if (name === u.name) return j({ ok: true, name, user: pub(u) });
+      const taken = await env.KV.get('n:' + name);
+      if (taken && taken !== u.id) return j({ error: 'name_taken' }, 409);
+      const old = u.name;
+      u.name = name;
+      u.nameChangedAt = Date.now();
+      await putJson(env, 'u:' + u.id, u);
+      await env.KV.put('n:' + name, u.id);
+      if (old && old !== name) { try { await env.KV.delete('n:' + old); } catch {} }
+      try {
+        const ids = (await getJson(env, 'rooms')) || [];
+        const rs = await getJsonMany(env, ids.map(id => 'r:' + id));
+        for (let i = 0; i < ids.length; i++) {
+          const r = rs[i];
+          if (r && r.hostId === u.id && r.hostName !== name) { r.hostName = name; await putJson(env, 'r:' + ids[i], r); }
+        }
+      } catch {}
+      return j({ ok: true, name, user: pub(u) });
+    }
+
     if (p === '/api/me') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);

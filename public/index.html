@@ -225,7 +225,12 @@
     </div>
     <div class="pad" style="margin-top:14px">
       <div class="rows">
-        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-user"/></svg></div><div class="tt"><div class="t1">الاسم</div><div class="t2">اسمك اللي بيظهر للناس</div></div><div class="val" id="setName">—</div></div>
+        <div class="row-item" id="nameRow"><div class="ti"><svg class="ic"><use href="#i-user"/></svg></div><div class="tt"><div class="t1">الاسم</div><div class="t2">اسمك اللي بيظهر للناس — تقدر تغيّره</div></div><div class="val" id="setName">—</div></div>
+        <div id="nameEdit" style="display:none;padding:10px 2px 2px">
+          <div class="field"><input id="newName" maxlength="24" placeholder="الاسم الجديد" style="text-align:right"></div>
+          <div class="cta" id="saveName" style="margin-top:10px;height:44px">احفظ الاسم</div>
+          <div class="sub" style="margin-top:7px;font-size:11px">الاسم هو اللي بتدخل بيه — غيّره مرة وأنت متأكد.</div>
+        </div>
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-bell"/></svg></div><div class="tt"><div class="t1">إشعارات البث</div><div class="t2">لما حد تتابعه يبدأ بث</div></div><div class="toggle on" data-toggle="notif"><i></i></div></div>
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-moon"/></svg></div><div class="tt"><div class="t1">مظهر التطبيق</div><div class="t2">التطبيق غامق دايمًا</div></div><div class="val" style="font-size:11px">داكن</div></div>
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-globe"/></svg></div><div class="tt"><div class="t1">اللغة</div><div class="t2">عربي (مصر)</div></div><div class="val">العربية</div></div>
