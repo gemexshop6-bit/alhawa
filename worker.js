@@ -311,8 +311,7 @@ async function searchAll(env, q, category) {
   return { rooms, hosts };
 }
 
-export default {
-  async fetch(req, env) {
+async function handleRequest(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
 
@@ -1459,5 +1458,19 @@ export default {
 
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response('not found', { status: 404 });
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    try {
+      return await handleRequest(req, env);
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      const quota = /KV put\(\) limit exceeded|limit exceeded for the day|daily limit/i.test(msg);
+      return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error' }), {
+        status: quota ? 503 : 500,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
   }
 };

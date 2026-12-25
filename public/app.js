@@ -29,6 +29,12 @@ function noteFail() {
     netBar('weak', roomId ? 'النت ضعيف — بنحاول نرجع للبث' : 'النت ضعيف — بنحاول نوصل');
   }
 }
+let busyToastAt = 0;
+function storageBusy() {
+  if (Date.now() - busyToastAt < 9000) return;
+  busyToastAt = Date.now();
+  toast('الخدمة مشغولة دلوقتي — جرّب كمان شوية');
+}
 async function api(path, opts = {}) {
   let res;
   try {
@@ -38,7 +44,10 @@ async function api(path, opts = {}) {
     throw e;
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || res.status);
+  if (!res.ok) {
+    if (data.error === 'storage_busy' || res.status === 503) storageBusy();
+    throw new Error(data.error || res.status);
+  }
   noteOk();
   return data;
 }
