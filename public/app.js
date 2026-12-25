@@ -236,21 +236,10 @@ function netErrHtml(btnId, msg) {
 }
 function bindNetRetry(id, fn) { const b = document.getElementById(id); if (b) b.onclick = () => { b.textContent = 'بيحاول…'; b.disabled = true; fn(); }; }
 
-async function loadRooms() {
-  let rooms = [];
-  if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = '<div class="card" style="text-align:center"><div class="sub">بيحمّل…</div></div>';
-  try { rooms = (await api('/api/rooms')).rooms; }
-  catch (e) {
-    const hero = $('#heroWrap'), grid = $('#roomsGrid');
-    if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = 'none';
-    hero.innerHTML = netErrHtml('netRetryHome');
-    grid.innerHTML = '';
-    bindNetRetry('netRetryHome', loadRooms);
-    return;
-  }
+function renderRooms(rooms) {
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
+  if (!hero || !grid) return;
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
-  checkBattleInvite();
   if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = rooms.length > 1 ? 'flex' : 'none';
   if (!rooms.length) {
     hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
@@ -262,6 +251,29 @@ async function loadRooms() {
   grid.innerHTML = rooms.slice(1).map(roomCard).join('') || '';
   $$('[data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(rooms[0].id, false);
+}
+
+const HOME_SKELETON = '<div class="sk skhero"></div><div class="skgrid"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+
+async function loadRooms() {
+  let rooms = [];
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem('alhawa_rooms') || 'null'); } catch { cached = null; }
+  const fresh = cached && Array.isArray(cached.rooms) && cached.rooms.length && (Date.now() - (cached.at || 0) < 864e5);
+  if (fresh) renderRooms(cached.rooms);
+  else if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = HOME_SKELETON;
+  try { rooms = (await api('/api/rooms')).rooms; }
+  catch (e) {
+    if (fresh) return; /* keep what we already showed */
+    const hero = $('#heroWrap'), grid = $('#roomsGrid');
+    if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = 'none';
+    hero.innerHTML = netErrHtml('netRetryHome');
+    grid.innerHTML = '';
+    bindNetRetry('netRetryHome', loadRooms);
+    return;
+  }
+  try { localStorage.setItem('alhawa_rooms', JSON.stringify({ at: Date.now(), rooms: rooms.slice(0, 30) })); } catch {}
+  renderRooms(rooms);
 }
 
 let exploreCat = 'الكل';

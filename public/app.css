@@ -9,7 +9,7 @@ body{font-size:14px}
 .scr{position:absolute;inset:0;padding-top:env(safe-area-inset-top);overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:96px;
   -webkit-overflow-scrolling:touch}
 .scr.on{display:block}
-.scr.nopad{padding-bottom:0}
+.scr.nopad{padding-top:0}
 .scr.noscroll{overflow:hidden}
 .status{height:calc(24px + env(safe-area-inset-top))}
 .hidden{display:none !important}
@@ -240,7 +240,7 @@ input,.field input{min-height:24px}
 /* the bottom tabs must stay put while a screen scrolls (they used to scroll away with the content) */
 .nav{position:fixed!important;left:0;right:0;bottom:0;width:100%;max-width:520px;margin:0 auto;
   height:calc(78px + env(safe-area-inset-bottom))!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
-.scr{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.scr{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
 #roomInput,#watchInput,#searchInput,.field input,#senderInput,#customCoins,#scInput,#titleInput{font-size:16px!important}
 .fab{margin-bottom:calc(14px + env(safe-area-inset-bottom))!important}
 
@@ -256,3 +256,11 @@ input,.field input{min-height:24px}
 #s-profile .row.between > div:first-child{min-width:0;flex:1 1 auto;padding-inline-end:8px}
 #profName{overflow-wrap:anywhere;word-break:break-word;line-height:1.25;max-width:100%}
 #profTag{overflow-wrap:anywhere;max-width:100%}
+
+/* skeletons: the shell paints instantly, data fills in after */
+.sk{background:linear-gradient(100deg,rgba(255,255,255,.045) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.045) 70%);
+  background-size:220% 100%;animation:skmove 1.15s linear infinite;border-radius:16px}
+@keyframes skmove{0%{background-position:120% 0}100%{background-position:-40% 0}}
+.skhero{height:168px;margin-bottom:10px}
+.skgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.skgrid .sk{height:142px}
