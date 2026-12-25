@@ -209,3 +209,5 @@ body{font-size:14px}
 .msg.super .u{color:#FFDC85}
 .msg.super .scpill{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);
   border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.lvpill{display:inline-block;font-size:9px;font-weight:900;color:#FFDC85;background:rgba(255,198,61,.14);
+  border:1px solid rgba(255,198,61,.35);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}

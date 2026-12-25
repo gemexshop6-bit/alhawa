@@ -45,6 +45,26 @@ async function bumpDaily(env, userId, patch) {
   await saveDaily(env, userId, d);
   return d;
 }
+const XP_STEPS = [0, 50, 150, 350, 700, 1200, 2000, 3200, 5000, 7500, 11000, 16000, 23000, 32000, 45000];
+function levelFor(xp) {
+  const total = Math.max(0, Math.floor(Number(xp) || 0));
+  let level = 1;
+  for (let i = 0; i < XP_STEPS.length; i++) if (total >= XP_STEPS[i]) level = i + 1;
+  const cur = XP_STEPS[level - 1] || 0;
+  const next = XP_STEPS[level] != null ? XP_STEPS[level] : null;
+  return { level, xp: total, levelXp: total - cur, nextXp: next != null ? next - cur : null, nextAt: next };
+}
+async function addXp(env, userId, amount) {
+  if (!userId || !amount) return null;
+  const u = await getJson(env, 'u:' + userId);
+  if (!u) return null;
+  const before = levelFor(u.xp || 0).level;
+  u.xp = Math.max(0, (u.xp || 0) + Math.floor(amount));
+  await putJson(env, 'u:' + userId, u);
+  const after = levelFor(u.xp).level;
+  return { xp: u.xp, level: after, levelUp: after > before };
+}
+
 const MISSIONS = [
   { id: 'watch', name: 'اتفرج 5 دقايق على بث', target: 300, unit: 'sec', reward: 20 },
   { id: 'gift', name: 'ابعت هدية في أي بث', target: 1, unit: 'coin', reward: 30 },
@@ -370,6 +390,13 @@ export default {
       return j({ ok: true, reward: m.reward, coins: u.coins });
     }
 
+    if (p === '/api/levels') {
+      const users = await allUsers(env);
+      const rows = users.map(u => { const l = levelFor(u.xp || 0); return { name: u.name, level: l.level, xp: l.xp }; })
+        .sort((a, b) => b.xp - a.xp).slice(0, 10);
+      return j({ levels: rows, steps: XP_STEPS });
+    }
+
     if (p === '/api/leaderboard/monthly') {
       const b = await monthlyBoard(env);
       return j({ month: b.month, top: b.rows.slice(0, 10) });
@@ -557,7 +584,8 @@ export default {
       const following = ((await getJson(env, 'fol:following:' + u.id)) || []);
       let mRank = 0;
       try { mRank = await monthlyRank(env, u.id); } catch {}
-      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
+      const lv = levelFor(u.xp || 0);
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
     }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
@@ -625,6 +653,7 @@ export default {
       ids.push(id);
       await putJson(env, 'rooms', ids.slice(-50));
       await bumpDaily(env, u.id, { stream: 1 });
+      addXp(env, u.id, 5).catch(() => {});
       {
         const followers = (await getJson(env, 'fol:' + u.id)) || [];
         for (const fid of followers.slice(0, 200)) {
@@ -680,9 +709,11 @@ export default {
         if (!(await rateLimit(env, 'chat:' + u.id, 15, 60))) return j({ error: 'slow_down' }, 429);
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const bdg = await userBadge(env, u.id);
-        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '' };
+        const lv = levelFor(u.xp || 0);
+        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', level: lv.level };
         msgs.push(msg);
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
+        addXp(env, u.id, 1).catch(() => {});
         return j({ message: msg });
       }
     }
@@ -902,6 +933,7 @@ export default {
       const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: paidPrice, from: u.name, fromId: u.id, hostId: (battleHost ? battleHost.id : room.hostId), toName: (battleHost ? battleHost.name : room.hostName), hostName: room.hostName, double: !!dbl && !freeOk, free: !!freeOk, at: Date.now() };
       if (!freeOk) {
         await bumpDaily(env, u.id, { gift: gift.price });
+        await addXp(env, u.id, Math.max(1, Math.floor(gift.price / 10)));
         const mk = monthKey();
         const mCoins = (u.mStat && u.mStat.m === mk) ? (u.mStat.coins || 0) : 0;
         u.mStat = { m: mk, coins: mCoins + gift.price };

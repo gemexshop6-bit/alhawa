@@ -319,6 +319,15 @@ async function loadProfile() {
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
   try {
     const d = await api('/api/me');
+    if (d.level && $('#levelCard')) {
+      const l = d.level;
+      const pct = l.nextXp ? Math.min(100, Math.round((l.levelXp / l.nextXp) * 100)) : 100;
+      $('#levelCard').innerHTML = `<div class="row between" style="align-items:center">
+        <div style="font-size:12.5px;font-weight:900">المستوى ${l.level}</div>
+        <div class="sub" style="font-size:11px">${l.nextXp ? (l.levelXp + ' / ' + l.nextXp + ' XP') : 'أعلى مستوى'}</div></div>
+        <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#FF5C00,#FFC63D)"></div></div>`;
+    }
     if (d.monthlyRank) {
       const row = $('#profBadges');
       if (row) row.insertAdjacentHTML('afterbegin', `<div class="badge" style="background:rgba(255,198,61,.16);border-color:rgba(255,198,61,.45);color:#FFDC85"><svg><use href="#i-crown"/></svg>توب ${d.monthlyRank} الشهر</div>`);
@@ -722,8 +731,9 @@ function msgHTML(m, small) {
     ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
   const scPill = m.super ? `<span class="scpill">${m.coins} كوين</span>` : '';
+  const lvPill = m.level ? `<span class="lvpill">Lv ${m.level}</span>` : '';
   const u = `<span class="u">${esc(m.name)}${badge}</span>${ttl}`;
-  return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
+  return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${lvPill}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {
   const id = el.dataset.msg, userId = el.dataset.user, name = el.dataset.name;
