@@ -199,14 +199,26 @@ $('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
 
 /* ---------- home ---------- */
 function bindGo(scope) { (scope || document).querySelectorAll('[data-go]').forEach(b => { if (!b._b) { b._b = 1; b.onclick = () => show(b.dataset.go, { back: true }); } }); }
+/* every card gets a drawn poster: brand gradient, big host letter, faint category behind it */
+function posterClass(id) {
+  let h = 0;
+  const s = String(id || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 5;
+  return 'p' + (h + 1);
+}
+function posterArt(r, size, markSize) {
+  return `<div class="catmark" style="font-size:${markSize || 44}px">${esc(r.category || 'بث')}</div>
+    <div class="poster-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${esc((r.hostName || '؟').trim().charAt(0))}</div>`;
+}
+
 function roomCard(r) {
   const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
   const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
   return `<div class="vcard" data-room="${r.id}">
-    <div class="thumb" style="background:linear-gradient(150deg,#3A1F0C,#1C1410)">
+    <div class="thumb ${posterClass(r.id)}">
       <div class="tagline"><div class="live"><i></i>LIVE</div>${promo}${price}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
-      <div style="position:absolute;inset:0;display:grid;place-items:center;opacity:.5">${avin(r.hostName, 46)}</div>
+      ${posterArt(r, 58, 40)}
     </div>
     <div class="meta"><div class="vt">${esc(r.title)}</div>
       <div class="vh">${avin(r.hostName, 22)}<span class="n">${esc(r.hostName)}</span></div></div>
@@ -214,12 +226,14 @@ function roomCard(r) {
 }
 function heroCard(r) {
   return `<div class="hero" data-room="${r.id}">
-    <div style="position:absolute;inset:0;background:linear-gradient(150deg,#4A2A0A,#1C1410)"></div>
+    <div class="hero-bg ${posterClass(r.id)}"></div>
+    <div class="catmark hero-mark">${esc(r.category || 'بث')}</div>
     <div class="scrim"></div>
     <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
-    <div class="bot"><div class="title">${esc(r.title)}</div>
-      <div class="who">${avin(r.hostName, 24)}<span>${esc(r.hostName)}</span><span class="cat">· ${esc(r.category || 'دردشة')}</span></div></div>
+    <div class="bot">
+      <div class="hero-host">${avin(r.hostName, 46)}<div><div class="hn">${esc(r.hostName)}</div><div class="hc">${esc(r.category || 'دردشة')}</div></div></div>
+      <div class="title">${esc(r.title)}</div></div>
   </div>`;
 }
 const emptyBox = (icon, t, s2, cta) => `<div class="empty"><div class="eic"><svg><use href="#${icon}"/></svg></div>
@@ -295,10 +309,10 @@ function agoShort(ts) {
 }
 function recentCard(r) {
   return `<div class="vcard rcard" data-recent="${r.id}">
-    <div class="thumb" style="background:linear-gradient(150deg,#241A12,#141110)">
+    <div class="thumb ${posterClass(r.id)} muted">
       <div class="tagline"><div class="live" style="background:rgba(255,255,255,.14);color:#D8DEE9"><i style="background:#8C97A8"></i>خلص</div>
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-coin"/></svg>${r.coins || 0}</div></div>
-      <div style="position:absolute;inset:0;display:grid;place-items:center;opacity:.42">${avin(r.hostName, 46)}</div>
+      ${posterArt(r, 52, 36)}
     </div>
     <div class="meta"><div class="vt">${esc(r.title || 'بث')}</div>
       <div class="vh">${avin(r.hostName, 22)}<span class="n">${esc(r.hostName || '')} · ${esc(agoShort(r.endedAt))}</span></div></div>
