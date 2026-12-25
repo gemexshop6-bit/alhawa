@@ -615,6 +615,57 @@ if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
   catch (e) { toast(e.message === 'tournament_off' ? 'المسابقة متوقفة دلوقتي' : 'مش قادر أشارك'); }
 };
 
+/* ---------- screen broadcast ---------- */
+let hostScreenStream = null, goLiveSource = 'camera';
+
+async function publishHostScreen() {
+  if (!lk || !isHost) return false;
+  try {
+    hostScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const track = hostScreenStream.getVideoTracks()[0];
+    if (!track) return false;
+    // stop camera video, keep mic
+    lk.localParticipant.videoTrackPublications.forEach(pub => { try { lk.localParticipant.unpublishTrack(pub.track, true); } catch {} });
+    await lk.localParticipant.publishTrack(track);
+    const v = $('#stageVideo');
+    v.srcObject = new MediaStream([track]);
+    v.play().catch(() => {});
+    track.onended = () => { switchToCamera(); };
+    await api('/api/rooms/' + roomId + '/mode', { method: 'POST', body: JSON.stringify({ mode: 'screen' }) }).catch(() => {});
+    if ($('#screenTag')) { $('#screenTag').style.display = 'flex'; }
+    if ($('#railScreenLbl')) $('#railScreenLbl').textContent = 'كاميرا';
+    toast('بتشارك شاشتك');
+    return true;
+  } catch (e) {
+    toast('مش قادر أشارك الشاشة');
+    return false;
+  }
+}
+
+async function switchToCamera() {
+  if (!lk || !isHost) return;
+  try {
+    if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
+    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    const track = cam.getVideoTracks()[0];
+    await lk.localParticipant.publishTrack(track);
+    const v = $('#stageVideo');
+    v.srcObject = new MediaStream([track]);
+    v.play().catch(() => {});
+    await api('/api/rooms/' + roomId + '/mode', { method: 'POST', body: JSON.stringify({ mode: 'camera' }) }).catch(() => {});
+    if ($('#screenTag')) $('#screenTag').style.display = 'none';
+    if ($('#railScreenLbl')) $('#railScreenLbl').textContent = 'شاشة';
+    toast('رجعت للكاميرا');
+  } catch (e) { toast('مش قادر أشغّل الكاميرا'); }
+}
+
+if ($('#railScreen')) $('#railScreen').onclick = () => {
+  if (hostScreenStream) switchToCamera(); else publishHostScreen();
+};
+if ($('#srcChips')) $$('#srcChips .chip').forEach(c => c.onclick = () => {
+  $$('#srcChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); goLiveSource = c.dataset.src || 'camera';
+});
+
 /* ---------- clips ---------- */
 let recStream = null, recorder = null, recChunks = [], recTimer = null, recSeconds = 0, recDur = 15, recBlob = null;
 
@@ -876,10 +927,12 @@ async function enterRoom(id, host) {
   $('#roomTitle').textContent = roomMeta?.title || 'بث';
   $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
   $('#roomViewers').textContent = '1';
+  if ($('#screenTag')) $('#screenTag').style.display = (!host && roomMeta && roomMeta.mode === 'screen') ? 'flex' : 'none';
   renderFollowButton();
   loadChat(); chatTimer = setInterval(loadChat, 2500);
   renderSupporters([]);
   if (host) { $('#railRound').style.display = 'grid'; $('#railRoundLbl').style.display = 'block'; }
+  if ($('#railScreen')) { $('#railScreen').style.display = host ? 'grid' : 'none'; $('#railScreenLbl').style.display = host ? 'block' : 'none'; }
   else { $('#railRound').style.display = 'none'; $('#railRoundLbl').style.display = 'none'; }
   pollRound();
   if (roundTimer) clearInterval(roundTimer);
@@ -923,7 +976,12 @@ async function connectLive(id, host) {
     if (lk !== myRoom) return false;
     count();
     if (host) {
-      await lk.localParticipant.enableCameraAndMicrophone();
+      if (goLiveSource === 'screen' || hostScreenStream) {
+        const ok = await publishHostScreen();
+        if (!ok) { await lk.localParticipant.enableCameraAndMicrophone(); }
+      } else {
+        await lk.localParticipant.enableCameraAndMicrophone();
+      }
       lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
     }
     lkWasConnected = true;
@@ -952,6 +1010,7 @@ async function leaveRoom() {
   if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
   try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
   try { await lk?.disconnect(); } catch {}
+  if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
   lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }

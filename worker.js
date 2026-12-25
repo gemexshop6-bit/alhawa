@@ -277,7 +277,7 @@ async function roomList(env) {
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
   }
   out.sort((a, b) => (b.promoUntil || 0) - (a.promoUntil || 0));
   return out;
@@ -941,7 +941,7 @@ export default {
       }
       const uu = await currentUser(env, req).catch(() => null);
       const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));
-      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, paid: !!paid } });
+      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', paid: !!paid } });
     }
 
     const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
@@ -1155,6 +1155,20 @@ export default {
         await putJson(env, 'r:' + room.id, room);
       }
       return j({ battle: bt });
+    }
+
+    const modeM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/mode$/);
+    if (modeM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + modeM[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      if (room.hostId !== u.id) return j({ error: 'not_your_stream' }, 403);
+      const b = await req.json().catch(() => ({}));
+      const mode = b.mode === 'screen' ? 'screen' : 'camera';
+      room.mode = mode;
+      await putJson(env, 'r:' + room.id, room);
+      return j({ ok: true, mode });
     }
 
     const giftSend = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gift$/);

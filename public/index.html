@@ -366,6 +366,9 @@
     </div>
 
     <div class="pad" style="margin-top:13px">
+      <div class="chips nofade" style="padding:0;gap:7px;margin-top:10px" id="srcChips">
+        <div class="chip on" data-src="camera">كاميرا</div><div class="chip" data-src="screen">شارك شاشتك</div>
+      </div>
       <div class="sub" style="margin:12px 0 6px;font-size:11.5px">سعر الدخول</div>
       <div class="chips nofade" style="padding:0;gap:7px" id="priceChips">
         <div class="chip on" data-price="0">مجاني</div><div class="chip" data-price="5">5 كوين</div>
@@ -405,6 +408,8 @@
       <div class="live" style="height:22px;font-size:10.5px"><i></i>LIVE</div>
       <div class="pill" style="height:22px;font-size:10.5px;padding:0 9px;border-radius:8px;overflow:hidden" id="roomTitle">بث</div>
     </div>
+    <div id="screenTag" style="position:absolute;top:104px;right:14px;z-index:8;display:none;align-items:center;gap:6px;background:rgba(8,11,17,.7);border:1px solid rgba(255,198,61,.5);border-radius:12px;padding:5px 10px;font-size:10.5px;font-weight:900;color:#FFDC85">
+      <svg class="ic" style="width:13px;height:13px"><use href="#i-monitor"/></svg>بيشارك شاشته</div>
     <div id="battleStrip" class="battleStrip" hidden></div>
     <div id="roundBanner" class="hidden" style="position:absolute;top:150px;right:14px;left:14px;z-index:7;display:flex;align-items:center;gap:8px;background:rgba(8,11,17,.62);border:1px solid rgba(255,198,61,.45);border-radius:14px;padding:8px 11px;backdrop-filter:blur(12px)">
       <svg style="width:16px;height:16px;stroke:#FFC63D;fill:none;stroke-width:2"><use href="#i-fire"/></svg>
@@ -413,6 +418,8 @@
       <div style="font-size:11px;font-weight:900;color:#FFDC85" id="roundTime">3:00</div>
     </div>
     <div class="rail">
+      <div class="btn" id="railScreen" style="display:none"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-monitor"/></svg></div>
+      <div class="lbl" id="railScreenLbl" style="display:none">شاشة</div>
       <div class="btn" id="railRound" style="display:none"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-fire"/></svg></div>
       <div class="lbl" id="railRoundLbl" style="display:none">جولة</div>
       <div class="btn gift" id="railGift"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-gift"/></svg></div>
