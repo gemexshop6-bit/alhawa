@@ -198,10 +198,36 @@ async function checkBattleInvite() {
   } catch {}
 }
 
+/* ---------- network error states ---------- */
+function netErrHtml(btnId, msg) {
+  return `<div class="card" style="text-align:center">
+    <div class="h3" style="margin-bottom:6px">النت ضعيف دلوقتي</div>
+    <div class="sub" style="margin-bottom:12px">${msg || 'مش قادر أوصل للسيرفر. اتأكد من الاتصال وجرّب تاني.'}</div>
+    <button class="btn grad" id="${btnId}" style="width:100%">جرّب تاني</button>
+  </div>`;
+}
+function bindNetRetry(id, fn) { const b = document.getElementById(id); if (b) b.onclick = () => { b.textContent = 'بيحاول…'; b.disabled = true; fn(); }; }
+function bindOfflineBar() {
+  const bar = $('#offlineBar');
+  if (!bar) return;
+  const sync = () => { bar.style.display = navigator.onLine ? 'none' : 'block'; };
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
+  sync();
+}
+
 async function loadRooms() {
   let rooms = [];
   if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = '<div class="card" style="text-align:center"><div class="sub">بيحمّل…</div></div>';
-  try { rooms = (await api('/api/rooms')).rooms; } catch {}
+  try { rooms = (await api('/api/rooms')).rooms; }
+  catch (e) {
+    const hero = $('#heroWrap'), grid = $('#roomsGrid');
+    if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = 'none';
+    hero.innerHTML = netErrHtml('netRetryHome');
+    grid.innerHTML = '';
+    bindNetRetry('netRetryHome', loadRooms);
+    return;
+  }
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
   checkBattleInvite();
@@ -243,13 +269,20 @@ async function loadExplore() {
   if (q) params.set('q', q);
   if (exploreCat && exploreCat !== 'الكل') params.set('category', exploreCat);
   let rooms = [], hosts = [];
-  try { const d = await api('/api/rooms' + (params.toString() ? '?' + params : '')); rooms = d.rooms; hosts = d.hosts || []; } catch {}
+  let netFail = false;
+  try { const d = await api('/api/rooms' + (params.toString() ? '?' + params : '')); rooms = d.rooms; hosts = d.hosts || []; }
+  catch (e) { netFail = true; }
   const hostBox = $('#hostResults');
   if (hostBox) {
     hostBox.style.display = hosts.length ? 'block' : 'none';
     hostBox.innerHTML = hosts.length ? `<div class="secthead" style="margin:0 0 8px"><div class="h3">حسابات</div></div>${hosts.map(hostRow).join('')}` : '';
   }
   if ($('#exploreTitle')) $('#exploreTitle').textContent = q ? 'نتايج البحث' : (exploreCat && exploreCat !== 'الكل' ? 'بثوث ' + exploreCat : 'بثوث شغالة');
+  if (netFail) {
+    $('#exploreGrid').innerHTML = netErrHtml('netRetryExplore');
+    bindNetRetry('netRetryExplore', loadExplore);
+    return;
+  }
   $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('')
     : emptyBox('i-compass', q ? 'مفيش نتايج لـ «' + esc(q) + '»' : 'مفيش بث في الأقسام دي', q ? 'جرب اسم تاني أو قسم مختلف' : 'لسه محدش بث هنا — تقدر تبدأ انت');
   $$('#exploreGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
@@ -273,7 +306,7 @@ function bindSearch() {
     show('explore'); loadExplore();
   });
 }
-bindSearch();
+bindOfflineBar(); bindSearch();
 
 async function loadNotif() {
   try {
