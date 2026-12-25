@@ -41,6 +41,7 @@ function show(name, opts = {}) {
   if (name === 'golive') startPreview();
   if (name === 'notif') loadNotif();
   if (name === 'settings') $('#setName').textContent = session?.user?.name || '—';
+  if (name === 'earnings') loadEarnings();
   window.scrollTo(0, 0);
   const scr = $('#s-' + name); if (scr) scr.scrollTop = 0;
 }
@@ -511,6 +512,42 @@ $('#boxBtn').onclick = async () => {
     if (e.message === 'wait') toast('استنى شوية قبل ما تفتح تاني');
     else if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية');
     else toast('مش قادر أفتح الصندوق');
+  }
+};
+
+
+async function loadEarnings() {
+  try {
+    const d = await api('/api/earnings');
+    $('#erAvail').textContent = d.balance.toFixed(2);
+    $('#erTotal').textContent = d.total.toFixed(2) + ' ج.م';
+    $('#erPaid').textContent = d.paidOut.toFixed(2) + ' ج.م';
+    $('#erPending').textContent = d.pendingOut.toFixed(2) + ' ج.م';
+    $('#erMin').textContent = 'الحد الأدنى ' + d.minWithdraw + ' ج.م';
+    const stLabel = { pending: 'قيد المراجعة', approved: 'اتوافق عليه', rejected: 'مرفوض', paid: 'اتحوّل' };
+    $('#wdList').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="row-item">
+      <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
+      <div class="tt"><div class="t1">${w.amount.toFixed(2)} ج.م</div><div class="t2">${new Date(w.at).toLocaleString('ar-EG')} · ${esc(w.vodafone)}</div></div>
+      <div class="val" style="color:${w.status === 'paid' ? '#7EE2B8' : w.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${stLabel[w.status] || w.status}</div></div>`).join('')
+      : '<div class="row-item"><div class="tt"><div class="t2">مفيش طلبات سحب</div></div></div>';
+    $('#erTx').innerHTML = d.tx.length ? d.tx.map(t => `<div class="row-item">
+      <div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div>
+      <div class="tt"><div class="t1">${esc(t.giftName)} من ${esc(t.from)}</div>
+        <div class="t2">${esc(t.roomTitle || '')} · ${new Date(t.at).toLocaleString('ar-EG')} · ${t.sharePct}%</div></div>
+      <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${t.hostEgp.toFixed(2)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
+      : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش أرباح — ابدأ بث واستقبل هدايا</div></div></div>';
+  } catch { toast('مش قادر أفتح الأرباح'); }
+}
+$('#wdBtn').onclick = async () => {
+  const amount = Number($('#wdAmount').value);
+  const vodafone = $('#wdNumber').value.trim();
+  if (!(amount > 0)) return toast('اكتب مبلغ صحيح');
+  if (vodafone.length < 10) return toast('اكتب رقم فودافون كاش');
+  try {
+    await api('/api/withdraw', { method: 'POST', body: JSON.stringify({ amount, vodafone }) });
+    toast('تم إرسال طلب السحب'); $('#wdAmount').value = ''; loadEarnings();
+  } catch (e) {
+    toast(e.message === 'below_min' ? 'المبلغ أقل من الحد الأدنى' : e.message === 'insufficient' ? 'الرصيد المتاح مش كفاية' : 'مش قادر أبعت الطلب');
   }
 };
 

@@ -178,6 +178,7 @@
       <div id="profStreams"></div>
       <div class="rows" style="margin-top:14px">
         <div class="row-item" data-go="wallet"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">المحفظة</div><div class="t2">اشحن كوينز وابعت هدايا</div></div><div class="val" id="profCoins">0</div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-go="earnings"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">أرباحي</div><div class="t2">أرباح البث وسحبها بالجنيه</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="settings"><div class="ti"><svg class="ic"><use href="#i-gear"/></svg></div><div class="tt"><div class="t1">الإعدادات</div><div class="t2">الحساب والإشعارات والخصوصية</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="logoutBtn"><div class="ti"><svg class="ic"><use href="#i-logout"/></svg></div><div class="tt"><div class="t1">خروج</div><div class="t2">تقدر تدخل تاني بنفس الاسم</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
       </div>
@@ -424,6 +425,55 @@
   <div class="fxwho" id="fxWho"></div><div class="fxname" id="fxName"></div>
   <div class="fxprice" id="fxPrice"></div></div></div>
   <div id="toast"></div>
+
+  <!-- ================= EARNINGS ================= -->
+  <section class="scr" id="s-earnings">
+    <div class="between pad" style="margin-top:8px">
+      <div class="row gap10"><div class="iconbtn" data-back="1" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
+      <div class="h1" style="font-size:21px">أرباحي</div></div>
+      <div style="width:36px"></div>
+    </div>
+
+    <div class="pad" style="margin-top:12px">
+      <div class="wcard">
+        <div class="sheen"></div>
+        <div style="position:relative">
+          <div style="font-size:11.5px;font-weight:900;color:#FFDC85">الرصيد المتاح للسحب</div>
+          <div class="wbal" style="margin-top:8px"><span id="erAvail">0</span> <small>ج.م</small></div>
+          <div style="font-size:11px;font-weight:800;color:#C9D3E2;margin-top:7px">أرباح البث بتتاح للسحب بعد ما البث يخلص</div>
+          <div class="row" style="gap:10px;margin-top:12px">
+            <div style="flex:1"><div style="font-size:10.5px;font-weight:800;color:#C9D3E2">إجمالي الأرباح</div><div style="font-size:15px;font-weight:900" id="erTotal">0</div></div>
+            <div style="width:1px;height:28px;background:rgba(255,255,255,.14)"></div>
+            <div style="flex:1"><div style="font-size:10.5px;font-weight:800;color:#C9D3E2">اتسحب</div><div style="font-size:15px;font-weight:900" id="erPaid">0</div></div>
+            <div style="width:1px;height:28px;background:rgba(255,255,255,.14)"></div>
+            <div style="flex:1"><div style="font-size:10.5px;font-weight:800;color:#C9D3E2">قيد السحب</div><div style="font-size:15px;font-weight:900" id="erPending">0</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="secthead" style="margin-top:14px;margin-bottom:8px"><div class="h3">اطلب سحب</div><div class="more" id="erMin" style="color:var(--dim2)">—</div></div>
+    <div class="pad">
+      <div class="field"><input id="wdAmount" placeholder="المبلغ بالجنيه" inputmode="decimal"></div>
+      <div class="field" style="margin-top:9px"><input id="wdNumber" placeholder="رقم فودافون كاش" inputmode="numeric" maxlength="14"></div>
+      <div class="cta" id="wdBtn" style="margin-top:11px;height:48px">ابعت طلب السحب</div>
+      <div class="sub" style="text-align:center;margin-top:8px;font-size:10.5px">التحويل بيتم باليد بعد موافقة الإدارة</div>
+    </div>
+
+    <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">طلبات السحب</div></div>
+    <div class="pad"><div class="rows" id="wdList"></div></div>
+
+    <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">آخر الأرباح</div></div>
+    <div class="pad"><div class="rows" id="erTx"></div></div>
+
+    <div class="nav">
+      <button class="tab" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
+      <button class="tab" data-go="explore"><svg class="ic"><use href="#i-compass"/></svg>استكشف</button>
+      <button class="fab" data-go="golive"><svg><use href="#i-cam"/></svg></button>
+      <button class="tab" data-go="wallet"><svg class="ic"><use href="#i-gift"/></svg>الهدايا</button>
+      <button class="tab on" data-go="profile"><svg class="ic"><use href="#i-user"/></svg>حسابي</button>
+    </div>
+  </section>
 </div>
 <script src="/app.js"></script>
 </body>

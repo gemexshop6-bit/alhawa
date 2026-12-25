@@ -81,6 +81,9 @@
       <div class="sw"><span>قفل الشات في الموقع كله</span><div class="toggle" id="tChat"><i></i></div></div>
       <div class="sw"><span>عدد مشاهدين تجريبي (اختبار)</span><input class="num" id="testViewers" placeholder="مثال 120"></div>
       <div class="sw"><span>هدية مضاعفة (دقايق)</span><input class="num" id="doubleMin" placeholder="10"></div>
+      <div class="sw"><span>نسبة المذيع من الهدية %</span><input class="num" id="splitPct" placeholder="60"></div>
+      <div class="sw"><span>سعر الكوين بالجنيه</span><input class="num" id="coinEgp" placeholder="0.10"></div>
+      <div class="sw"><span>أقل مبلغ سحب (ج.م)</span><input class="num" id="minWithdraw" placeholder="100"></div>
       <button class="b ok" id="saveSite" style="width:100%;height:38px;margin-top:8px">حفظ التحكم</button>
       <button class="b warn" id="stopDouble" style="width:100%;height:34px;margin-top:6px">إيقاف الهدية المضاعفة</button>
       <div class="t2" id="doubleState" style="margin-top:6px"></div>
@@ -89,6 +92,11 @@
     <div class="box">
       <h3><svg><use href="#i-cam"/></svg>البثوث الشغالة</h3>
       <div id="rooms"></div>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-wallet"/></svg>طلبات سحب الأرباح</h3>
+      <div id="withdrawals"></div>
     </div>
 
     <div class="box">

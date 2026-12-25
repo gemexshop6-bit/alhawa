@@ -62,6 +62,44 @@ function missionProgress(d) {
 
 
 
+
+async function roomMature(env, roomId) {
+  const marker = await env.KV.get('ended:' + roomId);
+  if (marker) return true;
+  const r = await getJson(env, 'r:' + roomId);
+  return !r || (r.lastSeen && Date.now() - r.lastSeen > 90000) || !!r.ended;
+}
+async function earningsFor(env, userId) {
+  const st = await getSettings(env);
+  const entries = (await getJson(env, 'led:' + userId)) || [];
+  const withdrawals = (await getJson(env, 'wd:' + userId)) || [];
+  const matureCache = {};
+  let total = 0, available = 0;
+  const tx = [];
+  for (const e of entries) {
+    total += e.hostEgp;
+    if (!(e.roomId in matureCache)) matureCache[e.roomId] = await roomMature(env, e.roomId);
+    const mature = matureCache[e.roomId];
+    if (mature) available += e.hostEgp;
+    tx.push({ ...e, mature });
+  }
+  const paidOut = withdrawals.filter(w => w.status === 'paid').reduce((a, w) => a + w.amount, 0);
+  const pendingOut = withdrawals.filter(w => w.status === 'pending' || w.status === 'approved').reduce((a, w) => a + w.amount, 0);
+  const balance = Math.max(0, Math.round((available - paidOut - pendingOut) * 100) / 100);
+  return {
+    total: Math.round(total * 100) / 100,
+    available: Math.round(available * 100) / 100,
+    paidOut: Math.round(paidOut * 100) / 100,
+    pendingOut: Math.round(pendingOut * 100) / 100,
+    balance,
+    minWithdraw: st.minWithdraw,
+    split: st.earningsSplit,
+    coinEgp: st.coinEgp,
+    tx: tx.slice(-50).reverse(),
+    withdrawals: withdrawals.slice(-20).reverse()
+  };
+}
+
 async function audit(env, actor, action, target, meta) {
   const list = (await getJson(env, 'audit')) || [];
   list.push({ id: uid(6), at: Date.now(), actor, action, target, meta: meta || null });
@@ -82,7 +120,8 @@ async function rateLimit(env, key, limit, windowSec) {
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
 async function getSettings(env) {
-  return (await getJson(env, 'settings')) || { giftsDisabled: false, chatLocked: false, testViewers: null };
+  const st = (await getJson(env, 'settings')) || {};
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 60, coinEgp: 0.1, minWithdraw: 100, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -330,6 +369,35 @@ export default {
       return j({ ok: true, blocked: next });
     }
 
+
+    if (p === '/api/earnings') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      return j(await earningsFor(env, u.id));
+    }
+
+    if (p === '/api/withdraw' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const st = await getSettings(env);
+      const b = await req.json().catch(() => ({}));
+      const amount = Math.round(Number(b.amount) * 100) / 100;
+      const vf = clean(b.vodafone, 20).replace(/\D/g, '');
+      if (!vf || vf.length < 10) return j({ error: 'bad_number' }, 400);
+      if (!(amount > 0)) return j({ error: 'bad_amount' }, 400);
+      if (amount < (st.minWithdraw || 100)) return j({ error: 'below_min', min: st.minWithdraw }, 400);
+      const e = await earningsFor(env, u.id);
+      if (amount > e.balance) return j({ error: 'insufficient', balance: e.balance }, 400);
+      const reqList = (await getJson(env, 'wd:' + u.id)) || [];
+      const w = { id: uid(8), at: Date.now(), amount, vodafone: vf, status: 'pending', userId: u.id, userName: u.name };
+      reqList.push(w);
+      await putJson(env, 'wd:' + u.id, reqList.slice(-100));
+      const all = (await getJson(env, 'withdrawals')) || [];
+      all.push({ id: w.id, userId: u.id, userName: u.name, amount, vodafone: vf, status: 'pending', at: w.at });
+      await putJson(env, 'withdrawals', all.slice(-500));
+      return j({ ok: true, request: w });
+    }
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -384,7 +452,9 @@ export default {
         const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
         if (room.hostId !== u.id) return j({ error:'not_host' }, 403);
         room.ended = true;
+        room.lastSeen = Date.now();
         await putJson(env, 'r:' + room.id, room);
+        await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
         return j({ ok:true });
       }
       return j({ room: { id: room.id, title: room.title, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
@@ -439,6 +509,15 @@ export default {
       const dbl = st2.doubleUntil && st2.doubleUntil > Date.now();
       const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: gift.price, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl, at: Date.now() };
       await bumpDaily(env, u.id, { gift: gift.price });
+      {
+        const stl = await getSettings(env);
+        const gross = Math.round(gift.price * stl.coinEgp * 100) / 100;
+        const sharePct = Number(stl.earningsSplit) || 0;
+        const hostEgp = Math.round(gross * sharePct) / 100;
+        const led = (await getJson(env, 'led:' + room.hostId)) || [];
+        led.push({ id: uid(6), at: Date.now(), kind: 'gift', roomId: room.id, roomTitle: room.title, giftId: gift.id, giftName: gift.name, fromId: u.id, from: u.name, coins: gift.price, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
+        await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+      }
       events.push(ev);
       if (room.round && room.round.endsAt > Date.now()) {
         room.round.scores = room.round.scores || {};
@@ -487,6 +566,23 @@ export default {
         for (const k of usersIdx.keys) { const u = await getJson(env, k.name); if (u) out.push({ id: u.id, name: u.name, coins: u.coins || 0, banned: !!u.banned, warns: u.warns || 0, createdAt: u.createdAt || null }); }
         return out;
       };
+      if (p === '/api/admin/withdrawals') {
+        const all = (await getJson(env, 'withdrawals')) || [];
+        if (req.method === 'POST') {
+          const b = await req.json().catch(() => ({}));
+          const w = all.find(x => x.id === b.id);
+          if (!w) return j({ error: 'not_found' }, 404);
+          if (!['approved', 'rejected', 'paid'].includes(b.status)) return j({ error: 'bad_status' }, 400);
+          w.status = b.status; w.decidedAt = Date.now();
+          await putJson(env, 'withdrawals', all);
+          const list = (await getJson(env, 'wd:' + w.userId)) || [];
+          const mine = list.find(x => x.id === w.id);
+          if (mine) { mine.status = b.status; mine.decidedAt = w.decidedAt; await putJson(env, 'wd:' + w.userId, list); }
+          await audit(env, 'admin', 'withdraw_' + b.status, w.userName, { id: w.id, amount: w.amount });
+          return j({ ok: true });
+        }
+        return j({ withdrawals: all.slice(-200).reverse() });
+      }
       if (p === '/api/admin/reports') {
         const reports = (await getJson(env, 'reports')) || [];
         if (req.method === 'POST') {
@@ -544,6 +640,9 @@ export default {
         if (typeof b.giftsDisabled === 'boolean') next.giftsDisabled = b.giftsDisabled;
         if (typeof b.chatLocked === 'boolean') next.chatLocked = b.chatLocked;
         if (b.testViewers === null || typeof b.testViewers === 'number') next.testViewers = b.testViewers;
+        if (typeof b.earningsSplit === 'number') next.earningsSplit = Math.max(0, Math.min(100, Math.round(b.earningsSplit)));
+        if (typeof b.coinEgp === 'number') next.coinEgp = Math.max(0.001, Math.min(10, b.coinEgp));
+        if (typeof b.minWithdraw === 'number') next.minWithdraw = Math.max(1, Math.round(b.minWithdraw));
         if (b.doubleMinutes === null) next.doubleUntil = null;
         else if (typeof b.doubleMinutes === 'number') next.doubleUntil = Date.now() + b.doubleMinutes * 60000;
         if (b.giftPrices && typeof b.giftPrices === 'object') next.giftPrices = { ...(st.giftPrices || {}), ...b.giftPrices };

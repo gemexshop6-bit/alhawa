@@ -56,6 +56,9 @@ function render() {
   $('#tGifts').classList.toggle('on', !!settings.giftsDisabled);
   $('#tChat').classList.toggle('on', !!settings.chatLocked);
   $('#testViewers').value = (typeof settings.testViewers === 'number') ? settings.testViewers : '';
+  $('#splitPct').value = settings.earningsSplit;
+  $('#coinEgp').value = settings.coinEgp;
+  $('#minWithdraw').value = settings.minWithdraw;
   const dblLeft = settings.doubleUntil && settings.doubleUntil > Date.now() ? Math.ceil((settings.doubleUntil - Date.now()) / 60000) : 0;
   $('#doubleState').textContent = dblLeft ? ('شغالة دلوقتي · باقي ' + dblLeft + ' دقيقة') : 'مقفولة';
 
@@ -85,6 +88,17 @@ function render() {
   $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
   $$('[data-lockchat]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); load(); });
   $$('[data-lockgifts]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); load(); });
+  api('/api/admin/withdrawals').then(d => {
+    const st = { pending: 'قيد المراجعة', approved: 'اتوافق', rejected: 'مرفوض', paid: 'اتحوّل' };
+    $('#withdrawals').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="li">
+      <div class="grow"><div class="t1">${esc(w.userName)} · ${w.amount.toFixed(2)} ج.م</div>
+        <div class="t2">${esc(w.vodafone)} · ${new Date(w.at).toLocaleString('ar-EG')}</div></div>
+      <div class="tag2 ${w.status === 'paid' ? 'app' : w.status === 'rejected' ? 'rej' : ''}">${st[w.status] || w.status}</div>
+      ${w.status === 'pending' ? `<button class="b ok" data-wd="${w.id}" data-st="approved">موافقة</button><button class="b no" data-wd="${w.id}" data-st="rejected">رفض</button>` : ''}
+      ${w.status === 'approved' ? `<button class="b ok" data-wd="${w.id}" data-st="paid">تم التحويل</button>` : ''}
+    </div>`).join('') : '<div class="t2">مفيش طلبات سحب</div>';
+    $$('[data-wd]').forEach(b => b.onclick = async () => { await api('/api/admin/withdrawals', { method: 'POST', body: JSON.stringify({ id: b.dataset.wd, status: b.dataset.st }) }); load(); });
+  }).catch(() => {});
   api('/api/admin/reports').then(d => {
     $('#reports').innerHTML = d.reports.length ? d.reports.map(r => `<div class="li">
       <div class="grow"><div class="t1">${esc(r.target || '')} · ${esc(r.reason || '')}</div>
@@ -109,6 +123,7 @@ $('#tGifts').onclick = () => $('#tGifts').classList.toggle('on');
 $('#tChat').onclick = () => $('#tChat').classList.toggle('on');
 $('#saveSite').onclick = async () => {
   const tv = $('#testViewers').value.trim();
+  const split = Number($('#splitPct').value), cegp = Number($('#coinEgp').value), minw = Number($('#minWithdraw').value);
   const dbl = $('#doubleMin').value.trim();
   const body = {
     giftsDisabled: $('#tGifts').classList.contains('on'),
@@ -116,6 +131,9 @@ $('#saveSite').onclick = async () => {
     testViewers: tv === '' ? null : Math.max(0, Number(tv) || 0)
   };
   if (dbl !== '') body.doubleMinutes = Math.max(1, Number(dbl) || 1);
+  if (!isNaN(split)) body.earningsSplit = split;
+  if (!isNaN(cegp)) body.coinEgp = cegp;
+  if (!isNaN(minw)) body.minWithdraw = minw;
   await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
   load();
 };
