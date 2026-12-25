@@ -655,6 +655,19 @@ if (window.ResizeObserver && $('#wpanel')) { panelRO = new ResizeObserver(measur
 window.addEventListener('resize', measurePanel);
 window.addEventListener('orientationchange', () => setTimeout(measurePanel, 250));
 
+/* the host's side rail must stay inside the video area: anchor it just above the chat */
+function fitRail() {
+  const rail = document.querySelector('#s-room .rail');
+  const chat = $('#roomChat');
+  if (!rail || !chat) return;
+  if (!elShown(rail)) return;
+  const r = chat.getBoundingClientRect();
+  const used = Math.max(0, Math.round(window.innerHeight - r.top));
+  rail.style.bottom = (used + 12) + 'px';
+}
+window.addEventListener('resize', () => { if (curScreen === 'room') fitRail(); });
+window.addEventListener('orientationchange', () => setTimeout(fitRail, 250));
+
 function stageBandHeight() {
   const s = $('#s-room');
   if (!s || !s.classList.contains('on')) return 0;
@@ -1990,6 +2003,7 @@ async function loadChat() {
     const wcBox = $('#watchChat');
     if (wcBox) wcBox.scrollTop = wcBox.scrollHeight;
     measurePanel();
+    fitRail();
   } catch {
     if (!chatFailed) {
       chatFailed = true;
