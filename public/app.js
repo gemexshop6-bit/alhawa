@@ -2013,7 +2013,7 @@ async function loadMissions() {
   try {
     const d = await api('/api/missions');
     const doneCount = d.missions.filter(m => m.done).length;
-    if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/' + list.length;
+    if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/' + d.missions.length;
     $('#missions').innerHTML = d.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
       const progLabel = m.unit === 'sec' ? (Math.floor(m.progress) + ' من 300 ثانية') : (m.progress + ' من ' + m.target);
