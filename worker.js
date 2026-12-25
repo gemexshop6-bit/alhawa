@@ -425,6 +425,14 @@ export default {
     }
 
 
+    if (p === '/api/follow' && req.method === 'GET') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const target = clean(url.searchParams.get('userId'), 24);
+      const list = (await getJson(env, 'fol:' + target)) || [];
+      return j({ following: list.includes(u.id), followers: list.length });
+    }
+
     if (p === '/api/follow' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);

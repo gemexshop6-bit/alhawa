@@ -264,7 +264,9 @@ async function toggleFollow() {
   try {
     const d = await api('/api/follow', { method: 'POST', body: JSON.stringify({ userId: roomMeta.hostId, follow: !followingHost }) });
     followingHost = d.following;
-    renderFollowButton();
+    followingHost = false;
+  renderFollowButton();
+  if (!host && roomMeta) api('/api/follow?userId=' + roomMeta.hostId).then(d => { followingHost = d.following; renderFollowButton(); }).catch(() => {});
     toast(followingHost ? 'بقيت متابع ' + roomMeta.hostName : 'شيلت المتابعة');
   } catch { toast('مش قادر أعمل ده'); }
 }
