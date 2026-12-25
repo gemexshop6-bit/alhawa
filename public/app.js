@@ -708,6 +708,19 @@ if ($('#vfRetry')) $('#vfRetry').onclick = async () => {
   } catch (e) { toast('مش قادر أشغل الكاميرا — اتأكد من إذن الكاميرا في المتصفح'); }
   b.textContent = 'جرّب تشغيل الكاميرا';
 };
+/* video quality: automatic unless the viewer asks for less data or a sharper picture */
+let remoteVideoTrack = null;
+let qMode = (() => { try { return localStorage.getItem('alhawa_q') || 'auto'; } catch { return 'auto'; } })();
+function applyQuality() {
+  if (!remoteVideoTrack || typeof remoteVideoTrack.setVideoQuality !== 'function') return;
+  try { remoteVideoTrack.setVideoQuality(qMode === 'high' ? 'high' : qMode === 'low' ? 'low' : undefined); } catch {}
+}
+function paintQChip() {
+  const el = $('#qChip'); if (!el) return;
+  const show = !!remoteVideoTrack && !isHost && curScreen === 'room';
+  el.style.display = show ? 'block' : 'none';
+  el.textContent = qMode === 'high' ? 'جودة عالية' : qMode === 'low' ? 'توفير البيانات' : 'تلقائي';
+}
 function attachTrack(track) {
   try {
     const mt = track.mediaStreamTrack; if (!mt) return;
@@ -1702,9 +1715,15 @@ async function connectLive(id, host) {
     }
     const LK = lkModule;
     try { await lk?.disconnect(); } catch {}
-    lk = new LK.Room({ adaptiveStream: false, dynacast: false });
+    /* adaptiveStream + dynacast: each viewer gets the layer their connection can carry, and unused layers stop */
+    lk = new LK.Room({
+      adaptiveStream: true,
+      dynacast: true,
+      videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution },
+      publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] }
+    });
     const myRoom = lk;
-    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk === myRoom) attachTrack(t); });
+    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk !== myRoom) return; if (t.kind === 'video') { remoteVideoTrack = t.track || null; applyQuality(); } attachTrack(t); paintQChip(); });
     lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track) attachTrack(pub.track); });
     lk.on(LK.RoomEvent.Reconnecting, () => { if (lk === myRoom && !netDown) netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); });
     lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
@@ -1867,6 +1886,12 @@ function openMsgMenu(el) {
   $('#msgMenu').classList.remove('hidden');
 }
 function closeMsgMenu() { $('#msgMenu').classList.add('hidden'); }
+if ($('#qChip')) $('#qChip').onclick = () => {
+  qMode = qMode === 'auto' ? 'high' : qMode === 'high' ? 'low' : 'auto';
+  try { localStorage.setItem('alhawa_q', qMode); } catch {}
+  applyQuality(); paintQChip();
+  toast(qMode === 'high' ? 'جودة عالية' : qMode === 'low' ? 'توفير البيانات — الجودة أقل والنت أخف' : 'تلقائي — بنظبط الجودة على حسب النت');
+};
 $('#msgCancel').onclick = closeMsgMenu;
 $('#msgMenu').onclick = e => { if (e.target.id === 'msgMenu') closeMsgMenu(); };
 async function reportMsg(userId, name) {
