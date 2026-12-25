@@ -233,7 +233,7 @@ function heroCard(r) {
     <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
     <div class="bot">
-      <div class="hero-host">${avin(r.hostName, 46)}<div><div class="hn">${esc(r.hostName)}</div><div class="hc">${esc(r.category || 'دردشة')}</div></div></div>
+      <div class="hero-host"><div><div class="hn">${esc(r.hostName)}</div><div class="hc">${esc(r.category || 'دردشة')}</div></div></div>
       <div class="title">${esc(r.title)}</div></div>
   </div>`;
 }
