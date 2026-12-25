@@ -1546,13 +1546,23 @@ async function sendChat() {
   if (chatSending) return;
   chatSending = true;
   if (btn) btn.classList.add('busy');
+  /* weak network: show the comment the moment it is sent, then let the server list replace it */
+  const tmpId = 'tmp' + Date.now();
+  const clearEmpty = b => { if (b && b.innerText.includes('لسه مفيش تعليقات')) b.innerHTML = ''; };
   try {
+    const su = (typeof session !== 'undefined' && session && session.user) || {};
+    const tmp = { id: tmpId, name: su.name || '', text, at: Date.now(), level: su.level || 0 };
+    const rc = $('#roomChat'), wc = $('#watchChat');
+    clearEmpty(rc); clearEmpty(wc);
+    if (rc) { rc.insertAdjacentHTML('beforeend', msgHTML(tmp, false)); rc.scrollTop = rc.scrollHeight; }
+    if (wc) wc.insertAdjacentHTML('beforeend', msgHTML(tmp, true));
+    el.value = '';
     await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) });
-    if (el.value.trim() === text) el.value = '';
     await loadChat();
     const box = $('#roomChat'); if (box) box.scrollTop = box.scrollHeight;
   } catch (e) {
     el.value = text;
+    document.querySelectorAll('[data-msg="' + tmpId + '"]').forEach(n => n.remove());
     toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده'
       : e.message === 'slow_down' ? 'استنى شوية بين الرسايل'
       : e.message === 'offline' || !navigator.onLine ? 'مفيش نت — الرسالة لسه مش مبعوتة'
