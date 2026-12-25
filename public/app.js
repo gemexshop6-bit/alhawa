@@ -324,7 +324,7 @@ async function loadProfile() {
       const pct = l.nextXp ? Math.min(100, Math.round((l.levelXp / l.nextXp) * 100)) : 100;
       $('#levelCard').innerHTML = `<div class="row between" style="align-items:center">
         <div style="font-size:12.5px;font-weight:900">المستوى ${l.level}</div>
-        <div class="sub" style="font-size:11px">${l.nextXp ? (l.levelXp + ' / ' + l.nextXp + ' XP') : 'أعلى مستوى'}</div></div>
+        <div class="sub" style="font-size:11px" dir="ltr">${l.nextXp ? (l.levelXp + ' / ' + l.nextXp + ' XP') : 'أعلى مستوى'}</div></div>
         <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden">
           <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#FF5C00,#FFC63D)"></div></div>`;
     }
