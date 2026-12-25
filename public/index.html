@@ -196,6 +196,7 @@
       <div id="profStreams"></div>
       <div class="rows" style="margin-top:14px">
         <div class="row-item" data-go="wallet"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">المحفظة</div><div class="t2">اشحن كوينز وابعت هدايا</div></div><div class="val" id="profCoins">0</div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-go="clips"><div class="ti"><svg class="ic"><use href="#i-play"/></svg></div><div class="tt"><div class="t1">الكليبس</div><div class="t2">كليبس من البثوث</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="teamRow"><div class="ti"><svg class="ic"><use href="#i-users"/></svg></div><div class="tt"><div class="t1">فريقي</div><div class="t2" id="teamSub">اعمل فريق أو انضم بكود</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="earnings"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">أرباحي</div><div class="t2">أرباح البث وسحبها بالجنيه</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="settings"><div class="ti"><svg class="ic"><use href="#i-gear"/></svg></div><div class="tt"><div class="t1">الإعدادات</div><div class="t2">الحساب والإشعارات والخصوصية</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -466,6 +467,33 @@
     </div>
   </div>
 
+  <!-- clip record sheet -->
+  <div id="clipSheet" class="msheet">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="between" style="margin-bottom:10px"><div class="h3">سجّل كليب</div><div class="sub" id="clipTimer">00:00</div></div>
+      <div id="clipStage" style="border-radius:16px;overflow:hidden;background:#000;aspect-ratio:9/16;max-height:44vh">
+        <video id="clipPreview" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+      </div>
+      <div class="chips nofade" id="clipDur" style="padding:0;margin-top:10px">
+        <div class="chip on" data-dur="15">15 ثانية</div><div class="chip" data-dur="30">30 ثانية</div>
+      </div>
+      <div class="cta" id="clipRecBtn" style="margin-top:12px;height:48px">ابدأ التسجيل</div>
+      <div class="cta" id="clipUploadBtn" style="margin-top:12px;height:48px;display:none">ارفع الكليب</div>
+      <div class="sub" id="clipHint" style="margin-top:8px;font-size:11px;text-align:center">الكليب بياخد من 15 لـ 30 ثانية وأقصى حجم 20 ميجا</div>
+    </div>
+  </div>
+
+  <!-- clip player -->
+  <div id="clipPlayer" class="msheet">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="between" style="margin-bottom:8px"><div class="h3" id="cpTitle">كليب</div><div class="sub" id="cpMeta" style="font-size:11px"></div></div>
+      <video id="cpVideo" controls playsinline style="width:100%;border-radius:16px;background:#000;max-height:60vh"></video>
+      <div class="cta" id="cpClose" style="margin-top:12px;height:44px;background:rgba(255,255,255,.08)">اقفل</div>
+    </div>
+  </div>
+
   <!-- team sheet -->
   <div id="teamSheet" class="msheet">
     <div class="sheet">
@@ -539,6 +567,23 @@
   <div class="fxwho" id="fxWho"></div><div class="fxname" id="fxName"></div>
   <div class="fxprice" id="fxPrice"></div></div></div>
   <div id="toast"></div>
+
+  <!-- ================= CLIPS ================= -->
+  <section class="scr" id="s-clips">
+    <div class="between pad" style="margin-top:8px">
+      <div class="row gap10"><div class="iconbtn" data-go="home" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
+        <div class="h1" style="font-size:21px">الكليبس</div></div>
+      <div class="sub" id="clipsCount" style="font-size:11px"></div>
+    </div>
+    <div class="pad" style="margin-top:12px"><div class="grid" id="clipsGrid"></div></div>
+    <div class="nav">
+      <button class="tab" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
+      <button class="tab" data-go="explore"><svg class="ic"><use href="#i-compass"/></svg>استكشف</button>
+      <button class="fab" data-go="golive"><svg><use href="#i-cam"/></svg></button>
+      <button class="tab on" data-go="clips"><svg class="ic"><use href="#i-play"/></svg>كليبس</button>
+      <button class="tab" data-go="profile"><svg class="ic"><use href="#i-user"/></svg>حسابي</button>
+    </div>
+  </section>
 
   <!-- ================= EARNINGS ================= -->
   <section class="scr" id="s-earnings">

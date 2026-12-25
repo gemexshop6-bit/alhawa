@@ -102,6 +102,7 @@ function show(name, opts = {}) {
   $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
   if (name === 'home') loadRooms();
   if (name === 'explore') loadExplore();
+  if (name === 'clips') loadClips();
   if (name === 'wallet') loadWallet();
   if (name === 'profile') loadProfile();
   if (name === 'golive') startPreview();
@@ -554,6 +555,133 @@ function levelFromXp(xp) {
 if ($('#teamSheet')) $('#teamSheet').onclick = e => { if (e.target.id === 'teamSheet') e.currentTarget.classList.remove('on'); };
 if ($('#teamRow')) $('#teamRow').onclick = () => { $('#teamSheet').classList.add('on'); loadTeam(); };
 
+/* ---------- clips ---------- */
+let recStream = null, recorder = null, recChunks = [], recTimer = null, recSeconds = 0, recDur = 15, recBlob = null;
+
+function currentRoomStream() {
+  try {
+    const v = document.querySelector('#s-room.viewer') ? $('#watchVideo') || $('#stageVideo') : $('#stageVideo');
+    const el = v && (v.srcObject ? v : null);
+    if (el && el.srcObject) return el.srcObject;
+    // fall back to any video element with a live stream
+    const any = $$('video').find(x => x.srcObject && x.srcObject.getVideoTracks && x.srcObject.getVideoTracks().length);
+    return any ? any.srcObject : null;
+  } catch { return null; }
+}
+
+function openClipSheet() {
+  if (!roomId) return toast('افتح بث الأول');
+  const stream = currentRoomStream();
+  if (!stream) return toast('مفيش فيديو متاح للتسجيل دلوقتي');
+  recStream = stream;
+  recBlob = null;
+  $('#clipPreview').srcObject = stream;
+  $('#clipSheet').classList.add('on');
+  $('#clipRecBtn').style.display = 'block';
+  $('#clipUploadBtn').style.display = 'none';
+  $('#clipHint').textContent = 'الكليب بياخد من 15 لـ 30 ثانية وأقصى حجم 20 ميجا';
+  $('#clipTimer').textContent = '00:00';
+}
+
+function stopRecording() {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+}
+
+async function startRecording() {
+  try {
+    const mimes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = mimes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    recorder = new MediaRecorder(recStream, mime ? { mimeType: mime, videoBitsPerSecond: 900000 } : undefined);
+    recChunks = [];
+    recorder.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      recBlob = new Blob(recChunks, { type: 'video/webm' });
+      $('#clipUploadBtn').style.display = 'block';
+      $('#clipRecBtn').textContent = 'سجّل تاني';
+      $('#clipHint').textContent = 'حجم الكليب: ' + (recBlob.size / 1048576).toFixed(1) + ' ميجا';
+      const url = URL.createObjectURL(recBlob);
+      $('#clipPreview').srcObject = null;
+      $('#clipPreview').src = url;
+      $('#clipPreview').play().catch(() => {});
+    };
+    recorder.start();
+    recSeconds = 0;
+    $('#clipRecBtn').textContent = 'وقّف التسجيل';
+    $('#clipUploadBtn').style.display = 'none';
+    if (recTimer) clearInterval(recTimer);
+    recTimer = setInterval(() => {
+      recSeconds++;
+      $('#clipTimer').textContent = '00:' + String(recSeconds).padStart(2, '0');
+      if (recSeconds >= recDur) stopRecording();
+    }, 1000);
+  } catch (e) { toast('مش قادر أبدأ التسجيل'); }
+}
+
+async function uploadClip() {
+  if (!recBlob) return toast('سجّل كليب الأول');
+  if (recBlob.size > 20 * 1048576) { $('#clipHint').textContent = 'الكليب أكبر من 20 ميجا — جرّب مدة أقصر'; return; }
+  const btn = $('#clipUploadBtn');
+  btn.style.pointerEvents = 'none';
+  btn.textContent = 'بيرفع…';
+  try {
+    const title = ($('#roomTitle')?.textContent || 'كليب').slice(0, 60);
+    const res = await fetch('/api/clips?title=' + encodeURIComponent(title) + '&roomId=' + encodeURIComponent(roomId || ''), {
+      method: 'POST', headers: { 'content-type': 'video/webm', ...(session ? { authorization: 'Bearer ' + session.token } : {}) }, body: recBlob
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (data.error === 'clip_too_large') { $('#clipHint').textContent = 'الكليب أكبر من 20 ميجا — جرّب مدة أقصر'; return; }
+      if (data.error === 'clip_daily_limit') { $('#clipHint').textContent = 'رفع الكليبس النهاردة وصل حده، جرّب بكرة'; return; }
+      throw new Error(data.error || res.status);
+    }
+    $('#clipSheet').classList.remove('on');
+    toast('الكليب اترفع');
+    loadClips();
+  } catch (e) {
+    $('#clipHint').textContent = 'الرفع فشل — جرّب تاني';
+  } finally {
+    btn.style.pointerEvents = '';
+    btn.textContent = 'ارفع الكليب';
+  }
+}
+
+async function loadClips() {
+  try {
+    const d = await api('/api/clips');
+    if ($('#clipsCount')) $('#clipsCount').textContent = d.clips.length ? d.clips.length + ' كليب' : '';
+    if (!$('#clipsGrid')) return;
+    $('#clipsGrid').innerHTML = d.clips.length ? d.clips.map(c => `<div class="vcard" data-clip="${c.id}">
+      <div class="thumb" style="background:#000">
+        <video src="/clip/${c.id}" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover"></video>
+        <div class="tagline"><div class="live" style="background:rgba(8,11,17,.7)"><svg class="ic" style="width:11px;height:11px"><use href="#i-play"/></svg></div></div>
+      </div>
+      <div class="meta"><div class="vt">${esc(c.title)}</div>
+        <div class="vh"><span class="n">${esc(c.userName)}</span></div></div></div>`).join('')
+      : emptyBox('i-play', 'مفيش كليبس لسه', 'سجّل كليب من أي بث وهو هيظهر هنا');
+    $$('#clipsGrid [data-clip]').forEach(el => el.onclick = () => openClip(el.dataset.clip));
+  } catch {}
+}
+
+async function openClip(id) {
+  try {
+    const d = await api('/api/clips/' + id);
+    const c = d.clip;
+    $('#cpTitle').textContent = c.title;
+    $('#cpMeta').textContent = c.userName + ' · ' + (c.size / 1048576).toFixed(1) + ' ميجا';
+    $('#cpVideo').src = '/clip/' + c.id;
+    $('#clipPlayer').classList.add('on');
+    $('#cpVideo').play().catch(() => {});
+  } catch { toast('مش قادر أفتح الكليب'); }
+}
+
+if ($('#clipSheet')) $('#clipSheet').onclick = e => { if (e.target.id === 'clipSheet') { stopRecording(); e.currentTarget.classList.remove('on'); } };
+if ($('#clipPlayer')) $('#clipPlayer').onclick = e => { if (e.target.id === 'clipPlayer') { $('#cpVideo').pause(); e.currentTarget.classList.remove('on'); } };
+if ($('#cpClose')) $('#cpClose').onclick = () => { $('#cpVideo').pause(); $('#clipPlayer').classList.remove('on'); };
+if ($('#clipDur')) $$('#clipDur .chip').forEach(c => c.onclick = () => { $$('#clipDur .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); recDur = Number(c.dataset.dur) || 15; });
+if ($('#clipRecBtn')) $('#clipRecBtn').onclick = () => { if (recorder && recorder.state === 'recording') stopRecording(); else startRecording(); };
+if ($('#clipUploadBtn')) $('#clipUploadBtn').onclick = uploadClip;
+
 let promoConfig = { price: 100, minutes: 30 };
 let scAmount = 10;
 async function loadPromoConfig() {
@@ -569,6 +697,7 @@ function openPromoSheet() {
 }
 if ($('#promoSheet')) $('#promoSheet').onclick = e => { if (e.target.id === 'promoSheet') e.currentTarget.classList.remove('on'); };
 if ($('#promoteBtn')) $('#promoteBtn').onclick = openPromoSheet;
+if ($('#clipBtn')) $('#clipBtn').onclick = openClipSheet;
 if ($('#promoPay')) $('#promoPay').onclick = async () => {
   if (!roomId) return;
   const btn = $('#promoPay');
