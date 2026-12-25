@@ -904,12 +904,19 @@ async function handleRequest(req, env) {
       if (!r || r.ended) return j({ error: 'ended' }, 404);
       const b = await req.json().catch(() => ({}));
       r.lastSeen = Date.now();
+      let changed = false;
       if (typeof b.viewers === 'number') {
-        r.viewers = Math.max(0, Math.min(999999, b.viewers));
+        const v = Math.max(0, Math.min(999999, b.viewers));
+        if (v !== r.viewers) { r.viewers = v; changed = true; }
         r.peakViewers = Math.max(r.peakViewers || 1, r.viewers);
       }
-      await putJson(env, 'r:' + r.id, r);
-      return j({ ok: true });
+      /* KV has a small daily write quota, so only persist when something moved or every ~2 minutes */
+      const stale = Date.now() - (r.savedAt || 0) > 120000;
+      if (changed || stale) {
+        r.savedAt = Date.now();
+        try { await putJson(env, 'r:' + r.id, r); } catch { /* keep the stream alive even when storage is full */ }
+      }
+      return j({ ok: true, viewers: r.viewers });
     }
 
     if (p === '/api/rooms' && req.method === 'POST') {
