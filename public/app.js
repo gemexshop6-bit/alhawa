@@ -260,7 +260,7 @@ async function loadRooms() {
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem('alhawa_rooms') || 'null'); } catch { cached = null; }
   const fresh = cached && Array.isArray(cached.rooms) && cached.rooms.length && (Date.now() - (cached.at || 0) < 864e5);
-  if (fresh) renderRooms(cached.rooms);
+  if (fresh) { cacheRooms(cached.rooms); renderRooms(cached.rooms); }
   else if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = HOME_SKELETON;
   try { rooms = (await api('/api/rooms')).rooms; }
   catch (e) {
@@ -273,6 +273,7 @@ async function loadRooms() {
     return;
   }
   try { localStorage.setItem('alhawa_rooms', JSON.stringify({ at: Date.now(), rooms: rooms.slice(0, 30) })); } catch {}
+  cacheRooms(rooms);
   renderRooms(rooms);
 }
 
@@ -312,6 +313,9 @@ function bindHostRows() {
   });
 }
 
+const roomCache = {};
+function cacheRooms(list) { (list || []).forEach(r => { if (r && r.id) roomCache[r.id] = r; }); }
+
 async function loadExplore() {
   $('#catGrid').innerHTML = catCards();
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
@@ -328,7 +332,7 @@ async function loadExplore() {
   if (exploreCat && exploreCat !== 'الكل') params.set('category', exploreCat);
   let rooms = [], hosts = [];
   let netFail = false;
-  try { const d = await api('/api/rooms' + (params.toString() ? '?' + params : '')); rooms = d.rooms; hosts = d.hosts || []; }
+  try { const d = await api('/api/rooms' + (params.toString() ? '?' + params : '')); rooms = d.rooms; hosts = d.hosts || []; cacheRooms(rooms); }
   catch (e) { netFail = true; }
   const hostBox = $('#hostResults');
   if (hostBox) {
@@ -1220,6 +1224,13 @@ async function enterRoom(id, host) {
   $('#watchGift').style.display = host ? 'none' : '';
   $('#watchClose').style.display = host ? 'none' : '';
   show('room');
+  /* paint the header from the card the user just tapped, before the network answers */
+  const seed = roomCache[id];
+  if (seed) {
+    $('#roomHostName').textContent = seed.hostName || 'بث';
+    $('#roomHostAv').textContent = (seed.hostName || '؟').trim().charAt(0);
+    $('#roomTitle').textContent = seed.title || 'بث';
+  }
   let info = null;
   try { info = await api('/api/rooms/' + id); }
   catch (e) {

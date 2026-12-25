@@ -260,6 +260,30 @@ const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
 
 async function getJson(env, key) { return await env.KV.get(key, 'json'); }
+/* one D1 round trip for a whole set of keys instead of one per key */
+async function getJsonMany(env, keys) {
+  const out = new Array(keys.length).fill(null);
+  if (!keys.length) return out;
+  await ensureDb(env);
+  const now = Date.now();
+  for (let i = 0; i < keys.length; i += 90) {
+    const chunk = keys.slice(i, i + 90);
+    const ph = chunk.map((_, n) => '?' + (n + 2)).join(',');
+    let rows = [];
+    try {
+      const res = await env.DB.prepare('SELECT k, v, exp FROM kv WHERE k IN (' + ph + ')').bind(now, ...chunk).all();
+      rows = res.results || [];
+    } catch { continue; }
+    const byKey = {};
+    rows.forEach(r => { if (!(r.exp && r.exp < now)) byKey[r.k] = r.v; });
+    chunk.forEach((k, n) => {
+      const v = byKey[k];
+      if (typeof v !== 'string') return;
+      try { out[i + n] = JSON.parse(v); } catch { out[i + n] = null; }
+    });
+  }
+  return out;
+}
 async function putJson(env, key, val, ttl) {
   const opts = ttl ? { expirationTtl: ttl } : undefined;
   await env.KV.put(key, JSON.stringify(val), opts);
@@ -268,19 +292,29 @@ async function putJson(env, key, val, ttl) {
 async function currentUser(env, req) {
   const t = (req.headers.get('authorization')||'').replace('Bearer ','').trim();
   if (!t) return null;
-  const userId = await env.KV.get('t:' + t);
-  if (!userId) return null;
-  const u = await getJson(env, 'u:' + userId);
-  return u && !u.banned ? u : null;
+  /* token and user in one query: every authenticated call used to pay two round trips */
+  try {
+    await ensureDb(env);
+    const row = await env.DB.prepare("SELECT u.v AS v FROM kv t JOIN kv u ON u.k = 'u:' || t.v WHERE t.k = ?1 AND (t.exp IS NULL OR t.exp > ?2) AND (u.exp IS NULL OR u.exp > ?2)").bind('t:' + t, Date.now()).first();
+    if (!row || typeof row.v !== 'string') return null;
+    const u = JSON.parse(row.v);
+    return u && !u.banned ? u : null;
+  } catch {
+    const userId = await env.KV.get('t:' + t);
+    if (!userId) return null;
+    const u = await getJson(env, 'u:' + userId);
+    return u && !u.banned ? u : null;
+  }
 }
 
 async function roomList(env) {
   /* every storage read is a D1 round trip, so read the settings and the index together and
      then all rooms at once - a loop here cost one round trip per room on every home load */
-  const [st, ids0] = await Promise.all([getSettings(env), getJson(env, 'rooms').then(x => x || [])]);
+  const [ids0] = await getJsonMany(env, ['rooms']);
+  const st = await getSettings(env);
   const testV = (typeof st.testViewers === 'number') ? st.testViewers : null;
   const ids = Array.isArray(ids0) ? ids0.slice(-50) : [];
-  const rows = await Promise.all(ids.map(id => getJson(env, 'r:' + id).catch(() => null)));
+  const rows = await getJsonMany(env, ids.map(id => 'r:' + id));
   const out = [];
   const keep = [];
   rows.forEach((r, i) => {
