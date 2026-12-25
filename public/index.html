@@ -105,7 +105,8 @@ input:focus{border-color:rgba(255,90,0,.6);box-shadow:0 0 0 3px rgba(255,90,0,.1
 
 <div id="room">
   <div id="stage">
-    <video id="remoteVideo" autoplay playsinline></video>
+    <video id="remoteVideo" autoplay playsinline webkit-playsinline muted preload="auto"></video>
+    <audio id="remoteAudio" autoplay playsinline></audio>
     <div class="top">
       <div class="tag live"><span class="dot"></span> مباشر</div>
       <div class="tag">👁️ <span id="viewerCount">0</span></div>
@@ -202,6 +203,51 @@ async function goLive() {
   } catch (e) { toast('مش قادر أفتح البث'); }
 }
 
+let stageStream = null;
+function videoEl() { return document.getElementById('remoteVideo'); }
+function audioEl() { return document.getElementById('remoteAudio'); }
+function attachTrack(track) {
+  try {
+    if (!track || !track.mediaStreamTrack) return;
+    const mt = track.mediaStreamTrack;
+    if (track.kind === 'video') {
+      const v = videoEl();
+      if (!v) return;
+      v.muted = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
+      v.autoplay = true;
+      stageStream = v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream();
+      stageStream.getTracks().filter(t => t.kind === 'video').forEach(t => stageStream.removeTrack(t));
+      stageStream.addTrack(mt);
+      v.srcObject = stageStream;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    } else if (track.kind === 'audio') {
+      const a = audioEl();
+      if (!a) return;
+      a.srcObject = new MediaStream([mt]);
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (e) { console.error('attach', e); }
+}
+function detachTrack(track) {
+  try {
+    if (track.kind === 'video' && stageStream && track.mediaStreamTrack) stageStream.removeTrack(track.mediaStreamTrack);
+  } catch {}
+}
+let hbTimer = null;
+function startHeartbeat() {
+  if (hbTimer) clearInterval(hbTimer);
+  const ping = async () => {
+    if (!roomId) return;
+    const viewers = lk ? lk.numParticipants : 1;
+    try { await api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers }) }); } catch {}
+  };
+  ping();
+  hbTimer = setInterval(ping, 20000);
+}
 async function enterRoom(id, host) {
   roomId = id; isHost = host;
   $('#room').style.display = 'flex';
@@ -223,14 +269,10 @@ async function enterRoom(id, host) {
   const { token, url } = await api('/api/token?room=' + id);
   try {
     const LK = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs');
-    lk = new LK.Room({ adaptiveStream: true, dynacast: true });
-    lk.on(LK.RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === 'video') track.attach($('#remoteVideo'));
-      if (track.kind === 'audio') track.attach(document.body);
-    });
-    lk.on(LK.RoomEvent.LocalTrackPublished, (pub) => {
-      if (pub.track && pub.track.kind === 'video') pub.track.attach($('#remoteVideo'));
-    });
+    lk = new LK.Room({ adaptiveStream: false, dynacast: false });
+    lk.on(LK.RoomEvent.TrackSubscribed, (track) => attachTrack(track));
+    lk.on(LK.RoomEvent.TrackUnsubscribed, (track) => detachTrack(track));
+    lk.on(LK.RoomEvent.LocalTrackPublished, (pub) => { if (pub.track) attachTrack(pub.track); });
     lk.on(LK.RoomEvent.Disconnected, () => { if (!isHost) { toast('انقطع الاتصال'); leave(); } });
     const showCount = () => { $('#viewerCount').textContent = lk ? lk.numParticipants : 0; };
     lk.on(LK.RoomEvent.ParticipantConnected, showCount);
@@ -243,9 +285,10 @@ async function enterRoom(id, host) {
     if (host) {
       await lk.localParticipant.enableCameraAndMicrophone();
       for (const pub of lk.localParticipant.videoTrackPublications.values()) {
-        if (pub.track) pub.track.attach($('#remoteVideo'));
+        if (pub.track) attachTrack(pub.track);
       }
     }
+    startHeartbeat();
   } catch (err) {
     console.error('livekit', err);
     toast('الفيديو مش اشتغل: ' + (err?.message || err));
@@ -327,6 +370,9 @@ async function sendChat() {
 }
 
 async function leave() {
+  const wasHost = isHost, rid = roomId;
+  if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+  try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
   try { ws?.close(); } catch {}
   try { await lk?.disconnect(); } catch {}
   lk = null; ws = null; roomId = null;

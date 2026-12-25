@@ -59,7 +59,8 @@ async function roomList(env) {
   const out = [];
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
-    if (r && !r.ended) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: r.viewers || 0, category: r.category });
+    const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: r.viewers || 0, category: r.category });
   }
   return out;
 }
@@ -119,6 +120,17 @@ export default {
     }
 
     if (p === '/api/rooms' && req.method === 'GET') return j({ rooms: await roomList(env) });
+
+    const hbm = p.match(/^\/api\/rooms\/([a-z0-9]+)\/heartbeat$/);
+    if (hbm && req.method === 'POST') {
+      const r = await getJson(env, 'r:' + hbm[1]);
+      if (!r || r.ended) return j({ error: 'ended' }, 404);
+      const b = await req.json().catch(() => ({}));
+      r.lastSeen = Date.now();
+      if (typeof b.viewers === 'number') r.viewers = Math.max(0, Math.min(999999, b.viewers));
+      await putJson(env, 'r:' + r.id, r);
+      return j({ ok: true });
+    }
 
     if (p === '/api/rooms' && req.method === 'POST') {
       const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
