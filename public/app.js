@@ -533,8 +533,9 @@ async function openBattleSheet() {
   if (!roomId) return;
   const sheet = $('#battleSheet');
   sheet.classList.add('on');
-  let rooms = [];
-  try { rooms = (await api('/api/rooms')).rooms; } catch {}
+  let rooms = [], roomsFailed = false;
+  try { rooms = (await api('/api/rooms')).rooms; } catch { roomsFailed = true; }
+  if (roomsFailed && $('#battleHosts')) $('#battleHosts').innerHTML = '<div class="row-item"><div class="tt"><div class="t2">مش قادر أجيب المذيعين المتاحين — اتأكد من النت وافتح الشيت تاني</div></div></div>';
   const mine = rooms.find(r => r.id === roomId);
   const { battle } = await api('/api/rooms/' + roomId + '/battle').catch(() => ({ battle: null }));
   const inBattle = battle ? battle.hosts.map(h => h.id) : [mine?.hostId || ''];
@@ -627,7 +628,9 @@ async function loadTeam() {
     $('#teamLeave').onclick = async () => {
       try { await api('/api/teams/leave', { method: 'POST', body: '{}' }); toast('سيبت الفريق'); loadTeam(); } catch { toast('مش قادر أسيب الفريق'); }
     };
-  } catch {}
+  } catch {
+    if ($('#teamBody')) { $('#teamBody').innerHTML = netErrHtml('net_loadTeam', 'مش قادر أجيب الفريق. اتأكد من النت وجرّب تاني.'); bindNetRetry('net_loadTeam', loadTeam); }
+  }
 }
 function levelFromXp(xp) {
   const steps = [0, 50, 150, 350, 700, 1200, 2000, 3200, 5000, 7500, 11000, 16000, 23000, 32000, 45000];
@@ -640,7 +643,7 @@ async function loadPrefs() {
     const d = await api('/api/me');
     const tg = $('.toggle[data-toggle="notif"]');
     if (tg && d.prefs && typeof d.prefs.notif === 'boolean') tg.classList.toggle('on', d.prefs.notif);
-  } catch {}
+  } catch { toast('مش قادر أجيب إعداداتك — جرّب تاني'); }
 }
 const INFO = {
   privacy: { t: 'الخصوصية والأمان', b: 'بنحفظ اسمك وكوينزك وسجل هداياك وأرباحك عشان التطبيق يشتغل. مش بنطلب رقم موبايل ولا إيميل، والدخول بالاسم بس. أي حد يعرف اسمك يقدر يدخل بيه، فمتبلّغش حد اسمك لو مش عايزه يدخل حسابك. كل عملية إدارية على حسابك (حظر، تعديل كوينز، إنهاء بث) بتتسجل في سجل مراجعة.' },
@@ -679,7 +682,10 @@ async function loadReferral() {
     if ($('#refInvited')) $('#refInvited').textContent = d.invited ? ('عزمت ' + d.invited + ' صاحب') : 'لسه معزمتش حد';
     if ($('#refSub')) $('#refSub').textContent = d.redeemed ? 'انت استخدمت كود بالفعل' : ('اعزم أصحابك وخدوا ' + d.reward + ' كوين');
     if ($('#refNote')) $('#refNote').textContent = d.redeemed ? 'انت استخدمت كود ' + d.redeemed.code + ' قبل كده' : 'الكود بيتستخدم مرة واحدة لكل حساب';
-  } catch {}
+  } catch {
+    if ($('#refCode')) $('#refCode').textContent = '—';
+    if ($('#refSub')) $('#refSub').textContent = 'مش قادر أجيب كود الإحالة — جرّب تاني';
+  }
 }
 if ($('#refSheet')) $('#refSheet').onclick = e => { if (e.target.id === 'refSheet') e.currentTarget.classList.remove('on'); };
 if ($('#refRow')) $('#refRow').onclick = () => { $('#refSheet').classList.add('on'); loadReferral(); };
@@ -721,7 +727,9 @@ async function loadTournament() {
       const live = (window.__liveRoomId || null);
       $('#tournEnter').textContent = live ? 'شارك ببثك الحالي' : 'ابدأ بث عشان تشارك';
     }
-  } catch {}
+  } catch {
+    if ($('#tournRows')) { $('#tournRows').innerHTML = netErrHtml('net_loadTournament', 'مش قادر أجيب المسابقة. اتأكد من النت وجرّب تاني.'); bindNetRetry('net_loadTournament', loadTournament); }
+  }
 }
 if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
   if (!window.__liveRoomId) return toast('ابدأ بث الأول وبعدين شارك');
@@ -1317,7 +1325,9 @@ async function loadGiftCatalog() {
       <div>${giftArt2(g.id, 26)}</div><div style="font-size:11px;font-weight:900">${esc(g.name)}</div>
       <div class="p"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#FFDC85" stroke-width="2"/></svg>${g.price}</div></div>`).join('');
     $$('#quickGifts .qgift').forEach(el => el.onclick = () => { selectGift(el.dataset.gift); sendSelectedGift(); });
-  } catch {}
+  } catch {
+    if ($('#giftGrid')) { $('#giftGrid').innerHTML = netErrHtml('net_loadGiftCatalog', 'مش قادر أجيب الهدايا. اتأكد من النت وجرّب تاني.'); bindNetRetry('net_loadGiftCatalog', loadGiftCatalog); }
+  }
 }
 function giftBalance() { return Number(session?.user?.coins ?? 0); }
 function selectGift(id) {
@@ -1489,7 +1499,9 @@ async function loadMissions() {
       try { const r = await api('/api/missions/claim', { method: 'POST', body: JSON.stringify({ id: el.dataset.claim }) }); setCoins(r.coins); toast('+ ' + r.reward + ' كوين'); loadMissions(); }
       catch { toast('مش قادر أستلم المكافأة'); }
     });
-  } catch {}
+  } catch {
+    if ($('#missions')) { $('#missions').innerHTML = netErrHtml('net_loadMissions', 'مش قادر أجيب المهام. اتأكد من النت وجرّب تاني.'); bindNetRetry('net_loadMissions', loadMissions); }
+  }
 }
 let lbRange = 'day';
 const LB_LABEL = { day: 'آخر 24 ساعة', week: 'آخر 7 أيام', month: 'آخر 30 يوم' };
@@ -1505,7 +1517,12 @@ async function loadLeaders() {
     if ($('#lbRangeLbl')) $('#lbRangeLbl').textContent = LB_LABEL[lbRange] || '';
     if ($('#lbRangeLbl2')) $('#lbRangeLbl2').textContent = LB_LABEL[lbRange] || '';
     $$('#lbTabs .utab').forEach(t => t.classList.toggle('on', t.dataset.range === lbRange));
-  } catch {}
+  } catch {
+    const html = netErrHtml('net_leaders', 'مش قادر أجيب الترتيب. اتأكد من النت وجرّب تاني.');
+    if ($('#leaders')) $('#leaders').innerHTML = html;
+    if ($('#leadersHosts')) $('#leadersHosts').innerHTML = '';
+    bindNetRetry('net_leaders', loadLeaders);
+  }
 }
 if ($('#lbTabs')) $$('#lbTabs .utab').forEach(t => t.onclick = () => { lbRange = t.dataset.range; loadLeaders(); });
 $('#boxBtn').onclick = async () => {
