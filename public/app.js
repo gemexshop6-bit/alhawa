@@ -648,6 +648,18 @@ if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
   catch (e) { toast(e.message === 'tournament_off' ? 'المسابقة متوقفة دلوقتي' : 'مش قادر أشارك'); }
 };
 
+/* ---------- deep link: /?room=<id> ---------- */
+async function openLinkedRoom() {
+  try {
+    const rid = new URLSearchParams(location.search).get('room');
+    if (!rid || !session) return;
+    const d = await api('/api/rooms/' + encodeURIComponent(rid)).catch(() => null);
+    if (!d || !d.room) return;
+    history.replaceState({}, '', location.pathname);
+    await enterRoom(rid, d.room.hostId === (session.user && session.user.id));
+  } catch {}
+}
+
 /* ---------- screen broadcast ---------- */
 let hostScreenStream = null, goLiveSource = 'camera';
 
@@ -1472,5 +1484,5 @@ $('#topupBtn').onclick = async () => {
 
 /* ---------- boot ---------- */
 $$('[data-go]').forEach(b => b._b = 1);
-if (session) { paintUser(); show('home'); } else { show('login'); }
+if (session) { paintUser(); show('home'); openLinkedRoom(); } else { show('login'); }
 window.addEventListener('beforeunload', () => { if (isHost && roomId) navigator.sendBeacon('/api/rooms/' + roomId + '/end'); });
