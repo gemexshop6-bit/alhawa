@@ -1723,7 +1723,7 @@ async function connectLive(id, host) {
       publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] }
     });
     const myRoom = lk;
-    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk !== myRoom) return; if (t.kind === 'video') { remoteVideoTrack = t.track || null; applyQuality(); } attachTrack(t); paintQChip(); });
+    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk !== myRoom) return; if (t.kind === 'video') { remoteVideoTrack = t; applyQuality(); } attachTrack(t); paintQChip(); });
     lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track) attachTrack(pub.track); });
     lk.on(LK.RoomEvent.Reconnecting, () => { if (lk === myRoom && !netDown) netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); });
     lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
