@@ -612,6 +612,13 @@ function showVidFallback(on, msg, retry) {
 if ($('#vfRetry')) $('#vfRetry').onclick = async () => {
   const b = $('#vfRetry');
   b.textContent = 'بيحاول…';
+  if (!isHost) {
+    const ok = await connectLive(roomId, false);
+    if (ok) { showVidFallback(false); toast('اتوصلنا بالبث'); }
+    else toast('لسه مش قادر أوصل — جرّب تاني بعد شوية');
+    b.textContent = 'جرّب تاني';
+    return;
+  }
   try {
     if (lk && lk.localParticipant) await lk.localParticipant.enableCameraAndMicrophone();
     await new Promise(r => setTimeout(r, 2000));
@@ -1467,6 +1474,13 @@ async function connectLive(id, host) {
   } catch (err) {
     console.error('livekit', err);
     if (lkWasConnected) noteFail();
+    /* a failed first connect must say so and offer a way back, never a blank stage */
+    if (curScreen === 'room') {
+      showVidFallback(true, host
+        ? 'مش قادر أوصل بالبث — اتأكد من النت وجرّب تاني'
+        : 'مش قادر أوصل بالفيديو — يمكن النت ضعيف. جرّب تاني', true);
+      if ($('#vfRetry')) $('#vfRetry').textContent = 'جرّب تاني';
+    }
     return false;
   }
 }
