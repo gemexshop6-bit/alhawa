@@ -312,3 +312,7 @@ input,.field input{min-height:24px}
 #hostStrip{padding-top:10px;background:#0A0705;border-top:1px solid rgba(255,255,255,.06)}
 #hostStrip>div{background:#0A0705}
 #pinnedBar .pad,#pinnedBar{padding-left:10px;padding-right:10px}
+
+/* rail: icons only, words come from the tooltip / on tap */
+.rail .lbl{display:none}
+#railLikes{display:block;font-size:10px;font-weight:900;color:#F2E8DF;margin-top:-3px;text-shadow:0 1px 4px #000}
