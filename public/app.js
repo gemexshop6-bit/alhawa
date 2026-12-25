@@ -1261,7 +1261,7 @@ function showEndSummary(sum) {
     cell(sum.peakViewers || 0, 'أعلى مشاهدين', '#fff') +
     cell(sum.giftCount || 0, 'هدايا اتستلمت', '#fff') +
     cell((sum.giftCoins || 0) + ' كوين', 'قيمة الهدايا') +
-    cell((sum.hostEgp || 0) + ' ج.م', 'نصيبك (بيتاح بعد المراجعة)', '#7EE2B8') +
+    cell((sum.hostEgp || 0) + ' ج.م', 'نصيبك (بيتاح بعد المراجعة)', '#FFDC85') +
     cell(sum.likes || 0, 'لايكات', '#fff');
   $('#esSub').textContent = (session?.user?.name ? session.user.name + ' · ' : '') + 'ملخص بثك';
   el.style.display = 'grid';
