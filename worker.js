@@ -440,7 +440,7 @@ export default {
       if (u.teamId) return j({ error: 'already_in_team' }, 409);
       const b = await req.json().catch(() => ({}));
       const code = String(b.code || '').trim().toUpperCase().slice(0, 6);
-      const tid = await env.KV.get('tcode:' + code);
+      const tid = await getJson(env, 'tcode:' + code);
       if (!tid) return j({ error: 'bad_code' }, 404);
       const t = await getJson(env, 'tm:' + tid);
       if (!t) return j({ error: 'bad_code' }, 404);
