@@ -156,7 +156,9 @@ svg{display:block}
 .chat::-webkit-scrollbar{display:none}
 .msg{display:flex;align-items:flex-start;gap:7px;row-gap:3px;flex-wrap:wrap;font-size:12.5px;line-height:1.45;min-width:0;max-width:100%}
 .msg .u{font-weight:900;color:#9FD0FF;white-space:nowrap;text-shadow:0 1px 4px #000;
-  flex:0 0 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:42%}
+  display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:42%}
+.msg .u .un{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.msg .u svg{flex:0 0 auto}
 .msg .u.g{color:#FFC46B}.msg .u.p{color:#FF9EC1}
 .msg .tx{background:rgba(8,11,17,.56);padding:6px 11px;border-radius:13px;border:1px solid rgba(255,255,255,.09);
   backdrop-filter:blur(12px);font-weight:700;color:#FFF9F4;flex:1 1 160px;min-width:0;max-width:100%;

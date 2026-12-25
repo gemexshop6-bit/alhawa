@@ -1309,7 +1309,7 @@ function msgHTML(m, small) {
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
   const scPill = m.super ? `<span class="scpill">${m.coins} كوين</span>` : '';
   const lvPill = m.level ? `<span class="lvpill">Lv ${m.level}</span>` : '';
-  const u = `<span class="u">${esc(m.name)}${badge}</span>${ttl}`;
+  const u = `<span class="u"><span class="un">${esc(m.name)}</span>${badge}</span>${ttl}`;
   return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${lvPill}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {
