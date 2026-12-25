@@ -265,10 +265,29 @@ async function loadNotif() {
   }
 }
 
+if ($('#titleRow')) $('#titleRow').onclick = () => {
+  const e = $('#titleEdit');
+  e.style.display = e.style.display === 'none' ? 'block' : 'none';
+  if (e.style.display === 'block' && $('#titleInputProfile')) $('#titleInputProfile').value = session?.user?.title || '';
+};
+if ($('#titleSave')) $('#titleSave').onclick = async () => {
+  const v = ($('#titleInputProfile').value || '').trim();
+  try {
+    const r = await api('/api/title', { method: 'POST', body: JSON.stringify({ title: v }) });
+    if (session?.user) { session.user.title = r.title; localStorage.setItem('alhawa', JSON.stringify(session)); }
+    $('#titleVal').textContent = r.title || 'مفيش لقب — اكتب واحد';
+    $('#titleEdit').style.display = 'none';
+    toast(r.title ? 'اتحفظ لقبك' : 'اتشال اللقب');
+  } catch (e) {
+    toast(e.message === 'supporters_only' ? 'اللقب للداعمين — ابعت هدية الأول' : 'مش قادر أحفظ اللقب');
+  }
+};
+
 async function loadProfile() {
   const u = session?.user; if (!u) return;
   $('#profName').textContent = u.name;
-  $('#profTag').textContent = '@' + u.name;
+  $('#profTag').textContent = '@' + u.name + (u.title ? ' · ' + u.title : '');
+  if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
   $('#profAv').textContent = u.name.trim().charAt(0);
   $('#statCoins').textContent = u.coins ?? 0;
   let rooms = [];
@@ -496,7 +515,8 @@ const BADGE_ICON = { supporter: 'i-heart', gold: 'i-crown', star: 'i-star' };
 function msgHTML(m, small) {
   const badge = m.badge && BADGE_ICON[m.badge]
     ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
-  const u = `<span class="u">${esc(m.name)}${badge}</span>`;
+  const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
+  const u = `<span class="u">${esc(m.name)}${badge}</span>${ttl}`;
   return `<div class="msg" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {

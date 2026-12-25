@@ -455,6 +455,18 @@ export default {
     }
 
 
+    if (p === '/api/title' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const bd = await userBadge(env, u.id);
+      if (!bd.badge) return j({ error: 'supporters_only' }, 403);
+      const title = String(b.title == null ? '' : b.title).replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 20);
+      u.title = title;
+      await env.KV.put('u:' + u.id, JSON.stringify(u));
+      return j({ title });
+    }
+
     if (p === '/api/follow' && req.method === 'GET') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
@@ -493,7 +505,7 @@ export default {
       const b = await userBadge(env, u.id);
       const followers = ((await getJson(env, 'fol:' + u.id)) || []).length;
       const following = ((await getJson(env, 'fol:following:' + u.id)) || []);
-      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer' }, badge: b.badge, givenCoins: b.total, followers });
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, badge: b.badge, givenCoins: b.total, followers });
     }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
@@ -598,7 +610,7 @@ export default {
         if (!(await rateLimit(env, 'chat:' + u.id, 15, 60))) return j({ error: 'slow_down' }, 429);
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const bdg = await userBadge(env, u.id);
-        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null };
+        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '' };
         msgs.push(msg);
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         return j({ message: msg });

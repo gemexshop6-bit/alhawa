@@ -152,3 +152,5 @@ body{font-size:14px}
 .netbar .nt{flex:1}
 .netbar .nbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:inherit;
   font:900 11px Cairo,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer}
+.utitle{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);
+  border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
