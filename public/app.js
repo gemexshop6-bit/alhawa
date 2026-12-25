@@ -1562,7 +1562,6 @@ if ($('#railShare')) $('#railShare').onclick = async () => {
     toast('اتنسخ لينك البث');
   } catch { toast('لينك البث: ' + url); }
 };
-$('#watchGift').onclick = () => { $('#giftSheet').classList.toggle('on'); giftSheetTo(); };
 $('#sendGiftBtn').onclick = () => sendSelectedGift();
 
 let giftSending = false;
