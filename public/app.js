@@ -62,6 +62,10 @@ async function reconnectRoom() {
     if (!roomId) { rejoinTimer = null; return; }
     if (!navigator.onLine) { netBar('off', 'مفيش نت — بنحاول نرجع للبث'); rejoinTimer = setTimeout(attempt, 4000); return; }
     netBar('weak', 'بنحاول نرجع للبث… (' + (rejoinTries + 1) + '/5)');
+    try {
+      const chk = await api('/api/rooms/' + roomId);
+      if (chk?.room?.ended) { netBar('off', 'البث ده خلص'); rejoinTimer = null; return; }
+    } catch {}
     const ok = await connectLive(roomId, false);
     rejoinTries++;
     if (ok) { rejoinTries = 0; rejoinTimer = null; netBar(null); toast('رجعنا للبث'); loadChat(); return; }
@@ -459,7 +463,7 @@ async function enterRoom(id, host) {
   if (liveOk) startHeartbeat();
 }
 
-let lkModule = null, lkWatch = null;
+let lkModule = null, lkWatch = null, lkWasConnected = false;
 async function connectLive(id, host) {
   try {
     const cfg = await api('/api/config');
@@ -476,6 +480,7 @@ async function connectLive(id, host) {
     lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
     lk.on(LK.RoomEvent.Disconnected, () => {
       if (lk !== myRoom) return;
+      if (!lkWasConnected) return; // initial connect never succeeded: no "reconnecting" theatre
       if (host) { toast('الاتصال بالبث اتقطع'); netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); reconnectHost(); }
       else reconnectRoom();
     });
@@ -490,11 +495,12 @@ async function connectLive(id, host) {
       await lk.localParticipant.enableCameraAndMicrophone();
       lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
     }
+    lkWasConnected = true;
     netBar(null);
     return true;
   } catch (err) {
     console.error('livekit', err);
-    noteFail();
+    if (lkWasConnected) noteFail();
     return false;
   }
 }
@@ -515,7 +521,7 @@ async function leaveRoom() {
   if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
   try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
   try { await lk?.disconnect(); } catch {}
-  lk = null; roomId = null;
+  lk = null; roomId = null; lkWasConnected = false;
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
