@@ -260,21 +260,77 @@ function netErrHtml(btnId, msg) {
 }
 function bindNetRetry(id, fn) { const b = document.getElementById(id); if (b) b.onclick = () => { b.textContent = 'بيحاول…'; b.disabled = true; fn(); }; }
 
-function renderRooms(rooms) {
+/* what this person actually watched, so the home page can lean towards it */
+function watchedList() {
+  try { return JSON.parse(localStorage.getItem('alhawa_watched') || '[]') || []; } catch { return []; }
+}
+function recordWatch(room) {
+  if (!room || !room.id) return;
+  try {
+    const list = watchedList().filter(x => x.id !== room.id);
+    list.unshift({ id: room.id, cat: room.category || 'دردشة', at: Date.now() });
+    localStorage.setItem('alhawa_watched', JSON.stringify(list.slice(0, 20)));
+  } catch {}
+}
+function topCats() {
+  const seen = {};
+  watchedList().forEach(w => { if (w && w.cat) seen[w.cat] = (seen[w.cat] || 0) + 1; });
+  return Object.keys(seen).sort((a, b) => seen[b] - seen[a]);
+}
+function suggestRooms(live) {
+  const watched = new Set(watchedList().map(w => w.id));
+  const cats = topCats();
+  const pool = (live || []).filter(r => !watched.has(r.id));
+  if (!pool.length) return [];
+  if (!cats.length) return pool.slice(0, 4);
+  const picked = pool.filter(r => cats.slice(0, 2).includes(r.category));
+  return (picked.length ? picked : pool).slice(0, 4);
+}
+function agoShort(ts) {
+  const m = Math.max(1, Math.round((Date.now() - (ts || Date.now())) / 60000));
+  if (m < 60) return 'من ' + m + ' دقيقة';
+  const h = Math.round(m / 60);
+  if (h < 24) return 'من ' + h + ' ساعة';
+  return 'من ' + Math.round(h / 24) + ' يوم';
+}
+function recentCard(r) {
+  return `<div class="vcard rcard" data-recent="${r.id}">
+    <div class="thumb" style="background:linear-gradient(150deg,#241A12,#141110)">
+      <div class="tagline"><div class="live" style="background:rgba(255,255,255,.14);color:#D8DEE9"><i style="background:#8C97A8"></i>خلص</div>
+      <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-coin"/></svg>${r.coins || 0}</div></div>
+      <div style="position:absolute;inset:0;display:grid;place-items:center;opacity:.42">${avin(r.hostName, 46)}</div>
+    </div>
+    <div class="meta"><div class="vt">${esc(r.title || 'بث')}</div>
+      <div class="vh">${avin(r.hostName, 22)}<span class="n">${esc(r.hostName || '')} · ${esc(agoShort(r.endedAt))}</span></div></div>
+  </div>`;
+}
+function paintSection(headSel, gridSel, items, htmlFn) {
+  const head = $(headSel), grid = $(gridSel);
+  if (!head || !grid) return;
+  head.style.display = items.length ? 'flex' : 'none';
+  grid.innerHTML = items.map(htmlFn).join('');
+}
+
+function renderRooms(rooms, recent) {
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if (!hero || !grid) return;
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
-  if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = rooms.length > 1 ? 'flex' : 'none';
-  if (!rooms.length) {
-    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
+  if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = (rooms || []).length > 1 ? 'flex' : 'none';
+  const live = rooms || [];
+  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live), roomCard);
+  paintSection('#recentHead', '#recentGrid', recent || [], recentCard);
+  $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
+  $$('#suggestGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+  if (!live.length) {
+    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس يشوفك', 'ابدأ بثك الأول');
     grid.innerHTML = '';
     bindGo(hero);
     return;
   }
-  hero.innerHTML = heroCard(rooms[0]);
-  grid.innerHTML = rooms.slice(1).map(roomCard).join('') || '';
-  $$('[data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
-  if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(rooms[0].id, false);
+  hero.innerHTML = heroCard(live[0]);
+  grid.innerHTML = live.slice(1).map(roomCard).join('') || '';
+  $$('#roomsGrid [data-room], #heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+  if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(live[0].id, false);
 }
 
 const HOME_SKELETON = '<div class="sk skhero"></div><div class="skgrid"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
@@ -284,9 +340,10 @@ async function loadRooms() {
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem('alhawa_rooms') || 'null'); } catch { cached = null; }
   const fresh = cached && Array.isArray(cached.rooms) && cached.rooms.length && (Date.now() - (cached.at || 0) < 864e5);
-  if (fresh) { cacheRooms(cached.rooms); renderRooms(cached.rooms); }
+  if (fresh) { cacheRooms(cached.rooms); renderRooms(cached.rooms, cached.recent || []); }
   else if ($('#heroWrap') && !$('#heroWrap').innerHTML.trim()) $('#heroWrap').innerHTML = HOME_SKELETON;
-  try { rooms = (await api('/api/rooms')).rooms; }
+  let recent = [];
+  try { const d = await api('/api/rooms'); rooms = d.rooms || []; recent = d.recent || []; }
   catch (e) {
     if (fresh) return; /* keep what we already showed */
     const hero = $('#heroWrap'), grid = $('#roomsGrid');
@@ -296,9 +353,9 @@ async function loadRooms() {
     bindNetRetry('netRetryHome', loadRooms);
     return;
   }
-  try { localStorage.setItem('alhawa_rooms', JSON.stringify({ at: Date.now(), rooms: rooms.slice(0, 30) })); } catch {}
+  try { localStorage.setItem('alhawa_rooms', JSON.stringify({ at: Date.now(), rooms: rooms.slice(0, 30), recent: recent.slice(0, 12) })); } catch {}
   cacheRooms(rooms);
-  renderRooms(rooms);
+  renderRooms(rooms, recent);
 }
 
 let exploreCat = 'الكل';
@@ -1354,6 +1411,7 @@ async function enterRoom(id, host) {
     return;
   }
   roomMeta = info?.room || null;
+  if (roomMeta) recordWatch(roomMeta);
   if (!host && roomMeta && roomMeta.entryPrice > 0 && !roomMeta.paid) {
     openPaywall(roomMeta);
     return;

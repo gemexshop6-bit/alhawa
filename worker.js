@@ -307,33 +307,47 @@ async function currentUser(env, req) {
   }
 }
 
+const RECENT_MS = 24 * 3600 * 1000;
 async function roomList(env) {
   /* every storage read is a D1 round trip, so read the settings and the index together and
      then all rooms at once - a loop here cost one round trip per room on every home load */
   const [ids0] = await getJsonMany(env, ['rooms']);
   const st = await getSettings(env);
   const testV = (typeof st.testViewers === 'number') ? st.testViewers : null;
-  const ids = Array.isArray(ids0) ? ids0.slice(-50) : [];
+  const ids = Array.isArray(ids0) ? ids0.slice(-60) : [];
   const rows = await getJsonMany(env, ids.map(id => 'r:' + id));
-  const out = [];
+  const now = Date.now();
+  const live = [];
+  const recent = [];
   const keep = [];
   rows.forEach((r, i) => {
-    const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (!r || r.ended || !fresh) return;
-    keep.push(ids[i]);
-    out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
+    if (!r) return;
+    const fresh = r.lastSeen && (now - r.lastSeen < 90000);
+    const endedAt = r.endedAt || (r.ended ? r.lastSeen : 0) || 0;
+    if (!r.ended && fresh) {
+      keep.push(ids[i]);
+      live.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, coins: r.coins || 0, promoUntil: (r.promoUntil && r.promoUntil > now) ? r.promoUntil : 0 });
+      return;
+    }
+    /* a stream that ended (or went quiet) in the last day stays on the home page as a recent one */
+    const when = endedAt || r.lastSeen || r.createdAt || 0;
+    if (now - when < RECENT_MS) {
+      keep.push(ids[i]);
+      recent.push({ id: r.id, title: r.title, hostName: r.hostName, hostId: r.hostId, category: r.category, viewers: r.peakViewers || r.viewers || 0, coins: r.coins || 0, endedAt: when });
+    }
   });
-  /* prune the index so dead rooms stop costing a read on every home load */
+  /* prune the index so rooms that are older than a day stop costing a read on every home load */
   if (keep.length !== ids.length) {
     try {
-      const now = (await getJson(env, 'rooms')) || [];
+      const nowIds = (await getJson(env, 'rooms')) || [];
       const drop = new Set(ids.filter(id => !keep.includes(id)));
-      const merged = now.filter(id => !drop.has(id));
-      if (merged.length !== now.length) await putJson(env, 'rooms', merged);
+      const merged = nowIds.filter(id => !drop.has(id));
+      if (merged.length !== nowIds.length) await putJson(env, 'rooms', merged);
     } catch { /* a failed prune is not worth failing the home list for */ }
   }
-  out.sort((a, b) => (b.promoUntil || 0) - (a.promoUntil || 0));
-  return out;
+  live.sort((a, b) => (b.viewers || 0) - (a.viewers || 0) || (b.promoUntil || 0) - (a.promoUntil || 0));
+  recent.sort((a, b) => (b.coins || 0) - (a.coins || 0) || (b.endedAt || 0) - (a.endedAt || 0));
+  return { live, recent: recent.slice(0, 12) };
 }
 
 const CAT_LIST = ['ألعاب', 'موسيقى', 'دردشة', 'طبخ', 'ترفيه', 'رياضة'];
@@ -345,7 +359,7 @@ function norm(s) {
 
 async function searchAll(env, q, category) {
   const nq = norm(q);
-  let rooms = await roomList(env);
+  let rooms = (await roomList(env)).live;
   if (category && category !== 'الكل') rooms = rooms.filter(r => r.category === category);
   if (nq) rooms = rooms.filter(r => norm(r.title).includes(nq) || norm(r.hostName).includes(nq) || norm(r.category).includes(nq));
   rooms.sort((a, b) => (b.viewers || 0) - (a.viewers || 0));
@@ -1047,7 +1061,8 @@ async function handleRequest(req, env) {
       const ckey = new Request(new URL('/api/rooms', url.origin).toString(), { method: 'GET' });
       const hit = await cache.match(ckey);
       if (hit) return hit;
-      const body = j({ rooms: await roomList(env), categories: CAT_LIST });
+      const list = await roomList(env);
+      const body = j({ rooms: list.live, recent: list.recent, categories: CAT_LIST });
       const out = new Response(body.body, body);
       out.headers.set('Cache-Control', 'public, max-age=20, stale-while-revalidate=120');
       try { await cache.put(ckey, out.clone()); } catch {}
@@ -1120,7 +1135,7 @@ async function handleRequest(req, env) {
       if (m[2] && req.method === 'POST') {
         const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
         if (room.hostId !== u.id) return j({ error:'not_host' }, 403);
-        room.ended = true;
+        room.ended = true; room.endedAt = Date.now(); room.lastSeen = Date.now();
         room.lastSeen = Date.now();
         await putJson(env, 'r:' + room.id, room);
         await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
@@ -1233,6 +1248,7 @@ async function handleRequest(req, env) {
       const mins = coins >= 200 ? 10 : coins >= 100 ? 6 : coins >= 50 ? 4 : 2;
       const bdg = await userBadge(env, u.id);
       const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', super: true, coins, expiresAt: Date.now() + mins * 60000 };
+      try { room.coins = (room.coins || 0) + coins; await putJson(env, 'r:' + room.id, room); } catch {}
       const msgs = (await getJson(env, 'm:' + room.id)) || [];
       msgs.push(msg);
       await putJson(env, 'm:' + room.id, msgs.slice(-60), 86400);
@@ -1458,6 +1474,7 @@ async function handleRequest(req, env) {
         await putJson(env, 'r:' + room.id, room);
       }
       await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
+      try { room.coins = (room.coins || 0) + paidPrice; room.lastSeen = room.lastSeen || Date.now(); await putJson(env, 'r:' + room.id, room); } catch {}
       /* leave a line in the chat so a gift is not only a flash on screen */
       try {
         const gm = (await getJson(env, 'm:' + room.id)) || [];
@@ -1652,7 +1669,7 @@ async function handleRequest(req, env) {
       if (p === '/api/admin/room' && req.method === 'POST') {
         const b = await req.json().catch(() => ({}));
         const r = await getJson(env, 'r:' + b.id); if (!r) return j({ error: 'not_found' }, 404);
-        if (b.action === 'end') { r.ended = true; await audit(env, 'admin', 'end_stream', r.hostName, { roomId: r.id, title: r.title }); }
+        if (b.action === 'end') { r.ended = true; r.endedAt = Date.now(); await audit(env, 'admin', 'end_stream', r.hostName, { roomId: r.id, title: r.title }); }
         if (b.action === 'lockChat') r.chatLocked = !!b.value;
         if (b.action === 'lockGifts') r.giftsDisabled = !!b.value;
         await putJson(env, 'r:' + r.id, r);
