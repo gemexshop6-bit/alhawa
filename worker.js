@@ -360,8 +360,25 @@ function dbKv(env) {
   };
 }
 
+async function migrateOldKv(env, raw) {
+  let cursor = null, scanned = 0, copied = 0;
+  do {
+    const page = await raw.list(cursor ? { cursor, limit: 1000 } : { limit: 1000 });
+    for (const k of page.keys) {
+      scanned++;
+      const bin = k.name.startsWith('clipb:');
+      const val = bin ? await raw.get(k.name, { type: 'arrayBuffer' }) : await raw.get(k.name);
+      if (val == null) continue;
+      await env.KV.put(k.name, bin ? val : String(val));
+      copied++;
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return { scanned, copied };
+}
+
 async function handleRequest(req, env) {
-  if (env.DB) env = { ...env, KV: dbKv(env) };
+  if (env.DB) { const rawKv = env.KV; env = { ...env, KV: dbKv(env), __RAW_KV: rawKv }; }
     const url = new URL(req.url);
     const p = url.pathname;
 
@@ -1373,6 +1390,15 @@ async function handleRequest(req, env) {
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
     }
 
+
+    if (p === '/api/_migrate' && req.method === 'POST') {
+      if (!env.__RAW_KV) return j({ error: 'no_kv_binding' }, 400);
+      const done = await env.KV.get('migrated:v1');
+      if (done) return j({ error: 'already_done' }, 409);
+      const res = await migrateOldKv(env, env.__RAW_KV);
+      await env.KV.put('migrated:v1', String(Date.now()));
+      return j({ ok: true, ...res });
+    }
 
     if (p === '/api/admin/bootstrap' && req.method === 'POST') {
       const existing = await env.KV.get('adminKey');
