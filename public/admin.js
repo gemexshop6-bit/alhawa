@@ -70,7 +70,7 @@ function render() {
   $('#kCoins').textContent = users.reduce((a, u) => a + (u.coins || 0), 0);
 
   $('#orders').innerHTML = orders.length ? orders.map(o => `<div class="li">
-    ${o.shot ? `<div class="shotwrap"><img class="shot" src="${o.shot}" data-big="${o.id}" alt="إيصال الدفع"><b>إيصال</b></div>` : `<div class="shotwrap"><div class="shot empty">مفيش<br>صورة</div></div>`}
+    ${o.shot ? `<div class="shotwrap"><img class="shot" src="${o.shot}" data-big="${o.id}" alt="إيصال الدفع"><b>إيصال</b></div>` : `<div class="shotwrap"><div class="shot empty">مفيش صورة</div></div>`}
     <div class="grow"><div class="t1">${esc(o.userName || '')} · ${o.coins} كوين · ${o.egp} ج.م</div>
       <div class="t2">من ${esc(o.sender || '')} · ${fmtTime(o.at)}</div></div>
     <div class="tag2 ${o.status === 'approved' ? 'app' : o.status === 'rejected' ? 'rej' : ''}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'مستني'}</div>
