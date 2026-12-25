@@ -126,15 +126,62 @@ async function loadRooms() {
   if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(rooms[0].id, false);
 }
 
+let exploreCat = 'الكل';
+let searchTimer = null;
+
+function hostRow(h) {
+  return `<div class="row-item" data-host="${h.id}" style="cursor:pointer">
+    <div class="avwrap">${avin(h.name, 40)}</div>
+    <div class="tt"><div class="t1">${esc(h.name)}${h.live ? ' <span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;font-size:8px;padding:2px 6px">LIVE</span>' : ''}</div>
+    <div class="t2">@${esc(h.name)}</div></div>
+    <div class="pill" style="height:30px;font-size:11px"><svg style="width:12px;height:12px;stroke:#FFDC85;fill:none;stroke-width:2"><use href="#i-coin"/></svg>${h.coins}</div>
+  </div>`;
+}
+
 async function loadExplore() {
-  const cats = [['i-play', 'ألعاب'], ['i-wave', 'موسيقى'], ['i-users', 'دردشة'], ['i-fire', 'طبخ'], ['i-star', 'ترفيه'], ['i-trend', 'رياضة']];
   $('#catGrid').innerHTML = catCards();
-  $('#homeCats').innerHTML = catCards();
-  let rooms = [];
-  try { rooms = (await api('/api/rooms')).rooms; } catch {}
-  $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('') : emptyBox('i-compass', 'مفيش بث في الأقسام دي', 'لسه محدش بث هنا — تقدر تبدأ انت');
+  if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
+  $$('#catGrid .vcard').forEach((el, i) => {
+    el.style.cursor = 'pointer';
+    if (CATS[i][1] === exploreCat) el.style.outline = '1px solid #FF5C00';
+    el.onclick = () => { exploreCat = (CATS[i][1] === exploreCat ? 'الكل' : CATS[i][1]); loadExplore(); };
+  });
+  const q = ($('#searchInput')?.value || '').trim();
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (exploreCat && exploreCat !== 'الكل') params.set('category', exploreCat);
+  let rooms = [], hosts = [];
+  try { const d = await api('/api/rooms' + (params.toString() ? '?' + params : '')); rooms = d.rooms; hosts = d.hosts || []; } catch {}
+  const hostBox = $('#hostResults');
+  if (hostBox) {
+    hostBox.style.display = hosts.length ? 'block' : 'none';
+    hostBox.innerHTML = hosts.length ? `<div class="secthead" style="margin:0 0 8px"><div class="h3">حسابات</div></div>${hosts.map(hostRow).join('')}` : '';
+  }
+  if ($('#exploreTitle')) $('#exploreTitle').textContent = q ? 'نتايج البحث' : (exploreCat && exploreCat !== 'الكل' ? 'بثوث ' + exploreCat : 'بثوث شغالة');
+  $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('')
+    : emptyBox('i-compass', q ? 'مفيش نتايج لـ «' + esc(q) + '»' : 'مفيش بث في الأقسام دي', q ? 'جرب اسم تاني أو قسم مختلف' : 'لسه محدش بث هنا — تقدر تبدأ انت');
   $$('#exploreGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
 }
+
+function bindSearch() {
+  const inp = $('#searchInput');
+  if (!inp) return;
+  inp.oninput = () => {
+    if ($('#searchClear')) $('#searchClear').style.display = inp.value ? 'block' : 'none';
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadExplore, 300);
+  };
+  if ($('#searchClear')) $('#searchClear').onclick = () => { inp.value = ''; $('#searchClear').style.display = 'none'; loadExplore(); };
+  if ($('#exploreAll')) $('#exploreAll').onclick = () => { exploreCat = 'الكل'; inp.value = ''; if ($('#searchClear')) $('#searchClear').style.display = 'none'; loadExplore(); };
+  if ($('#exploreSearch')) $('#exploreSearch').onclick = () => { show('explore'); loadExplore(); inp.focus(); };
+  if ($('#searchBtn')) $('#searchBtn').onclick = () => { show('explore'); loadExplore(); inp.focus(); };
+  $$('#homeChips .chip').forEach(c => c.onclick = () => {
+    $$('#homeChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
+    exploreCat = c.dataset.cat || 'الكل';
+    show('explore'); loadExplore();
+  });
+}
+bindSearch();
 
 async function loadNotif() {
   try {

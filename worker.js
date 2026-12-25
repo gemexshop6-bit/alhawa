@@ -206,6 +206,33 @@ async function roomList(env) {
   return out;
 }
 
+const CAT_LIST = ['ألعاب', 'موسيقى', 'دردشة', 'طبخ', 'ترفيه', 'رياضة'];
+
+function norm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[\u064B-\u065F\u0670]/g, '').trim();
+}
+
+async function searchAll(env, q, category) {
+  const nq = norm(q);
+  let rooms = await roomList(env);
+  if (category && category !== 'الكل') rooms = rooms.filter(r => r.category === category);
+  if (nq) rooms = rooms.filter(r => norm(r.title).includes(nq) || norm(r.hostName).includes(nq) || norm(r.category).includes(nq));
+  rooms.sort((a, b) => (b.viewers || 0) - (a.viewers || 0));
+  let hosts = [];
+  if (nq) {
+    const idx = await env.KV.list({ prefix: 'u:', limit: 500 });
+    for (const k of idx.keys) {
+      if (hosts.length >= 8) break;
+      const u = await getJson(env, k.name);
+      if (!u || u.banned) continue;
+      if (!norm(u.name).includes(nq)) continue;
+      hosts.push({ id: u.id, name: u.name, coins: u.coins || 0, live: rooms.some(r => r.hostId === u.id) });
+    }
+  }
+  return { rooms, hosts };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -486,7 +513,15 @@ export default {
       return j({ token: t, user: pub(u) });
     }
 
-    if (p === '/api/rooms' && req.method === 'GET') return j({ rooms: await roomList(env) });
+    if (p === '/api/rooms' && req.method === 'GET') {
+      const q = clean(url.searchParams.get('q'), 40);
+      const cat = clean(url.searchParams.get('category'), 20);
+      if (q || (cat && cat !== 'الكل')) {
+        const res = await searchAll(env, q, cat);
+        return j({ rooms: res.rooms, hosts: res.hosts, categories: CAT_LIST });
+      }
+      return j({ rooms: await roomList(env), categories: CAT_LIST });
+    }
 
     const hbm = p.match(/^\/api\/rooms\/([a-z0-9]+)\/heartbeat$/);
     if (hbm && req.method === 'POST') {

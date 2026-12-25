@@ -108,11 +108,12 @@
       <div class="iconbtn" id="exploreSearch"><svg class="ic" style="width:20px;height:20px"><use href="#i-search"/></svg></div>
     </div>
     <div class="pad" style="margin-top:12px">
-      <div class="search"><svg class="ic" style="width:18px;height:18px"><use href="#i-search"/></svg><span style="flex:1">دوّر على بث أو صاحب بث</span></div>
+      <div class="search"><svg class="ic" style="width:18px;height:18px"><use href="#i-search"/></svg><input id="searchInput" placeholder="دوّر على بث أو صاحب بث" autocomplete="off" style="flex:1;background:transparent;border:0;outline:0;color:inherit;font-family:inherit;font-size:13px;font-weight:700;min-width:0"/><svg class="ic" id="searchClear" style="width:16px;height:16px;display:none;cursor:pointer"><use href="#i-close"/></svg></div>
     </div>
     <div class="secthead" style="margin-top:14px"><div class="h3">الأقسام</div></div>
     <div class="pad"><div class="grid" id="catGrid"></div></div>
-    <div class="secthead" style="margin-top:14px"><div class="h3">بثوث شغالة</div><div class="more gradtext" id="exploreAll">الكل</div></div>
+    <div class="pad" id="hostResults" style="display:none"></div>
+    <div class="secthead" style="margin-top:14px"><div class="h3" id="exploreTitle">بثوث شغالة</div><div class="more gradtext" id="exploreAll">الكل</div></div>
     <div class="pad"><div class="grid" id="exploreGrid"></div></div>
     <div class="nav">
       <button class="tab" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
