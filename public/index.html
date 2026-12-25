@@ -217,8 +217,8 @@
       <div id="profStreams"></div>
       <div class="rows" style="margin-top:14px">
         <div class="row-item" data-go="wallet"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">المحفظة</div><div class="t2">اشحن كوينز وابعت هدايا</div></div><div class="val" id="profCoins">0</div><svg class="chev"><use href="#i-chev"/></svg></div>
-        <div class="row-item" id="refRow"><div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div><div class="tt"><div class="t1">كوبون الإحالة</div><div class="t2" id="refSub">اعزم أصحابك وخدوا كوينز</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
-        <div class="row-item" data-go="tournament"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">مسابقة الأسبوع</div><div class="t2">نافس على جوائز بالكوينز</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" id="refRow"><div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div><div class="tt"><div class="t1">كوبون الإحالة</div><div class="t2" id="refSub">اعزم أصحابك على على الهوا</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-go="tournament"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">مسابقة الأسبوع</div><div class="t2">ترتيب المذيعين بالأرباح</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="clips"><div class="ti"><svg class="ic"><use href="#i-play"/></svg></div><div class="tt"><div class="t1">الكليبس</div><div class="t2">كليبس من البثوث</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="teamRow"><div class="ti"><svg class="ic"><use href="#i-users"/></svg></div><div class="tt"><div class="t1">فريقي</div><div class="t2" id="teamSub">اعمل فريق أو انضم بكود</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="earnings"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">أرباحي</div><div class="t2">أرباح البث وسحبها بالجنيه</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -314,8 +314,9 @@
     <div class="pad" style="margin-top:10px">
       <div class="card" style="text-align:center">
         <div class="sub" id="vfLabel">حوّل على رقم فودافون كاش</div>
-        <div id="vfNumber" style="margin-top:6px">—</div>
-        <div class="sub" id="vfHint" style="margin-top:6px;font-size:11px">وبعدها ارفع صورة التحويل واكتب رقمك</div>
+        <div id="vfNumber" dir="ltr" style="margin-top:8px;font-size:26px;font-weight:900;letter-spacing:1.5px;color:#FFDC85">01272150709</div>
+        <div class="cta" id="vfCopy" style="margin-top:10px;height:40px;background:rgba(255,198,61,.14);color:#FFDC85;border:1px solid rgba(255,198,61,.34)">انسخ الرقم</div>
+        <div class="sub" id="vfHint" style="margin-top:8px;font-size:11px">حوّل المبلغ، وبعدها ارفع صورة التحويل واكتب الرقم اللي حوّلت منه</div>
       </div>
     </div>
 
@@ -330,18 +331,6 @@
       <input type="file" id="shotInput" accept="image/*" style="display:none">
       <img id="shotPreview" alt="">
       <div class="cta" id="topupBtn" style="margin-top:11px;height:50px">أرسلت التحويل</div>
-    </div>
-
-    <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">صندوق الحظ</div><div class="more" style="color:var(--dim2)">20 كوين</div></div>
-    <div class="pad">
-      <div class="card" style="display:flex;align-items:center;gap:12px">
-        <div style="width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,rgba(255,92,0,.22),rgba(255,198,61,.14));border:1px solid rgba(255,198,61,.34)">
-          <svg style="width:26px;height:26px;stroke:#FFC63D;fill:none;stroke-width:1.9"><use href="#i-gift"/></svg></div>
-        <div style="flex:1"><div style="font-size:13px;font-weight:900">جرّب حظك</div>
-          <div class="sub" style="font-size:11px">ممكن تكسب لحد 250 كوين</div></div>
-        <div class="btn sm" id="boxBtn" style="padding:0 16px">افتح</div>
-      </div>
-      <div id="boxResult" class="sub" style="margin-top:8px;text-align:center;font-size:12px"></div>
     </div>
 
     <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">مهام اليوم</div><div class="more gradtext" id="missionCount">0/4</div></div>
@@ -496,11 +485,7 @@
       <div style="height:1px;background:rgba(255,255,255,.08);margin:12px 0 8px"></div>
       <div style="font-size:10.5px;font-weight:900;color:var(--dim2);margin-bottom:7px">آخر الدعم</div>
       <div id="watchChat" style="display:flex;flex-direction:column;gap:8px;max-height:110px;overflow:hidden"></div>
-      <div class="freegift" id="freeGiftBtn" style="display:none">
-        <svg class="ic" style="width:16px;height:16px;stroke:#0A0705"><use href="#i-gift"/></svg>
-        <div style="flex:1"><div class="fg1">هديتك المجانية</div><div class="fg2">انت أكبر داعم للبث ده — وردة على حساب المنصة</div></div>
-        <div class="fgb">ابعت</div>
-      </div>
+      
       <div class="quick" style="margin-top:12px" id="quickGifts"></div>
       <div class="inputbar" style="position:static;margin-top:11px;height:46px;border-radius:15px;gap:8px;width:100%">
         <input id="watchInput" placeholder="اكتب تعليق…" maxlength="200" style="flex:1;min-width:0;height:26px;line-height:26px;background:none;border:none;outline:none;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:0">

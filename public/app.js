@@ -924,9 +924,9 @@ async function loadReferral() {
   try {
     const d = await api('/api/referral');
     if ($('#refCode')) $('#refCode').textContent = d.code;
-    if ($('#refReward')) $('#refReward').textContent = d.reward + ' كوين ليك و' + d.reward + ' كوين لصاحبك';
+    if ($('#refReward')) $('#refReward').textContent = 'الدعوة بتتحسب في سجلك — الكوينز بتتجاب بالشحن بس';
     if ($('#refInvited')) $('#refInvited').textContent = d.invited ? ('عزمت ' + d.invited + ' صاحب') : 'لسه معزمتش حد';
-    if ($('#refSub')) $('#refSub').textContent = d.redeemed ? 'انت استخدمت كود بالفعل' : ('اعزم أصحابك وخدوا ' + d.reward + ' كوين');
+    if ($('#refSub')) $('#refSub').textContent = d.redeemed ? 'انت استخدمت كود بالفعل' : 'اعزم أصحابك على على الهوا';
     if ($('#refNote')) $('#refNote').textContent = d.redeemed ? 'انت استخدمت كود ' + d.redeemed.code + ' قبل كده' : 'الكود بيتستخدم مرة واحدة لكل حساب';
   } catch {
     if ($('#refCode')) $('#refCode').textContent = '—';
@@ -946,7 +946,7 @@ if ($('#refRedeem')) $('#refRedeem').onclick = async () => {
   try {
     const r = await api('/api/referral/redeem', { method: 'POST', body: JSON.stringify({ code }) });
     setCoins(r.coins);
-    toast('+' + r.reward + ' كوين — شكرًا لـ ' + r.inviter);
+    toast('اتسجلت دعوة ' + r.inviter + ' — أهلًا بيك');
     loadReferral();
   } catch (e) {
     const m = { already_redeemed: 'انت استخدمت كود قبل كده', own_code: 'ده كودك انت', bad_code: 'الكود غلط' };
@@ -2013,11 +2013,11 @@ async function loadMissions() {
   try {
     const d = await api('/api/missions');
     const doneCount = d.missions.filter(m => m.done).length;
-    if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/4';
+    if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/' + list.length;
     $('#missions').innerHTML = d.missions.map(m => {
       const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
       const progLabel = m.unit === 'sec' ? (Math.floor(m.progress) + ' من 300 ثانية') : (m.progress + ' من ' + m.target);
-      const label = m.claimed ? 'تم' : (m.done ? 'استلم +' + m.reward : progLabel);
+      const label = m.claimed ? 'تم' : (m.done ? 'استلم' : progLabel);
       return `<div class="row-item" data-claim="${m.id}" data-done="${m.done ? 1 : 0}" data-claimed="${m.claimed ? 1 : 0}">
         <div class="ti"><svg class="ic"><use href="#i-star"/></svg></div>
         <div class="tt"><div class="t1">${esc(m.name)}</div>
@@ -2027,7 +2027,7 @@ async function loadMissions() {
     }).join('');
     $$('#missions [data-claim]').forEach(el => el.onclick = async () => {
       if (el.dataset.done !== '1' || el.dataset.claimed === '1') return;
-      try { const r = await api('/api/missions/claim', { method: 'POST', body: JSON.stringify({ id: el.dataset.claim }) }); setCoins(r.coins); toast('+ ' + r.reward + ' كوين'); loadMissions(); }
+      try { const r = await api('/api/missions/claim', { method: 'POST', body: JSON.stringify({ id: el.dataset.claim }) }); setCoins(r.coins); toast('+' + (r.xp || 0) + ' نقطة خبرة'); loadMissions(); }
       catch { toast('مش قادر أستلم المكافأة'); }
     });
   } catch {
@@ -2056,7 +2056,7 @@ async function loadLeaders() {
   }
 }
 if ($('#lbTabs')) $$('#lbTabs .utab').forEach(t => t.onclick = () => { lbRange = t.dataset.range; loadLeaders(); });
-$('#boxBtn').onclick = async () => {
+if ($('#boxBtn')) $('#boxBtn').onclick = async () => {
   try {
     const r = await api('/api/luckybox', { method: 'POST', body: '{}' });
     setCoins(r.coins);
@@ -2119,6 +2119,13 @@ $('#wdBtn').onclick = async () => {
   } finally {
     wdSending = false; btn.textContent = label; btn.style.opacity = '';
   }
+};
+
+if ($('#vfCopy')) $('#vfCopy').onclick = async () => {
+  const num = ($('#vfNumber')?.textContent || '').trim();
+  if (!num) return;
+  try { await navigator.clipboard.writeText(num); toast('الرقم اتنسخ'); }
+  catch { toast('الرقم: ' + num); }
 };
 
 async function loadWallet() {

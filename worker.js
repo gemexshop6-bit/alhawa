@@ -66,10 +66,9 @@ async function addXp(env, userId, amount) {
 }
 
 const MISSIONS = [
-  { id: 'watch', name: 'اتفرج 5 دقايق على بث', target: 300, unit: 'sec', reward: 20 },
-  { id: 'gift', name: 'ابعت هدية في أي بث', target: 1, unit: 'coin', reward: 30 },
-  { id: 'box', name: 'افتح صندوق الحظ', target: 1, unit: 'box', reward: 20 },
-  { id: 'stream', name: 'ابدأ بث بنفسك', target: 1, unit: 'stream', reward: 50 }
+  { id: 'watch', name: 'اتفرج 5 دقايق على بث', target: 300, unit: 'sec', reward: 0, xp: 30 },
+  { id: 'gift', name: 'ابعت هدية في أي بث', target: 1, unit: 'coin', reward: 0, xp: 40 },
+  { id: 'stream', name: 'ابدأ بث بنفسك', target: 1, unit: 'stream', reward: 0, xp: 60 }
 ];
 function missionProgress(d) {
   return {
@@ -253,7 +252,7 @@ const PACKAGES = [
 const BASE_COIN_EGP = 0.5; // default only; the live value is settings.coinEgp
 const CUSTOM_MIN_COINS = 10;
 const CUSTOM_MAX_COINS = 3000000;
-const VODAFONE_NUMBER = ''; // empty until the owner gives the real wallet number; top-ups stay paused while empty
+const VODAFONE_NUMBER = '01272150709'; // the site's transfer number, given by the owner. Top-ups are on.
 
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
@@ -575,7 +574,6 @@ async function handleRequest(req, env, ctx) {
     if (p === '/api/topup' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
-      if (!VODAFONE_NUMBER) return j({ error: 'topup_paused' }, 503);
       const b = await req.json().catch(() => ({}));
       let pkg = (await packagesList(env)).find(x => x.id === b.packageId);
       if (b.customCoins !== undefined && b.customCoins !== null) {
@@ -599,23 +597,9 @@ async function handleRequest(req, env, ctx) {
     }
 
 
+    /* the box used to pay out more than it cost, which minted coins out of nothing */
     if (p === '/api/luckybox' && req.method === 'POST') {
-      const u = await currentUser(env, req);
-      if (!u) return j({ error: 'unauthorized' }, 401);
-      const st = await getSettings(env);
-      if (st.giftsDisabled) return j({ error: 'gifts_disabled' }, 423);
-      const COST = 20;
-      if ((u.coins || 0) < COST) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
-      const last = await getJson(env, 'lb:' + u.id);
-      if (last && Date.now() - last < 180000) return j({ error: 'wait', seconds: Math.ceil((180000 - (Date.now() - last)) / 1000) }, 429);
-      u.coins = (u.coins || 0) - COST;
-      const roll = Math.random();
-      const prize = roll < 0.42 ? 0 : roll < 0.70 ? 10 : roll < 0.86 ? 25 : roll < 0.96 ? 60 : 250;
-      u.coins += prize;
-      await putJson(env, 'u:' + u.id, u);
-      await putJson(env, 'lb:' + u.id, Date.now());
-      await bumpDaily(env, u.id, { box: 1 });
-      return j({ ok: true, cost: COST, prize, coins: u.coins });
+      return j({ error: 'box_off' }, 410);
     }
 
     if (p === '/api/missions') {
@@ -643,9 +627,9 @@ async function handleRequest(req, env, ctx) {
       if (d.claimed[m.id]) return j({ error: 'already_claimed' }, 409);
       d.claimed[m.id] = true;
       await saveDaily(env, u.id, d);
-      u.coins = (u.coins || 0) + m.reward;
-      await putJson(env, 'u:' + u.id, u);
-      return j({ ok: true, reward: m.reward, coins: u.coins });
+      /* missions give experience, never coins: coins only ever come from a paid top-up */
+      if (m.xp) await addXp(env, u.id, m.xp);
+      return j({ ok: true, reward: 0, xp: m.xp || 0, coins: u.coins || 0 });
     }
 
     if (p === '/api/clips' && req.method === 'POST') {
@@ -740,31 +724,21 @@ async function handleRequest(req, env, ctx) {
       if (!ownerId) return j({ error: 'bad_code' }, 404);
       const owner = await getJson(env, 'u:' + ownerId);
       if (!owner) return j({ error: 'bad_code' }, 404);
-      const st = await getSettings(env);
-      const reward = Math.max(0, Math.floor(Number(st.referralReward) || 50));
-      if (reward) {
-        u.coins = (u.coins || 0) + reward;
-        owner.coins = (owner.coins || 0) + reward;
-      }
+      /* invitations are tracked for the inviter's record, but they pay no coins */
+      const reward = 0;
       u.refRedeemed = { code, at: Date.now(), ownerId };
       await putJson(env, 'u:' + u.id, u);
-      await putJson(env, 'u:' + owner.id, owner);
       const inv = (await getJson(env, 'refinv:' + owner.id)) || [];
-      inv.push({ userId: u.id, name: u.name, at: Date.now(), reward });
+      inv.push({ userId: u.id, name: u.name, at: Date.now(), reward: 0 });
       await putJson(env, 'refinv:' + owner.id, inv.slice(-500));
-      if (reward) {
-        const pl = (await getJson(env, 'led:platform')) || [];
-        pl.push({ id: uid(6), at: Date.now(), kind: 'referral', from: owner.name, to: u.name, coins: reward * 2, note: 'كوبون إحالة ' + code });
-        await putJson(env, 'led:platform', pl.slice(-2000));
-      }
-      await audit(env, u.name, 'referral_redeem', owner.name, { code, reward });
-      return j({ ok: true, coins: u.coins, reward, inviter: owner.name });
+      await audit(env, u.name, 'referral_redeem', owner.name, { code, reward: 0 });
+      return j({ ok: true, coins: u.coins, reward: 0, inviter: owner.name });
     }
 
     if (p === '/api/tournament' && req.method === 'GET') {
       const st = await getSettings(env);
       const week = weekWindow();
-      const prizes = Array.isArray(st.tournamentPrizes) ? st.tournamentPrizes : [500, 300, 200];
+      const prizes = Array.isArray(st.tournamentPrizes) ? st.tournamentPrizes.map(() => 0) : [0, 0, 0];
       const standings = async w => {
         const entries = (await getJson(env, 'tourn:' + w.key)) || [];
         const rows = [];
@@ -784,15 +758,8 @@ async function handleRequest(req, env, ctx) {
         const prevRows = await standings(prev);
         const winners = [];
         for (let i = 0; i < Math.min(3, prevRows.length); i++) {
-          const prize = Number(prizes[i]) || 0;
-          if (!prize) continue;
-          const wu = await getJson(env, 'u:' + prevRows[i].hostId);
-          if (!wu) continue;
-          wu.coins = (wu.coins || 0) + prize;
-          await putJson(env, 'u:' + prevRows[i].hostId, wu);
-          const pl = (await getJson(env, 'led:platform')) || [];
-          pl.push({ id: uid(6), at: Date.now(), kind: 'tournament_prize', hostId: prevRows[i].hostId, from: prevRows[i].name, coins: prize, note: 'جائزة مسابقة الأسبوع ' + prev.key });
-          await putJson(env, 'led:platform', pl.slice(-2000));
+          /* the weekly leaderboard is a ranking now: no coins are minted for prizes */
+          const prize = 0;
           winners.push({ name: prevRows[i].name, coins: prevRows[i].coins, prize, rank: i + 1 });
         }
         prevSettled = { at: Date.now(), week: prev.key, winners };
@@ -1154,7 +1121,7 @@ async function handleRequest(req, env, ctx) {
       let userId = await env.KV.get('n:' + name);
       let u = userId ? await getJson(env, 'u:' + userId) : null;
       if (!u) {
-        u = { id: uid(), name, coins: 100, banned: false };
+        u = { id: uid(), name, coins: 0, banned: false };
         userId = u.id;
         await putJson(env, 'u:' + u.id, u);
         await env.KV.put('n:' + name, u.id);
@@ -1213,16 +1180,13 @@ async function handleRequest(req, env, ctx) {
       const entryPrice = Math.max(0, Math.min(1000, Math.floor(Number(b.entryPrice) || 0)));
       const room = { id, title: clean(b.title, 60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category: String(b.category||'دردشة').slice(0,12), entryPrice, tickets: {}, ended:false, viewers: 1, lastSeen: Date.now(), createdAt: Date.now() };
       try {
+        /* no platform-funded gift: a rose given for free still costs the platform half its value */
         const top = await topSupporterOf(env, u.id, 30 * 24 * 3600 * 1000);
         if (top && top.user && top.user.id !== u.id) {
           const su = top.user;
-          if (!su.freeGift || su.freeGift.used) {
-            su.freeGift = { roomId: id, hostId: u.id, hostName: u.name, giftId: 'rose', at: Date.now(), used: false };
-            await putJson(env, 'u:' + su.id, su);
-            const nl = (await getJson(env, 'ntf:' + su.id)) || [];
-            nl.unshift({ id: uid(6), at: Date.now(), type: 'freegift', hostId: u.id, hostName: u.name, roomId: id, title: u.name + ' بدأ بث — هديتك المجانية جاهزة', read: false });
-            await putJson(env, 'ntf:' + su.id, nl.slice(-100));
-          }
+          const nl = (await getJson(env, 'ntf:' + su.id)) || [];
+          nl.unshift({ id: uid(6), at: Date.now(), type: 'live', hostId: u.id, hostName: u.name, roomId: id, title: u.name + ' بدأ بث دلوقتي', read: false });
+          await putJson(env, 'ntf:' + su.id, nl.slice(-100));
         }
       } catch {}
       await putJson(env, 'r:' + id, room);
@@ -1528,18 +1492,14 @@ async function handleRequest(req, env, ctx) {
       const gift = (await giftsList(env)).find(g => g.id === b.giftId);
       if (!gift) return j({ error: 'unknown_gift' }, 400);
       if (!(await rateLimit(env, 'gift:' + u.id, 30, 60))) return j({ error: 'slow_down' }, 429);
-      const wantsFree = b.free === true;
+      if (u.id === room.hostId) return j({ error: 'self_gift' }, 400);
+      const wantsFree = false;
       let battleHost = null;
       if (room.battle && room.battle.endsAt && room.battle.endsAt > Date.now() && Array.isArray(room.battle.hosts)) {
         const pick = b.toHostId ? room.battle.hosts.find(h => h.id === String(b.toHostId)) : null;
         battleHost = pick || null;
       }
-      let freeOk = false;
-      if (wantsFree) {
-        const fg = u.freeGift;
-        if (fg && fg.roomId === room.id && !fg.used && gift.id === (fg.giftId || 'rose')) freeOk = true;
-        else return j({ error: 'no_free_gift' }, 403);
-      }
+      const freeOk = false;
       if (!freeOk && (u.coins || 0) < gift.price) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
       if (!freeOk) {
         u.coins = (u.coins || 0) - gift.price;

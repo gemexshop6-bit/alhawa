@@ -82,8 +82,8 @@ function render() {
   $('#users').innerHTML = users.map(u => `<div class="li">
     <div class="grow"><div class="t1">${esc(u.name)} ${u.banned ? '<span class="tag2 rej">محظور</span>' : ''} ${u.warns ? `<span class="tag2">إنذار ${u.warns}</span>` : ''}</div>
       <div class="t2">${esc(u.id)}</div></div>
-    <input class="num" type="number" value="${u.coins}" data-coins="${u.id}">
-    <button class="b" data-savecoins="${u.id}">حفظ</button>
+    <input class="num" type="number" value="${u.coins}" data-coins="${u.id}" title="زيادة الكوينز من هنا بتطلع فلوس من غير شحن مقبول">
+    <button class="b" data-savecoins="${u.id}" title="تحذير: ده بيغيّر رصيد حقيقي">حفظ</button>
     <button class="b warn" data-warn="${u.id}">إنذار</button>
     <select class="num" data-role="${u.id}" style="width:104px"><option value="viewer"${(!u.role || u.role === 'viewer') ? ' selected' : ''}>مشاهد</option><option value="moderator"${u.role === 'moderator' ? ' selected' : ''}>مشرف</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>إدارة</option></select>
     <button class="b ${u.banned ? 'ok' : 'no'}" data-ban="${u.id}" data-val="${u.banned ? '0' : '1'}">${u.banned ? 'فك الحظر' : 'حظر'}</button>
@@ -129,6 +129,7 @@ function render() {
   $$('[data-reject]').forEach(b => b.onclick = () => { if (!confirm('رفض طلب الشحن؟')) return; run(async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.reject, userId: b.dataset.user, action: 'reject' }) }); await load(); }, 'اترفض الطلب'); });
   $$('[data-savecoins]').forEach(b => b.onclick = () => {
     const v = Number(document.querySelector(`[data-coins="${b.dataset.savecoins}"]`).value);
+    if (!confirm('تغيير رصيد الكوينز يدويًا معناه فلوس بتتخلق من غير شحن مقبول. متأكد؟')) return;
     if (!confirm('تغيير رصيد المستخدم لـ ' + v + ' كوين؟ (بيستبدل الرصيد الحالي)')) return;
     run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); await load(); }, 'اتحفظ الرصيد');
   });
