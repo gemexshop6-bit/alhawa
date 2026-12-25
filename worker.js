@@ -98,6 +98,30 @@ export default {
       return j({ room: { id: room.id, title: room.title, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
     }
 
+    const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
+    if (chat) {
+      const roomId = chat[1];
+      const room = await getJson(env, 'r:' + roomId);
+      if (!room) return j({ error: 'not_found' }, 404);
+      if (req.method === 'GET') {
+        const msgs = (await getJson(env, 'm:' + roomId)) || [];
+        return j({ messages: msgs.slice(-60) });
+      }
+      if (req.method === 'POST') {
+        const u = await currentUser(env, req);
+        if (!u) return j({ error: 'unauthorized' }, 401);
+        if (room.chatLocked) return j({ error: 'chat_locked' }, 423);
+        const b = await req.json().catch(() => ({}));
+        const text = String(b.text || '').trim().slice(0, 200);
+        if (!text) return j({ error: 'empty' }, 400);
+        const msgs = (await getJson(env, 'm:' + roomId)) || [];
+        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now() };
+        msgs.push(msg);
+        await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
+        return j({ message: msg });
+      }
+    }
+
     if (p === '/api/token') {
       const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
       const room = await getJson(env, 'r:' + (url.searchParams.get('room') || ''));
