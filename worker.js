@@ -245,7 +245,7 @@ async function roomList(env) {
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, entryPrice: r.entryPrice || 0 });
   }
   return out;
 }
@@ -604,7 +604,8 @@ export default {
       const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
       const b = await req.json().catch(()=>({}));
       const id = uid(6);
-      const room = { id, title: clean(b.title, 60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category: String(b.category||'دردشة').slice(0,12), ended:false, viewers: 1, lastSeen: Date.now(), createdAt: Date.now() };
+      const entryPrice = Math.max(0, Math.min(1000, Math.floor(Number(b.entryPrice) || 0)));
+      const room = { id, title: clean(b.title, 60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category: String(b.category||'دردشة').slice(0,12), entryPrice, tickets: {}, ended:false, viewers: 1, lastSeen: Date.now(), createdAt: Date.now() };
       try {
         const top = await topSupporterOf(env, u.id, 30 * 24 * 3600 * 1000);
         if (top && top.user && top.user.id !== u.id) {
@@ -647,7 +648,9 @@ export default {
         await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
         return j({ ok:true });
       }
-      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
+      const uu = await currentUser(env, req).catch(() => null);
+      const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));
+      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, paid: !!paid } });
     }
 
     const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
@@ -656,8 +659,9 @@ export default {
       const room = await getJson(env, 'r:' + roomId);
       if (!room) return j({ error: 'not_found' }, 404);
       if (req.method === 'GET') {
-        const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const u0 = await currentUser(env, req);
+        if (room.entryPrice && (!u0 || (u0.id !== room.hostId && !(room.tickets && room.tickets[u0.id])))) return j({ messages: [], entry_required: true, price: room.entryPrice }, 402);
+        const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const blocked = u0 ? ((await getJson(env, 'blk:' + u0.id)) || []) : [];
         return j({ messages: msgs.slice(-60).filter(m => !m.deleted && !blocked.includes(m.userId)) });
       }
@@ -668,6 +672,7 @@ export default {
         if (st.chatLocked || room.chatLocked) return j({ error: 'chat_locked' }, 423);
         if (u.banned) return j({ error: 'banned' }, 403);
         if (room.muted && room.muted[u.id] && room.muted[u.id] > Date.now()) return j({ error: 'muted', until: room.muted[u.id] }, 423);
+        if (room.entryPrice && u.id !== room.hostId && !(room.tickets && room.tickets[u.id])) return j({ error: 'entry_required', price: room.entryPrice }, 402);
         const b = await req.json().catch(() => ({}));
         const text = clean(b.text, 200);
         if (!text) return j({ error: 'empty' }, 400);
@@ -679,6 +684,33 @@ export default {
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         return j({ message: msg });
       }
+    }
+
+    const ticketM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/ticket$/);
+    if (ticketM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + ticketM[1]);
+      if (!room || room.ended) return j({ error: 'not_found' }, 404);
+      const price = room.entryPrice || 0;
+      if (!price || u.id === room.hostId) return j({ ok: true, coins: u.coins || 0, free: true });
+      room.tickets = room.tickets || {};
+      if (room.tickets[u.id]) return j({ ok: true, coins: u.coins || 0, already: true });
+      if ((u.coins || 0) < price) return j({ error: 'not_enough_coins', need: price, coins: u.coins || 0 }, 402);
+      u.coins = (u.coins || 0) - price;
+      await putJson(env, 'u:' + u.id, u);
+      room.tickets[u.id] = Date.now();
+      await putJson(env, 'r:' + room.id, room);
+      try {
+        const stl = await getSettings(env);
+        const gross = Math.round(price * stl.coinEgp * 100) / 100;
+        const sharePct = Number(stl.earningsSplit) || 0;
+        const hostEgp = Math.round(gross * sharePct) / 100;
+        const led = (await getJson(env, 'led:' + room.hostId)) || [];
+        led.push({ id: uid(6), at: Date.now(), kind: 'entry', roomId: room.id, roomTitle: room.title, giftName: 'دخول البث', fromId: u.id, from: u.name, coins: price, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
+        await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+      } catch {}
+      return j({ ok: true, coins: u.coins });
     }
 
     // ---- multi-host battle (جولة) ----
@@ -843,6 +875,7 @@ export default {
       if (!room) return j({ error:'not_found' }, 404);
       if (room.ended) return j({ error:'ended' }, 410);
       if (room.kicked && room.kicked[u.id] && room.kicked[u.id] > Date.now()) return j({ error: 'kicked' }, 403);
+      if (room.entryPrice && u.id !== room.hostId && !(room.tickets && room.tickets[u.id])) return j({ error: 'entry_required', price: room.entryPrice }, 402);
       if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
       const isHost = room.hostId === u.id;
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });

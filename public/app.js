@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
 let roundTimer = null, watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
-let selectedPkg = null, shotData = null, topupPaused = true, battleTarget = null, battleTimer = null, backTarget = 'home', curScreen = 'home';
+let entryPrice = 0, selectedPkg = null, shotData = null, topupPaused = true, battleTarget = null, battleTimer = null, backTarget = 'home', curScreen = 'home';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
 
@@ -145,6 +145,7 @@ $('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
 /* ---------- home ---------- */
 function bindGo(scope) { (scope || document).querySelectorAll('[data-go]').forEach(b => { if (!b._b) { b._b = 1; b.onclick = () => show(b.dataset.go, { back: true }); } }); }
 function roomCard(r) {
+  const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
   return `<div class="vcard" data-room="${r.id}">
     <div class="thumb" style="background:linear-gradient(150deg,#3A1F0C,#1C1410)">
       <div class="tagline"><div class="live"><i></i>LIVE</div>
@@ -343,6 +344,7 @@ async function startPreview() {
 }
 $('#titleInput').addEventListener('input', e => $('#titleCount').textContent = e.target.value.length);
 $$('#catChips .chip').forEach(c => c.onclick = () => { $$('#catChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); });
+$$('#priceChips .chip').forEach(c => c.onclick = () => { $$('#priceChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); entryPrice = Number(c.dataset.price) || 0; });
 $('#camToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; $('#camToggle').classList.toggle('off', !t.enabled); } };
 $('#micToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('#micToggle').classList.toggle('off', !t.enabled); } };
 
@@ -350,7 +352,7 @@ $('#startBtn').onclick = async () => {
   const title = $('#titleInput').value.trim() || ('بث ' + (session?.user?.name || ''));
   const category = ($('#catChips .chip.on') || {}).dataset?.cat || 'دردشة';
   try {
-    const { room } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ title, category }) });
+    const { room } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ title, category, entryPrice }) });
     if (previewStream) { previewStream.getTracks().forEach(t => t.stop()); previewStream = null; }
     enterRoom(room.id, true);
   } catch (e) { toast('مش قادر أفتح البث'); }
@@ -485,6 +487,39 @@ async function toggleFollow() {
   } catch { toast('مش قادر أعمل ده'); }
 }
 
+let paywallRoom = null;
+function openPaywall(room) {
+  paywallRoom = room;
+  const el = $('#paywall');
+  if (!el) return;
+  $('#pwAv').textContent = (room.hostName || '؟').trim().charAt(0);
+  $('#pwTitle').textContent = room.title || 'بث مدفوع';
+  $('#pwHost').textContent = room.hostName + ' · دخول مدفوع';
+  $('#pwPrice').textContent = room.entryPrice;
+  $('#pwPay').textContent = 'ادخل البث بـ ' + room.entryPrice + ' كوين';
+  $('#pwNote').textContent = (session?.user?.coins ?? 0) >= room.entryPrice
+    ? 'الكوينز بتتخصم مرة واحدة وتفضل معاك للبث ده'
+    : 'رصيدك ' + (session?.user?.coins ?? 0) + ' كوين — محتاج تشحن الأول';
+  el.classList.add('on');
+}
+if ($('#paywall')) $('#paywall').onclick = e => { if (e.target.id === 'paywall') { e.currentTarget.classList.remove('on'); leaveRoom(); } };
+if ($('#pwPay')) $('#pwPay').onclick = async () => {
+  if (!paywallRoom) return;
+  const btn = $('#pwPay');
+  btn.style.pointerEvents = 'none';
+  try {
+    const r = await api('/api/rooms/' + paywallRoom.id + '/ticket', { method: 'POST', body: '{}' });
+    setCoins(r.coins);
+    $('#paywall').classList.remove('on');
+    const rid = paywallRoom.id; paywallRoom = null;
+    await enterRoom(rid, false);
+  } catch (e) {
+    btn.style.pointerEvents = '';
+    if (e.message === 'not_enough_coins') { toast('رصيدك مش كفاية — اشحن كوينز'); show('wallet'); $('#paywall').classList.remove('on'); }
+    else toast('مش قادر أدخل البث');
+  }
+};
+
 async function enterRoom(id, host) {
   roomId = id; isHost = host;
   const s = $('#s-room');
@@ -498,6 +533,10 @@ async function enterRoom(id, host) {
   show('room');
   const info = await api('/api/rooms/' + id).catch(() => null);
   roomMeta = info?.room || null;
+  if (!host && roomMeta && roomMeta.entryPrice > 0 && !roomMeta.paid) {
+    openPaywall(roomMeta);
+    return;
+  }
   followingHost = false;
   renderFollowButton();
   if (!host && roomMeta && roomMeta.hostId) api('/api/follow?userId=' + roomMeta.hostId).then(d => { followingHost = !!d.following; renderFollowButton(); }).catch(() => {});

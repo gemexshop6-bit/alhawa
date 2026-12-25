@@ -187,3 +187,11 @@ body{font-size:14px}
   border-top:1px solid rgba(255,255,255,.1);padding:14px 16px 22px;max-height:74vh;overflow:auto;
   transform:translateY(14px);transition:transform .22s}
 #battleSheet.on .sheet{transform:none}
+
+/* paid entry paywall */
+#paywall{position:fixed;inset:0;z-index:70;background:rgba(4,5,8,.72);backdrop-filter:blur(7px);
+  display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .22s}
+#paywall.on{opacity:1;pointer-events:auto}
+#paywall .sheet{width:100%;max-width:520px;margin:0 auto;background:#0E1116;border-radius:22px 22px 0 0;
+  border-top:1px solid rgba(255,255,255,.1);padding:14px 18px 24px;transform:translateY(14px);transition:transform .22s}
+#paywall.on .sheet{transform:none}

@@ -361,6 +361,12 @@
     </div>
 
     <div class="pad" style="margin-top:13px">
+      <div class="sub" style="margin:12px 0 6px;font-size:11.5px">سعر الدخول</div>
+      <div class="chips nofade" style="padding:0;gap:7px" id="priceChips">
+        <div class="chip on" data-price="0">مجاني</div><div class="chip" data-price="5">5 كوين</div>
+        <div class="chip" data-price="10">10 كوين</div><div class="chip" data-price="20">20 كوين</div>
+        <div class="chip" data-price="50">50 كوين</div>
+      </div>
       <div class="chips nofade" style="padding:0;gap:7px" id="catChips">
         <div class="chip sm on" data-cat="دردشة">دردشة</div><div class="chip sm" data-cat="ألعاب">ألعاب</div>
         <div class="chip sm" data-cat="موسيقى">موسيقى</div><div class="chip sm" data-cat="طبخ">طبخ</div>
@@ -438,6 +444,23 @@
       
     </div>
   </section>
+
+  <!-- paid entry paywall -->
+  <div id="paywall">
+    <div class="sheet" style="text-align:center">
+      <div class="handle"></div>
+      <div class="avin" id="pwAv" style="width:60px;height:60px;font-size:24px;margin:6px auto 10px">س</div>
+      <div class="h1" style="font-size:18px" id="pwTitle">بث مدفوع</div>
+      <div class="sub" id="pwHost" style="margin-top:4px">—</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:14px">
+        <div class="pill" style="height:34px;border-radius:12px;background:rgba(255,198,61,.12);border-color:rgba(255,198,61,.32);color:#FFDC85;gap:6px">
+          <svg style="width:15px;height:15px;stroke:#FFDC85;fill:none;stroke-width:2"><use href="#i-coin"/></svg><b id="pwPrice">0</b>
+        </div>
+      </div>
+      <div class="cta" id="pwPay" style="margin-top:14px;height:50px">ادخل البث</div>
+      <div class="sub" id="pwNote" style="margin-top:8px;font-size:11px">الكوينز بتتخصم مرة واحدة وتفضل معاك للبث ده</div>
+    </div>
+  </div>
 
   <!-- battle invite sheet -->
   <div id="battleSheet">
