@@ -1886,7 +1886,9 @@ async function loadWallet() {
     $('#pkgGrid').innerHTML = pk.packages.map(p => `<div class="pkg" data-pkg="${p.id}">
       <div class="pc"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><use href="#i-coin"/></svg>${p.coins}</div>
       <div class="pp">${p.egp} جنيه</div></div>`).join('');
+    if ($('#topupPausedBar')) $('#topupPausedBar').style.display = topupPaused ? 'block' : 'none';
     $$('#pkgGrid .pkg').forEach(el => el.onclick = () => {
+      if (topupPaused) return toast('الشحن متوقف مؤقتًا — هيرجع أول ما رقم التحويل يتظبط');
       selectedPkg = el.dataset.pkg;
       $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
     });
