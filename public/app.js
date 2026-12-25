@@ -1836,7 +1836,8 @@ function msgHTML(m, small) {
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
   const scPill = m.super ? `<span class="scpill">${m.coins} كوين</span>` : '';
   const lvPill = m.level ? `<span class="lvpill">Lv ${m.level}</span>` : '';
-  const u = `<span class="u"><span class="un">${esc(m.name)}</span>${badge}</span>${ttl}`;
+  const vf = m.verified ? `<svg style="width:12px;height:12px;vertical-align:-2px;margin-left:3px;flex:0 0 auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#FF7A18"/><path d="M7 12.4l3.3 3.3L17 9.2" fill="none" stroke="#1A0D03" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+  const u = `<span class="u"><span class="un">${esc(m.name)}</span>${vf}${badge}</span>${ttl}`;
   return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${lvPill}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {
@@ -1850,6 +1851,7 @@ function openMsgMenu(el) {
     acts.push({ label: 'ثبّت الرسالة فوق', run: () => hostMod('pin', { msgId: id }) });
     acts.push({ label: 'كتم 10 دقايق', run: () => modAction('mute', { userId, minutes: 10 }) });
     acts.push({ label: 'اطرده من البث', run: () => modAction('kick', { userId }) });
+    acts.push({ label: 'احجب من البث ده', run: () => hostMod('block', { userId }) });
   }
   $('#msgActions').innerHTML = acts.map((a, i) => `<button class="btn ghost" data-act="${i}" style="width:100%;height:44px;justify-content:flex-start;padding:0 14px;font-size:13px">${a.label}</button>`).join('');
   $$('#msgActions [data-act]').forEach((b, i) => b.onclick = () => { acts[i].run(); closeMsgMenu(); });

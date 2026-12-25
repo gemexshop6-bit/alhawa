@@ -256,7 +256,7 @@ const VODAFONE_NUMBER = '01272150709'; // the site's transfer number, given by t
 
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
-const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
+const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, verified: !!u.verified });
 
 async function getJson(env, key) { return await env.KV.get(key, 'json'); }
 /* one D1 round trip for a whole set of keys instead of one per key */
@@ -950,6 +950,14 @@ async function handleRequest(req, env, ctx) {
         await audit(env, u.name, 'kick', b.userId, { roomId: room.id });
         return j({ ok: true });
       }
+      if (b.action === 'block' || b.action === 'unblock') {
+        room.blocked = room.blocked || {};
+        if (b.action === 'block') room.blocked[b.userId] = Date.now();
+        else delete room.blocked[b.userId];
+        await putJson(env, 'r:' + room.id, room);
+        await audit(env, u.name, b.action === 'block' ? 'room_block' : 'room_unblock', b.userId, { roomId: room.id });
+        return j({ ok: true, blocked: Object.keys(room.blocked) });
+      }
       if (b.action === 'pin' || b.action === 'unpin') {
         if (b.action === 'unpin') room.pinned = null;
         else {
@@ -1289,6 +1297,8 @@ async function handleRequest(req, env, ctx) {
         if (st.chatLocked || room.chatLocked) return j({ error: 'chat_locked' }, 423);
         if (u.banned) return j({ error: 'banned' }, 403);
         if (room.muted && room.muted[u.id] && room.muted[u.id] > Date.now()) return j({ error: 'muted', until: room.muted[u.id] }, 423);
+        /* a host can keep someone out of this stream for good, not just for 30 minutes */
+        if (room.blocked && room.blocked[u.id]) return j({ error: 'blocked_here' }, 403);
         if (room.entryPrice && u.id !== room.hostId && !(room.tickets && room.tickets[u.id])) return j({ error: 'entry_required', price: room.entryPrice }, 402);
         const b = await req.json().catch(() => ({}));
         const text = clean(b.text, 200);
@@ -1303,7 +1313,7 @@ async function handleRequest(req, env, ctx) {
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
         const bdg = await userBadge(env, u.id);
         const lv = levelFor(u.xp || 0);
-        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', level: lv.level };
+        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', level: lv.level, verified: !!u.verified };
         msgs.push(msg);
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         await addXp(env, u.id, 1);
@@ -1769,6 +1779,7 @@ async function handleRequest(req, env, ctx) {
         if (typeof b.coins === 'number') u.coins = Math.max(0, Math.floor(b.coins));
         if (typeof b.banned === 'boolean') u.banned = b.banned;
         if (typeof b.role === 'string' && ['viewer', 'moderator', 'admin'].includes(b.role)) u.role = b.role;
+        if (typeof b.verified === 'boolean') { u.verified = b.verified; await audit(env, 'admin', b.verified ? 'verify_user' : 'unverify_user', u.name, { id: u.id }); }
         if (b.warn) { u.warns = (u.warns || 0) + 1; u.lastWarn = Date.now(); }
         await putJson(env, 'u:' + u.id, u);
         await audit(env, 'admin', b.banned !== undefined ? (b.banned ? 'ban' : 'unban') : b.warn ? 'warn' : 'coins', u.name, { coins: u.coins, banned: !!u.banned });

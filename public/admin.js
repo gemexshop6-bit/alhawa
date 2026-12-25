@@ -100,6 +100,7 @@ function render() {
     <input class="num" type="number" value="${u.coins}" data-coins="${u.id}" title="زيادة الكوينز من هنا بتطلع فلوس من غير شحن مقبول">
     <button class="b" data-savecoins="${u.id}" title="تحذير: ده بيغيّر رصيد حقيقي">حفظ</button>
     <button class="b warn" data-warn="${u.id}">إنذار</button>
+    <button class="b ${u.verified ? 'ok' : ''}" data-verify="${u.id}" data-val="${u.verified ? '0' : '1'}">${u.verified ? 'موثّق' : 'توثيق'}</button>
     <select class="num" data-role="${u.id}" style="width:104px"><option value="viewer"${(!u.role || u.role === 'viewer') ? ' selected' : ''}>مشاهد</option><option value="moderator"${u.role === 'moderator' ? ' selected' : ''}>مشرف</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>إدارة</option></select>
     <button class="b ${u.banned ? 'ok' : 'no'}" data-ban="${u.id}" data-val="${u.banned ? '0' : '1'}">${u.banned ? 'فك الحظر' : 'حظر'}</button>
     <button class="b no" data-del="${u.id}" data-name="${esc(u.name)}">مسح</button>
@@ -157,6 +158,7 @@ function render() {
     run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); await load(); }, 'اتحفظ الرصيد');
   });
   $$('[data-role]').forEach(sel => sel.onchange = () => run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: sel.dataset.role, role: sel.value }) }); }, 'اتغير الدور'));
+  $$('[data-verify]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.verify, verified: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتوثّق الحساب' : 'اتشال التوثيق'));
   $$('[data-warn]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); await load(); }, 'اتسجل إنذار'));
   $$('[data-del]').forEach(b => b.onclick = () => { if (!confirm('مسح الحساب «' + b.dataset.name + '» نهائي؟')) return; run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.del, action: 'delete' }) }); await load(); }, 'اتمسح الحساب'); });
   $$('[data-ban]').forEach(b => b.onclick = () => { if (!confirm(b.dataset.val === '1' ? 'حظر المستخدم؟' : 'فك الحظر؟')) return; run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتحظر' : 'اتفك الحظر'); });
