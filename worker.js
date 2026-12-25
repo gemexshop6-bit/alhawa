@@ -830,10 +830,15 @@ export default {
       const b = await req.json().catch(() => ({}));
       const target = clean(b.userId, 24);
       if (!target || target === u.id) return j({ error: 'bad_target' }, 400);
-      const list = (await getJson(env, 'fol:' + target)) || [];
-      const next = b.follow === false ? list.filter(x => x !== u.id) : Array.from(new Set(list.concat([u.id])));
-      await putJson(env, 'fol:' + target, next.slice(-500));
-      return j({ ok: true, following: next.includes(u.id), followers: next.length });
+      try {
+        const raw = await getJson(env, 'fol:' + target);
+        const list = Array.isArray(raw) ? raw : [];
+        const next = b.follow === false ? list.filter(x => x !== u.id) : Array.from(new Set(list.concat([u.id])));
+        await putJson(env, 'fol:' + target, next.slice(-500));
+        return j({ ok: true, following: next.includes(u.id), followers: next.length });
+      } catch (e) {
+        return j({ error: 'follow_failed', detail: String((e && e.message) || e).slice(0, 140) }, 500);
+      }
     }
 
     if (p === '/api/notifications') {
