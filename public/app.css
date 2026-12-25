@@ -251,3 +251,8 @@ input,.field input{min-height:24px}
 ::-webkit-scrollbar-thumb{background:#3B2C22;border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:#5A4433;background-clip:padding-box}
 ::-webkit-scrollbar-corner{background:transparent}
+
+/* profile header: long names must wrap, not run off the screen */
+#s-profile .row.between > div:first-child{min-width:0;flex:1 1 auto;padding-inline-end:8px}
+#profName{overflow-wrap:anywhere;word-break:break-word;line-height:1.25;max-width:100%}
+#profTag{overflow-wrap:anywhere;max-width:100%}
