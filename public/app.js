@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
 let roundTimer = null, watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
-let selectedPkg = null, shotData = null, backTarget = 'home', curScreen = 'home';
+let selectedPkg = null, shotData = null, topupPaused = true, backTarget = 'home', curScreen = 'home';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
 
@@ -746,7 +746,24 @@ async function loadWallet() {
   try {
     const [w, pk] = await Promise.all([api('/api/wallet'), api('/api/packages')]);
     $('#wBal').textContent = w.coins; setCoins(w.coins);
-    $('#vfNumber').textContent = pk.vodafone;
+    topupPaused = !!pk.topupPaused || !pk.vodafone;
+    if (topupPaused) {
+      $('#vfLabel').textContent = 'الشحن متوقف مؤقتًا';
+      $('#vfNumber').textContent = '—';
+      $('#vfNumber').style.color = 'var(--dim)';
+      $('#vfHint').textContent = 'الشحن هيرجع أول ما رقم التحويل يتظبط';
+      if ($('#topupBtn')) { $('#topupBtn').classList.add('off'); $('#topupBtn').style.opacity = '.45'; $('#topupBtn').style.pointerEvents = 'none'; $('#topupBtn').textContent = 'الشحن متوقف مؤقتًا'; }
+      if ($('#senderInput')) { $('#senderInput').disabled = true; $('#senderInput').placeholder = 'الشحن متوقف مؤقتًا'; }
+      if ($('#uploadBox')) { $('#uploadBox').style.opacity = '.45'; $('#uploadBox').style.pointerEvents = 'none'; }
+    } else {
+      $('#vfLabel').textContent = 'حوّل على رقم فودافون كاش';
+      $('#vfNumber').textContent = pk.vodafone;
+      $('#vfNumber').style.color = '';
+      $('#vfHint').textContent = 'وبعدها ارفع صورة التحويل واكتب رقمك';
+      if ($('#topupBtn')) { $('#topupBtn').classList.remove('off'); $('#topupBtn').style.opacity = ''; $('#topupBtn').style.pointerEvents = ''; $('#topupBtn').textContent = 'أرسلت التحويل'; }
+      if ($('#senderInput')) { $('#senderInput').disabled = false; $('#senderInput').placeholder = 'الرقم اللي حوّلت منه'; }
+      if ($('#uploadBox')) { $('#uploadBox').style.opacity = ''; $('#uploadBox').style.pointerEvents = ''; }
+    }
     if (typeof pk.coinEgp === 'number') coinEgp = pk.coinEgp;
     selectedPkg = pk.packages[1] ? pk.packages[1].id : pk.packages[0].id;
     $('#pkgGrid').innerHTML = pk.packages.map(p => `<div class="pkg" data-pkg="${p.id}">
@@ -793,6 +810,7 @@ $('#customCoins').addEventListener('input', e => {
   $('#customPrice').textContent = Math.round(n * coinEgp) + ' جنيه';
 });
 $('#topupBtn').onclick = async () => {
+  if (topupPaused) return toast('الشحن متوقف مؤقتًا لحد ما رقم التحويل يتظبط');
   const sender = $('#senderInput').value.trim();
   if (sender.length < 6) return toast('اكتب الرقم اللي حوّلت منه');
   if (!shotData) return toast('ارفع صورة التحويل');

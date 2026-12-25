@@ -172,7 +172,7 @@ const PACKAGES = [
 const BASE_COIN_EGP = 0.5; // default only; the live value is settings.coinEgp
 const CUSTOM_MIN_COINS = 10;
 const CUSTOM_MAX_COINS = 3000000;
-const VODAFONE_NUMBER = '01000000000'; // placeholder until the user gives the real wallet number
+const VODAFONE_NUMBER = ''; // empty until the owner gives the real wallet number; top-ups stay paused while empty
 
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
@@ -240,7 +240,7 @@ export default {
 
     if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
 
-    if (p === '/api/packages') { const stp = await getSettings(env); return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER, coinEgp: stp.coinEgp, customMin: CUSTOM_MIN_COINS, customMax: CUSTOM_MAX_COINS }); }
+    if (p === '/api/packages') { const stp = await getSettings(env); return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER || null, topupPaused: !VODAFONE_NUMBER, coinEgp: stp.coinEgp, customMin: CUSTOM_MIN_COINS, customMax: CUSTOM_MAX_COINS }); }
 
     if (p === '/api/wallet') {
       const u = await currentUser(env, req);
@@ -252,6 +252,7 @@ export default {
     if (p === '/api/topup' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
+      if (!VODAFONE_NUMBER) return j({ error: 'topup_paused' }, 503);
       const b = await req.json().catch(() => ({}));
       let pkg = (await packagesList(env)).find(x => x.id === b.packageId);
       if (b.customCoins !== undefined && b.customCoins !== null) {
