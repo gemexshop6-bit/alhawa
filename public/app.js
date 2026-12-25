@@ -284,7 +284,11 @@ if ($('#titleSave')) $('#titleSave').onclick = async () => {
 };
 
 async function loadProfile() {
-  const u = session?.user; if (!u) return;
+  let u = session?.user; if (!u) return;
+  try {
+    const fresh = await api('/api/me');
+    if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
+  } catch {}
   $('#profName').textContent = u.name;
   $('#profTag').textContent = '@' + u.name + (u.title ? ' · ' + u.title : '');
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
