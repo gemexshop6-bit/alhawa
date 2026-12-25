@@ -191,7 +191,9 @@ function render() {
       <div class="t2">من ${esc(r.by)} · ${fmtTime(r.at)}</div></div>
       <div class="tag2 ${r.status === 'open' ? '' : 'app'}">${r.status === 'open' ? 'مفتوح' : 'اتعالج'}</div>
       ${r.status === 'open' ? `<button class="b ok" data-rep="${r.id}">تم</button>` : ''}
+      <button class="b no" data-reprm="${r.id}">مسح البلاغ</button>
     </div>`).join('') : '<div class="t2">مفيش بلاغات</div>';
+    $$('[data-reprm]').forEach(b => b.onclick = () => { if (!confirm('مسح البلاغ نهائي من السجل؟')) return; run(async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.reprm, remove: true }) }); await load(); }, 'اتمسح البلاغ'); });
     $$('[data-rep]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.rep, status: 'resolved' }) }); await load(); }, 'اتقفل البلاغ'));
   }).catch(() => {});
   api('/api/admin/audit').then(d => {

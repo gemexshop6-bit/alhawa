@@ -1732,7 +1732,13 @@ async function handleRequest(req, env, ctx) {
         if (req.method === 'POST') {
           const b = await req.json().catch(() => ({}));
           const r = reports.find(x => x.id === b.id);
-          if (r) { r.status = b.status || 'resolved'; r.resolvedAt = Date.now(); await putJson(env, 'reports', reports); await audit(env, 'admin', 'report_' + r.status, r.target, { id: r.id }); }
+          if (!r) return j({ error: 'not_found' }, 404);
+          if (b.remove === true) {
+            await putJson(env, 'reports', reports.filter(x => x.id !== r.id));
+            await audit(env, 'admin', 'report_remove', r.target, { id: r.id });
+            return j({ ok: true });
+          }
+          r.status = b.status || 'resolved'; r.resolvedAt = Date.now(); await putJson(env, 'reports', reports); await audit(env, 'admin', 'report_' + r.status, r.target, { id: r.id });
           return j({ ok: true });
         }
         return j({ reports: reports.slice(-100).reverse() });
