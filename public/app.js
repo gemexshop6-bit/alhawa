@@ -112,6 +112,7 @@ async function loadRooms() {
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms; } catch {}
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
+  if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
   if (!rooms.length) {
     hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
     grid.innerHTML = '';
