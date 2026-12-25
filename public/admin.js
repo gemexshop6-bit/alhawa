@@ -59,6 +59,18 @@ function render() {
   $('#splitPct').value = settings.earningsSplit;
   $('#coinEgp').value = settings.coinEgp;
   $('#minWithdraw').value = settings.minWithdraw;
+  if ($('#promoPrice')) $('#promoPrice').value = settings.promoPrice ?? 100;
+  if ($('#promoMinutes')) $('#promoMinutes').value = settings.promoMinutes ?? 30;
+  if ($('#superChatMin')) $('#superChatMin').value = settings.superChatMin ?? 10;
+  if ($('#clipDailyLimit')) $('#clipDailyLimit').value = settings.clipDailyLimit ?? 1000;
+  if ($('#clipMaxMb')) $('#clipMaxMb').value = settings.clipMaxMb ?? 20;
+  if ($('#referralReward')) $('#referralReward').value = settings.referralReward ?? 50;
+  if ($('#prize1')) {
+    const pr = Array.isArray(settings.tournamentPrizes) ? settings.tournamentPrizes : [500, 300, 200];
+    $('#prize1').value = pr[0] ?? 500; $('#prize2').value = pr[1] ?? 300; $('#prize3').value = pr[2] ?? 200;
+  }
+  if ($('#tTournament')) $('#tTournament').classList.toggle('on', settings.tournamentOn !== false);
+  loadAdminClips();
   const dblLeft = settings.doubleUntil && settings.doubleUntil > Date.now() ? Math.ceil((settings.doubleUntil - Date.now()) / 60000) : 0;
   $('#doubleState').textContent = dblLeft ? ('شغالة دلوقتي · باقي ' + dblLeft + ' دقيقة') : 'مقفولة';
 
@@ -137,6 +149,38 @@ $('#saveSite').onclick = async () => {
   await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
   load();
 };
+if ($('#saveFeatures')) $('#saveFeatures').onclick = async () => {
+  const num = id => { const v = ($(id).value || '').trim(); return v === '' ? undefined : Number(v); };
+  const body = {};
+  const pp = num('#promoPrice'); if (!isNaN(pp) && pp !== undefined) body.promoPrice = pp;
+  const pm = num('#promoMinutes'); if (!isNaN(pm) && pm !== undefined) body.promoMinutes = pm;
+  const sc = num('#superChatMin'); if (!isNaN(sc) && sc !== undefined) body.superChatMin = sc;
+  const cd = num('#clipDailyLimit'); if (!isNaN(cd) && cd !== undefined) body.clipDailyLimit = cd;
+  const cm = num('#clipMaxMb'); if (!isNaN(cm) && cm !== undefined) body.clipMaxMb = cm;
+  const rr = num('#referralReward'); if (!isNaN(rr) && rr !== undefined) body.referralReward = rr;
+  const p1 = num('#prize1'), p2 = num('#prize2'), p3 = num('#prize3');
+  if ([p1, p2, p3].every(x => !isNaN(x) && x !== undefined)) body.tournamentPrizes = [p1, p2, p3];
+  if ($('#tTournament')) body.tournamentOn = $('#tTournament').classList.contains('on');
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
+  load();
+};
+if ($('#tTournament')) $('#tTournament').onclick = () => $('#tTournament').classList.toggle('on');
+async function loadAdminClips() {
+  if (!$('#adminClips')) return;
+  try {
+    const { clips } = await api('/api/admin/clips');
+    $('#adminClips').innerHTML = clips.length ? clips.map(c => `<div class="li">
+      <div class="grow"><div class="t1">${esc(c.title)}</div><div class="t2">${esc(c.userName)} · ${(c.size / 1048576).toFixed(1)} ميجا · ${new Date(c.at).toLocaleString('ar-EG')}</div></div>
+      <a class="b" href="/clip/${c.id}" target="_blank" rel="noopener">فتح</a>
+      <button class="b no" data-delclip="${c.id}">مسح</button></div>`).join('') : '<div class="t2">مفيش كليبس</div>';
+    $$('[data-delclip]').forEach(b => b.onclick = async () => {
+      if (!confirm('مسح الكليب؟')) return;
+      await api('/api/admin/clips', { method: 'POST', body: JSON.stringify({ id: b.dataset.delclip }) });
+      loadAdminClips();
+    });
+  } catch { $('#adminClips').innerHTML = '<div class="t2">مش قادر أجيب الكليبس</div>'; }
+}
+
 $('#stopDouble').onclick = async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ doubleMinutes: null }) }); load(); };
 $('#saveGifts').onclick = async () => {
   const giftPrices = {};

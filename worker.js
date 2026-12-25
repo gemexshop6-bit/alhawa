@@ -1395,9 +1395,34 @@ export default {
         else if (typeof b.doubleMinutes === 'number') next.doubleUntil = Date.now() + b.doubleMinutes * 60000;
         if (b.giftPrices && typeof b.giftPrices === 'object') next.giftPrices = { ...(st.giftPrices || {}), ...b.giftPrices };
         if (b.packages && typeof b.packages === 'object') next.packages = { ...(st.packages || {}), ...b.packages };
+        if (typeof b.promoPrice === 'number') next.promoPrice = Math.max(1, Math.round(b.promoPrice));
+        if (typeof b.promoMinutes === 'number') next.promoMinutes = Math.max(5, Math.min(1440, Math.round(b.promoMinutes)));
+        if (typeof b.superChatMin === 'number') next.superChatMin = Math.max(1, Math.round(b.superChatMin));
+        if (typeof b.clipDailyLimit === 'number') next.clipDailyLimit = Math.max(1, Math.round(b.clipDailyLimit));
+        if (typeof b.clipMaxMb === 'number') next.clipMaxMb = Math.max(1, Math.min(24, Math.round(b.clipMaxMb)));
+        if (typeof b.referralReward === 'number') next.referralReward = Math.max(0, Math.round(b.referralReward));
+        if (Array.isArray(b.tournamentPrizes)) next.tournamentPrizes = b.tournamentPrizes.slice(0, 3).map(x => Math.max(0, Math.round(Number(x) || 0)));
+        if (typeof b.tournamentOn === 'boolean') next.tournamentOn = b.tournamentOn;
         await putJson(env, 'settings', next);
         return j({ ok: true, settings: next });
       }
+      if (p === '/api/admin/clips' && req.method === 'GET') {
+        const list = (await getJson(env, 'clips')) || [];
+        const out = [];
+        for (const id of list.slice(0, 60)) { const c = await getJson(env, 'clip:' + id); if (c) out.push(c); }
+        return j({ clips: out });
+      }
+      if (p === '/api/admin/clips' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        if (!b.id) return j({ error: 'bad_id' }, 400);
+        await env.KV.delete('clipb:' + b.id);
+        await env.KV.delete('clip:' + b.id);
+        const list = (await getJson(env, 'clips')) || [];
+        await putJson(env, 'clips', list.filter(x => x !== b.id));
+        await audit(env, 'admin', 'clip_delete', b.id, {});
+        return j({ ok: true });
+      }
+
       if (p === '/api/admin/room' && req.method === 'POST') {
         const b = await req.json().catch(() => ({}));
         const r = await getJson(env, 'r:' + b.id); if (!r) return j({ error: 'not_found' }, 404);
