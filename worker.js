@@ -1829,6 +1829,12 @@ async function handleRequest(req, env, ctx) {
         const b = await req.json().catch(() => ({}));
         const r = await getJson(env, 'r:' + b.id); if (!r) return j({ error: 'not_found' }, 404);
         if (b.action === 'end') { r.ended = true; r.endedAt = Date.now(); await audit(env, 'admin', 'end_stream', r.hostName, { roomId: r.id, title: r.title }); }
+        if (b.action === 'delete') {
+          try { await env.KV.delete('r:' + r.id); await env.KV.delete('g:' + r.id); await env.KV.delete('m:' + r.id); } catch {}
+          try { const ids = (await getJson(env, 'rooms')) || []; await putJson(env, 'rooms', ids.filter(x => x !== r.id)); } catch {}
+          await audit(env, 'admin', 'room_delete', r.hostName, { roomId: r.id, title: r.title });
+          return j({ ok: true, deleted: r.id });
+        }
         if (b.action === 'lockChat') r.chatLocked = !!b.value;
         if (b.action === 'lockGifts') r.giftsDisabled = !!b.value;
         await putJson(env, 'r:' + r.id, r);
