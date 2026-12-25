@@ -243,3 +243,11 @@ input,.field input{min-height:24px}
 .scr{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 #roomInput,#watchInput,#searchInput,.field input,#senderInput,#customCoins,#scInput,#titleInput{font-size:16px!important}
 .fab{margin-bottom:calc(14px + env(safe-area-inset-bottom))!important}
+
+/* themed scrollbars (dark UI, thin) */
+*{scrollbar-width:thin;scrollbar-color:#4A382C transparent}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#3B2C22;border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#5A4433;background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
