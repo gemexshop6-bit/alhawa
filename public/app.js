@@ -378,24 +378,73 @@ async function loadProfile() {
 
 /* ---------- go live ---------- */
 let previewStream = null;
-async function startPreview() {
-  if (previewStream) return;
+let facing = 'user';
+let micAnim = null, micCtx = null;
+
+function startMicMeter() {
+  stopMicMeter();
+  if (!previewStream || !previewStream.getAudioTracks().length) return;
   try {
-    previewStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
-    const v = $('#previewVideo'); v.srcObject = previewStream; v.play().catch(() => {});
-  } catch (e) { toast('مفيش كاميرا متاحة'); }
+    micCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = micCtx.createMediaStreamSource(previewStream);
+    const an = micCtx.createAnalyser(); an.fftSize = 256; src.connect(an);
+    const data = new Uint8Array(an.frequencyBinCount);
+    const bars = document.querySelectorAll('#micMeter i');
+    if (!bars.length) return;
+    const tick = () => {
+      an.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+      const lvl = Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+      bars.forEach((b, i) => { b.style.height = Math.round(5 + i * 1.4 + lvl * 15 * (i % 3 === 0 ? 1.25 : 1)) + 'px'; });
+      micAnim = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) { /* no meter on this device */ }
+}
+function stopMicMeter() {
+  if (micAnim) cancelAnimationFrame(micAnim);
+  micAnim = null;
+  if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; }
+}
+
+async function startPreview(force) {
+  if (previewStream && !force) return;
+  if (previewStream && force) { previewStream.getTracks().forEach(t => t.stop()); previewStream = null; }
+  stopMicMeter();
+  try {
+    previewStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true });
+    const v = $('#previewVideo');
+    v.srcObject = previewStream;
+    v.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+    v.play().catch(() => {});
+    if ($('#stageNoCam')) $('#stageNoCam').style.display = 'none';
+    startMicMeter();
+  } catch (e) {
+    previewStream = null;
+    if ($('#stageNoCam')) $('#stageNoCam').style.display = 'flex';
+    toast('مفيش كاميرا متاحة');
+  }
 }
 $('#titleInput').addEventListener('input', e => $('#titleCount').textContent = e.target.value.length);
 $$('#catChips .chip').forEach(c => c.onclick = () => { $$('#catChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); });
 $$('#priceChips .chip').forEach(c => c.onclick = () => { $$('#priceChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); entryPrice = Number(c.dataset.price) || 0; });
 $('#camToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; $('#camToggle').classList.toggle('off', !t.enabled); } };
-$('#micToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('#micToggle').classList.toggle('off', !t.enabled); } };
+$('#micToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('#micToggle').classList.toggle('off', !t.enabled); toast(t.enabled ? 'المايك شغال' : 'المايك مقفول'); } };
+if ($('#flipCam')) $('#flipCam').onclick = async () => {
+  const prev = facing;
+  facing = facing === 'user' ? 'environment' : 'user';
+  await startPreview(true);
+  if (!previewStream) { facing = prev; await startPreview(true); if (previewStream) toast('الكاميرا التانية مش متاحة على الجهاز ده'); }
+};
+if ($('#camRetry')) $('#camRetry').onclick = () => startPreview(true);
 
 $('#startBtn').onclick = async () => {
   const title = $('#titleInput').value.trim() || ('بث ' + (session?.user?.name || ''));
   const category = ($('#catChips .chip.on') || {}).dataset?.cat || 'دردشة';
   try {
     const { room } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ title, category, entryPrice }) });
+    stopMicMeter();
     if (previewStream) { previewStream.getTracks().forEach(t => t.stop()); previewStream = null; }
     enterRoom(room.id, true);
   } catch (e) { toast('مش قادر أفتح البث'); }
