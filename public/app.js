@@ -342,7 +342,7 @@ async function sendChat() {
   const text = (el.value || '').trim(); if (!text || !roomId) return;
   el.value = '';
   try { await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) }); await loadChat(); }
-  catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : 'مش قادر أبعت'); }
+  catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : e.message === 'slow_down' ? 'استنى شوية بين الرسايل' : 'مش قادر أبعت'); }
 }
 $('#roomSend').onclick = sendChat;
 $('#watchSend').onclick = sendChat;
@@ -383,6 +383,7 @@ async function sendSelectedGift() {
   } catch (e) {
     if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية — اشحن كوينز من المحفظة');
     else if (e.message === 'gifts_disabled') toast('الهدايا مقفولة في البث ده');
+    else if (e.message === 'slow_down') toast('استنى شوية — بتبعت بسرعة');
     else toast('مش قادر أبعت الهدية');
   }
 }

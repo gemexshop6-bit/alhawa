@@ -83,6 +83,13 @@ function render() {
   $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
   $$('[data-lockchat]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); load(); });
   $$('[data-lockgifts]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); load(); });
+  api('/api/admin/audit').then(d => {
+    const map = { ban: 'حظر', unban: 'فك حظر', warn: 'إنذار', coins: 'تعديل رصيد', topup_approve: 'قبول شحن', topup_reject: 'رفض شحن', end_stream: 'إنهاء بث' };
+    $('#audit').innerHTML = d.audit.length ? d.audit.slice(0, 30).map(a => `<div class="li">
+      <div class="grow"><div class="t1">${map[a.action] || esc(a.action)} · ${esc(a.target || '')}</div>
+      <div class="t2">${new Date(a.at).toLocaleString('ar-EG')}${a.meta ? ' · ' + esc(Object.entries(a.meta).map(([k, v]) => k + ': ' + v).join(' · ')) : ''}</div></div>
+    </div>`).join('') : '<div class="t2">مفيش عمليات لسه</div>';
+  }).catch(() => {});
   $$('[data-big]').forEach(img => img.onclick = () => { $('#bigShot').querySelector('img').src = img.src; $('#bigShot').style.display = 'grid'; });
 }
 
