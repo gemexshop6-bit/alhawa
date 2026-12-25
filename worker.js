@@ -436,6 +436,23 @@ export default {
       return j({ ok: true, clip: rec, usedToday: used + 1, dailyLimit });
     }
 
+    const clipOne = p.match(/^\/api\/clips\/([A-Za-z0-9]+)$/);
+    if (clipOne) {
+      const rec = await getJson(env, 'clip:' + clipOne[1]);
+      if (!rec) return j({ error: 'not_found' }, 404);
+      if (req.method === 'DELETE') {
+        const u = await currentUser(env, req);
+        if (!u) return j({ error: 'unauthorized' }, 401);
+        if (u.id !== rec.userId && u.role !== 'admin') return j({ error: 'forbidden' }, 403);
+        await env.KV.delete('clipb:' + rec.id);
+        await env.KV.delete('clip:' + rec.id);
+        const list = (await getJson(env, 'clips')) || [];
+        await putJson(env, 'clips', list.filter(x => x !== rec.id));
+        return j({ ok: true });
+      }
+      return j({ clip: rec });
+    }
+
     if (p === '/api/clips') {
       const list = (await getJson(env, 'clips')) || [];
       const out = [];
