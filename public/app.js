@@ -1071,7 +1071,7 @@ async function srStart() {
   try { srRecorder.start(2000); } catch { return toast('مش قادر أبدأ التسجيل'); }
   srStartedAt = Date.now();
   if ($('#recDot')) $('#recDot').style.background = '#FF2D55';
-  srTimer = setInterval(recTick, 1000);
+  srTimer = setInterval(srTick, 1000);
   srTick();
   toast('بدأ التسجيل على جهازك');
 }
