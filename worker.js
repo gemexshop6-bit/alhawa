@@ -199,7 +199,7 @@ const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u00
 
 async function getSettings(env) {
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, ...st };
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1, clipMaxMb: 20, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
