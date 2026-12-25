@@ -455,16 +455,28 @@ $('#startBtn').onclick = async () => {
 
 /* ---------- room ---------- */
 let videoAttached = false;
-function showVidFallback(on, msg) {
+function showVidFallback(on, msg, retry) {
   const f = $('#vidFallback');
   if (!f) return;
   if (on) {
     if ($('#vfAv')) $('#vfAv').textContent = (roomMeta?.hostName || '؟').trim().charAt(0) || '؟';
     if ($('#vfName')) $('#vfName').textContent = roomMeta?.hostName || 'المذيع';
     if ($('#vfMsg') && msg) $('#vfMsg').textContent = msg;
+    if ($('#vfRetry')) $('#vfRetry').style.display = retry ? 'inline-flex' : 'none';
     f.style.display = 'flex';
   } else f.style.display = 'none';
 }
+if ($('#vfRetry')) $('#vfRetry').onclick = async () => {
+  const b = $('#vfRetry');
+  b.textContent = 'بيحاول…';
+  try {
+    if (lk && lk.localParticipant) await lk.localParticipant.enableCameraAndMicrophone();
+    await new Promise(r => setTimeout(r, 2000));
+    if (videoAttached) { showVidFallback(false); toast('الكاميرا شغالة'); }
+    else toast('مش قادر أشغل الكاميرا — اتأكد من إذن الكاميرا في المتصفح');
+  } catch (e) { toast('مش قادر أشغل الكاميرا — اتأكد من إذن الكاميرا في المتصفح'); }
+  b.textContent = 'جرّب تشغيل الكاميرا';
+};
 function attachTrack(track) {
   try {
     const mt = track.mediaStreamTrack; if (!mt) return;
@@ -1102,7 +1114,11 @@ async function enterRoom(id, host) {
   } else if ($('#freeGiftBtn')) $('#freeGiftBtn').style.display = 'none';
   videoAttached = false;
   showVidFallback(false);
-  if (!host) setTimeout(() => { if (!videoAttached && curScreen === 'room') showVidFallback(true, 'مستني الفيديو يوصل… لو فضل كده المذيع مش بيبث كاميرا دلوقتي'); }, 3500);
+  setTimeout(() => {
+    if (videoAttached || curScreen !== 'room') return;
+    if (host) showVidFallback(true, 'كاميرتك مش ظاهرة — الشات والهدايا شغالين. جرّب تشغيل الكاميرا تاني.', true);
+    else showVidFallback(true, 'مستني الفيديو يوصل… لو فضل كده المذيع مش بيبث كاميرا دلوقتي');
+  }, host ? 5000 : 3500);
   const hostName = roomMeta?.hostName || 'بث';
   $('#roomHostName').textContent = hostName;
   $('#roomHostAv').textContent = hostName.trim().charAt(0);
