@@ -1476,8 +1476,8 @@ async function handleRequest(req, env) {
       if (room.hostId !== u.id) return j({ error: 'forbidden' }, 403);
       const b = await req.json().catch(() => ({}));
       const raw = String(b.data || '');
-      const b64 = raw.replace(/^data:image\/png;base64,/, '');
-      if (!b64 || b64.length > 700000) return j({ error: 'bad_image' }, 400);
+      const b64 = raw.replace(/^data:image\/[a-z]+;base64,/, '');
+      if (!b64 || b64.length > 1400000) return j({ error: 'bad_image' }, 400);
       let bytes;
       try {
         const bin = atob(b64);
@@ -1485,7 +1485,7 @@ async function handleRequest(req, env) {
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       } catch { return j({ error: 'bad_image' }, 400); }
       await env.KV.put('sh:' + room.id, bytes.buffer);
-      return j({ ok: true, url: '/share/' + room.id + '.png' });
+      return j({ ok: true, url: '/share/' + room.id + '.jpg' });
     }
 
     const giftList = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gifts$/);
@@ -1667,13 +1667,13 @@ async function handleRequest(req, env) {
     }
 
     /* share card image: uploaded by the host's browser when the stream starts */
-    const shareImg = p.match(/^\/share\/([a-z0-9]+)\.png$/);
+    const shareImg = p.match(/^\/share\/([a-z0-9]+)\.(?:png|jpg)$/);
     if (shareImg && req.method === 'GET') {
       try {
         const blob = await env.KV.get('sh:' + shareImg[1]);
         if (blob) {
           const body = blob instanceof ArrayBuffer ? blob : (blob.buffer ? blob.buffer : blob);
-          return new Response(body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+          return new Response(body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
         }
       } catch {}
       return Response.redirect(new URL('/assets/share-default.png', url.origin).toString(), 302);
@@ -1694,9 +1694,9 @@ async function handleRequest(req, env) {
         if (html) {
           const title = room ? (room.title || ('بث ' + room.hostName)) : 'على الهوا — بث مباشر';
           const desc = room
-            ? (room.hostName + ' بيبث دلوقتي على على الهوا — ادخل اتفرج وابعت هدايا')
+            ? (room.hostName + ' بيبث دلوقتي على «على الهوا» — ادخل اتفرج وابعت هدايا')
             : 'منصة البث المباشر المصرية — بثوث، هدايا، ودعم للمذيعين';
-          const img = url.origin + '/share/' + shareId + '.png';
+          const img = url.origin + '/share/' + shareId + '.jpg';
           const canon = url.origin + '/r/' + shareId;
           const esc2 = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
           const meta = [

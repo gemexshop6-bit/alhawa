@@ -972,7 +972,7 @@ async function buildShareCard(title, host) {
   g.fillText(host || '', W - 90, 470);
   g.font = '700 30px Cairo, sans-serif'; g.fillStyle = 'rgba(255,255,255,.72)';
   g.fillText('على الهوا · بث مباشر', W - 90, 545);
-  return c.toDataURL('image/png');
+  return c.toDataURL('image/jpeg', 0.9);
 }
 
 async function uploadShareCard(id, title, host) {
