@@ -165,7 +165,8 @@ body{font-size:14px}
 .netbar .nbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:inherit;
   font:900 11px Cairo,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer}
 .utitle{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);
-  border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+  border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px;max-width:34%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;min-width:0}
 
 /* free gift banner (top supporter of this stream) */
 .freegift{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:14px;
