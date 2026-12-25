@@ -150,12 +150,17 @@ svg{display:block}
   display:grid;place-items:center;backdrop-filter:blur(12px)}
 .rail .btn.gift{background:var(--grad);border-color:transparent;box-shadow:0 12px 24px -8px rgba(var(--sh),.95)}
 .rail .lbl{font-size:9.5px;font-weight:900;color:#F2E8DF;margin-top:-5px;text-shadow:0 1px 4px #000}
-.chat{position:absolute;right:14px;left:78px;bottom:100px;display:flex;flex-direction:column;gap:8px;z-index:6}
-.msg{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;line-height:1.45}
-.msg .u{font-weight:900;color:#9FD0FF;white-space:nowrap;text-shadow:0 1px 4px #000}
+.chat{position:absolute;right:14px;left:78px;bottom:100px;display:flex;flex-direction:column;gap:8px;z-index:6;
+  max-height:44vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;justify-content:flex-end}
+.chat::-webkit-scrollbar{display:none}
+.msg{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;line-height:1.45;min-width:0;max-width:100%}
+.msg .u{font-weight:900;color:#9FD0FF;white-space:nowrap;text-shadow:0 1px 4px #000;
+  flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:48%}
 .msg .u.g{color:#FFC46B}.msg .u.p{color:#FF9EC1}
 .msg .tx{background:rgba(8,11,17,.56);padding:6px 11px;border-radius:13px;border:1px solid rgba(255,255,255,.09);
-  backdrop-filter:blur(12px);font-weight:700;color:#FFF9F4}
+  backdrop-filter:blur(12px);font-weight:700;color:#FFF9F4;min-width:0;max-width:100%;
+  overflow-wrap:anywhere;word-break:break-word}
 .msg.giftline .tx{background:linear-gradient(118deg,rgba(var(--sh),.30),rgba(255,176,58,.24));border-color:rgba(255,140,100,.45)}
 .inputbar{position:absolute;right:14px;left:14px;bottom:26px;height:50px;border-radius:17px;background:rgba(10,13,20,.68);
   border:1px solid var(--line2);backdrop-filter:blur(16px);display:flex;align-items:center;gap:10px;padding:0 12px;z-index:7}

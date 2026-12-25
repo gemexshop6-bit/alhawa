@@ -1357,14 +1357,40 @@ function renderSupporters(list) {
     <div class="n">${esc(s2.name)}</div><div class="c">${s2.coins}</div></div>`).join('');
 }
 
+let chatFailed = false, chatSending = false;
+function chatEmptyHTML() {
+  return `<div class="chempty"><svg style="width:14px;height:14px;stroke:#A6B2C6;fill:none;stroke-width:2;flex:0 0 auto"><use href="#i-send"/></svg>
+    <div>لسه مفيش تعليقات — ابدأ الكلام</div></div>`;
+}
+function chatFailHTML() {
+  return `<div class="chfail"><div class="m">الشات مش واصل دلوقتي</div>
+    <button class="r" data-chatretry="1">جرّب تاني</button></div>`;
+}
+function chatAtBottom() {
+  const b = $('#roomChat');
+  if (!b) return true;
+  return b.scrollHeight - b.scrollTop - b.clientHeight < 28;
+}
 async function loadChat() {
   if (!roomId) return;
   try {
     const { messages } = await api('/api/rooms/' + roomId + '/messages');
+    if (chatFailed) { chatFailed = false; $('#roomChat').innerHTML = ''; }
     const last = messages.slice(-6);
-    $('#roomChat').innerHTML = last.map(m => msgHTML(m, false)).join('');
-    $('#watchChat').innerHTML = last.slice(-3).map(m => msgHTML(m, true)).join('');
-  } catch {}
+    const box = $('#roomChat');
+    const wasBottom = chatAtBottom();
+    const prevTop = box.scrollTop;
+    box.innerHTML = last.length ? last.map(m => msgHTML(m, false)).join('') : chatEmptyHTML();
+    if (wasBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = prevTop;
+    $('#watchChat').innerHTML = last.length
+      ? last.slice(-3).map(m => msgHTML(m, true)).join('')
+      : `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:2px 0">لسه مفيش تعليقات</div>`;
+  } catch {
+    if (!chatFailed) {
+      chatFailed = true;
+      $('#roomChat').innerHTML = chatFailHTML();
+    }
+  }
 }
 ['#roomChat', '#watchChat'].forEach(sel => {
   document.addEventListener('click', e => {
@@ -1374,15 +1400,32 @@ async function loadChat() {
 });
 async function sendChat() {
   const el = isHost ? $('#roomInput') : $('#watchInput');
+  const btn = isHost ? $('#roomSend') : $('#watchSend');
   const text = (el.value || '').trim();
   if (!roomId) return;
-  if (!text) { toast('اكتب رسالة الأول'); return; }
-  el.value = '';
-  try { await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) }); await loadChat(); }
-  catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : e.message === 'slow_down' ? 'استنى شوية بين الرسايل' : 'مش قادر أبعت'); }
+  if (!text) { toast('اكتب رسالة الأول'); el.focus(); return; }
+  if (chatSending) return;
+  chatSending = true;
+  if (btn) btn.classList.add('busy');
+  try {
+    await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) });
+    if (el.value.trim() === text) el.value = '';
+    await loadChat();
+    const box = $('#roomChat'); if (box) box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    el.value = text;
+    toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده'
+      : e.message === 'slow_down' ? 'استنى شوية بين الرسايل'
+      : e.message === 'offline' || !navigator.onLine ? 'مفيش نت — الرسالة لسه مش مبعوتة'
+      : 'مش قادر أبعت الرسالة — جرّب تاني');
+  } finally { chatSending = false; if (btn) btn.classList.remove('busy'); }
 }
 $('#roomSend').onclick = sendChat;
 $('#watchSend').onclick = sendChat;
+document.addEventListener('click', e => {
+  const r = e.target.closest && e.target.closest('[data-chatretry]');
+  if (r) { chatFailed = false; $('#roomChat').innerHTML = ''; loadChat(); }
+}, true);
 $('#watchInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
 $('#roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
 

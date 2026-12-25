@@ -450,11 +450,10 @@
       <div class="lbl">مشاركة</div>
     </div>
     <div class="chat" id="roomChat"></div>
-    <div class="inputbar">
-      <div class="ph" style="flex:1;font-size:13px;color:#A6B2C6;font-weight:700">اكتب تعليق…</div>
-      <div class="send" id="roomSend"><svg style="width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2.2"><use href="#i-send"/></svg></div>
+    <div class="inputbar" id="roomBar">
+      <input id="roomInput" placeholder="اكتب تعليق…" maxlength="200" autocomplete="off" enterkeyhint="send" style="flex:1;min-width:0;height:26px;line-height:26px;background:none;border:none;outline:none;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:0">
+      <div class="send" id="roomSend" role="button" aria-label="إرسال"><svg style="width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2.2"><use href="#i-send"/></svg></div>
     </div>
-    <input id="roomInput" placeholder="" style="position:absolute;right:14px;left:14px;bottom:26px;height:50px;border-radius:17px;background:rgba(10,13,20,.68);border:1px solid var(--line2);backdrop-filter:blur(16px);color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:0 14px;z-index:8;outline:none">
     <div class="wpanel" id="wpanel">
       <div class="between" style="margin-bottom:10px">
         <div class="row gap8"><svg class="ic" style="width:16px;height:16px;stroke:#FFC63D"><use href="#i-crown"/></svg>
