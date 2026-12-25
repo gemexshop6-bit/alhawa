@@ -836,7 +836,9 @@ async function handleRequest(req, env) {
         await putJson(env, 'fol:' + target, next.slice(-500));
         return j({ ok: true, following: next.includes(u.id), followers: next.length });
       } catch (e) {
-        return j({ error: 'follow_failed', detail: String((e && e.message) || e).slice(0, 140) }, 500);
+        const msg = String((e && e.message) || e);
+        if (/limit exceeded/i.test(msg)) return j({ error: 'storage_busy' }, 503);
+        return j({ error: 'server_error' }, 500);
       }
     }
 
