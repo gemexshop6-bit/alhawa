@@ -103,6 +103,7 @@ function show(name, opts = {}) {
   if (name === 'home') loadRooms();
   if (name === 'explore') loadExplore();
   if (name === 'clips') loadClips();
+  if (name === 'settings') loadPrefs();
   if (name === 'tournament') loadTournament();
   if (name === 'wallet') loadWallet();
   if (name === 'profile') loadProfile();
@@ -553,6 +554,38 @@ function levelFromXp(xp) {
   for (let i = 0; i < steps.length; i++) if ((xp || 0) >= steps[i]) lv = i + 1;
   return lv;
 }
+async function loadPrefs() {
+  try {
+    const d = await api('/api/me');
+    const tg = $('.toggle[data-toggle="notif"]');
+    if (tg && d.prefs && typeof d.prefs.notif === 'boolean') tg.classList.toggle('on', d.prefs.notif);
+  } catch {}
+}
+const INFO = {
+  privacy: { t: 'الخصوصية والأمان', b: 'بنحفظ اسمك وكوينزك وسجل هداياك وأرباحك عشان التطبيق يشتغل. مش بنطلب رقم موبايل ولا إيميل، والدخول بالاسم بس. أي حد يعرف اسمك يقدر يدخل بيه، فمتبلّغش حد اسمك لو مش عايزه يدخل حسابك. كل عملية إدارية على حسابك (حظر، تعديل كوينز، إنهاء بث) بتتسجل في سجل مراجعة.' },
+  help: { t: 'المساعدة', b: 'لو البث مش راضي يفتح: اتأكد من النت وجرب تقفل وتفتح. لو الهدية مش راضية تتبعت: بص على رصيد الكوينز. الشحن متوقف مؤقتًا لحد ما رقم التحويل يتظبط. لو حسابات: اضغط مطوّل على أي رسالة في الشات عشان تبلّغ أو تحظر صاحبها.' },
+  about: { t: 'عن على الهوا', b: 'على الهوا — بث مباشر عربي: بث بالكاميرا أو بمشاركة الشاشة، هدايا، جولات، سوبر شات، كليبس، ومسابقة أسبوعية. النسخة 1.0.' }
+};
+$$('[data-info]').forEach(el => el.onclick = () => {
+  const info = INFO[el.dataset.info];
+  if (!info) return;
+  $('#infoTitle').textContent = info.t;
+  $('#infoBody').textContent = info.b;
+  $('#infoSheet').classList.add('on');
+});
+if ($('#infoSheet')) $('#infoSheet').onclick = e => { if (e.target.id === 'infoSheet') e.currentTarget.classList.remove('on'); };
+if ($('#infoClose')) $('#infoClose').onclick = () => $('#infoSheet').classList.remove('on');
+
+if ($('.toggle[data-toggle="notif"]')) {
+  const tg = $('.toggle[data-toggle="notif"]');
+  tg.onclick = async () => {
+    const on = !tg.classList.contains('on');
+    tg.classList.toggle('on', on);
+    try { await api('/api/prefs', { method: 'POST', body: JSON.stringify({ notif: on }) }); toast(on ? 'إشعارات البث اتفعّلت' : 'إشعارات البث اتقفلت'); }
+    catch { tg.classList.toggle('on', !on); toast('مش قادر أحفظ الإعداد'); }
+  };
+}
+
 if ($('#teamSheet')) $('#teamSheet').onclick = e => { if (e.target.id === 'teamSheet') e.currentTarget.classList.remove('on'); };
 if ($('#teamRow')) $('#teamRow').onclick = () => { $('#teamSheet').classList.add('on'); loadTeam(); };
 
@@ -932,6 +965,7 @@ async function enterRoom(id, host) {
   $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
   $('#roomViewers').textContent = '1';
   if ($('#screenTag')) $('#screenTag').style.display = (!host && roomMeta && roomMeta.mode === 'screen') ? 'flex' : 'none';
+  if ($('#railLikes')) $('#railLikes').textContent = (roomMeta && roomMeta.likes) || 0;
   renderFollowButton();
   loadChat(); chatTimer = setInterval(loadChat, 2500);
   renderSupporters([]);
@@ -1143,6 +1177,24 @@ function selectGift(id) {
   if (g) $('#sendGiftBtn').textContent = `ابعت ${g.name} · ${g.price} كوين`;
 }
 $('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
+if ($('#railLike')) $('#railLike').onclick = async () => {
+  if (!roomId) return;
+  try {
+    const r = await api('/api/rooms/' + roomId + '/like', { method: 'POST', body: '{}' });
+    if ($('#railLikes')) $('#railLikes').textContent = r.likes;
+    if ($('#railLike')) $('#railLike').style.color = '#FF5C00';
+    toast(r.already ? 'انت عملت لايك للبث ده' : 'عملت لايك');
+  } catch { toast('مش قادر أعمل لايك'); }
+};
+if ($('#railShare')) $('#railShare').onclick = async () => {
+  const url = location.origin + '/?room=' + encodeURIComponent(roomId || '');
+  const data = { title: document.querySelector('#roomTitle')?.textContent || 'على الهوا', text: 'تعالى شوف البث ده على على الهوا', url };
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+    await navigator.clipboard.writeText(url);
+    toast('اتنسخ لينك البث');
+  } catch { toast('لينك البث: ' + url); }
+};
 $('#watchGift').onclick = () => $('#giftSheet').classList.toggle('on');
 $('#sendGiftBtn').onclick = () => sendSelectedGift();
 

@@ -227,13 +227,13 @@
       <div class="rows">
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-user"/></svg></div><div class="tt"><div class="t1">الاسم</div><div class="t2">اسمك اللي بيظهر للناس</div></div><div class="val" id="setName">—</div></div>
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-bell"/></svg></div><div class="tt"><div class="t1">إشعارات البث</div><div class="t2">لما حد تتابعه يبدأ بث</div></div><div class="toggle on" data-toggle="notif"><i></i></div></div>
-        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-moon"/></svg></div><div class="tt"><div class="t1">الوضع الداكن</div><div class="t2">مفعّل دايمًا</div></div><div class="toggle on"><i></i></div></div>
+        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-moon"/></svg></div><div class="tt"><div class="t1">الوضع الداكن</div><div class="t2">مفعّل دايمًا</div></div><div class="val" style="font-size:11px">دايمًا</div></div>
         <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-globe"/></svg></div><div class="tt"><div class="t1">اللغة</div><div class="t2">عربي (مصر)</div></div><div class="val">العربية</div><svg class="chev"><use href="#i-chev"/></svg></div>
       </div>
       <div class="rows" style="margin-top:12px">
-        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-shield"/></svg></div><div class="tt"><div class="t1">الخصوصية والأمان</div><div class="t2">مين يقدر يبعتلك هدايا</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
-        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-help"/></svg></div><div class="tt"><div class="t1">المساعدة</div><div class="t2">أسئلة شائعة وتواصل</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
-        <div class="row-item"><div class="ti"><svg class="ic"><use href="#i-star"/></svg></div><div class="tt"><div class="t1">عن على الهوا</div><div class="t2">النسخة 1.0</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-info="privacy"><div class="ti"><svg class="ic"><use href="#i-shield"/></svg></div><div class="tt"><div class="t1">الخصوصية والأمان</div><div class="t2">إيه اللي بنحفظه وإزاي بتحمي حسابك</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-info="help"><div class="ti"><svg class="ic"><use href="#i-help"/></svg></div><div class="tt"><div class="t1">المساعدة</div><div class="t2">أسئلة شائعة</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-info="about"><div class="ti"><svg class="ic"><use href="#i-star"/></svg></div><div class="tt"><div class="t1">عن على الهوا</div><div class="t2">النسخة 1.0</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="logoutBtn2"><div class="ti"><svg class="ic"><use href="#i-logout"/></svg></div><div class="tt"><div class="t1">خروج من الحساب</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
       </div>
     </div>
@@ -432,9 +432,9 @@
       <div class="lbl" id="railRoundLbl" style="display:none">جولة</div>
       <div class="btn gift" id="railGift"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-gift"/></svg></div>
       <div class="lbl">هدية</div>
-      <div class="btn"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-heart"/></svg></div>
+      <div class="btn" id="railLike"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-heart"/></svg></div>
       <div class="lbl" id="railLikes">0</div>
-      <div class="btn"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-share"/></svg></div>
+      <div class="btn" id="railShare"><svg style="width:21px;height:21px;stroke:#fff;fill:none;stroke-width:1.9"><use href="#i-share"/></svg></div>
       <div class="lbl">مشاركة</div>
     </div>
     <div class="chat" id="roomChat"></div>
@@ -508,6 +508,16 @@
       <div class="between" style="margin-bottom:8px"><div class="h3" id="cpTitle">كليب</div><div class="sub" id="cpMeta" style="font-size:11px"></div></div>
       <video id="cpVideo" controls playsinline style="width:100%;border-radius:16px;background:#000;max-height:60vh"></video>
       <div class="cta" id="cpClose" style="margin-top:12px;height:44px;background:rgba(255,255,255,.08)">اقفل</div>
+    </div>
+  </div>
+
+  <!-- info sheet -->
+  <div id="infoSheet" class="msheet">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="h3" id="infoTitle" style="margin-bottom:10px">—</div>
+      <div class="sub" id="infoBody" style="font-size:12px;line-height:1.9">—</div>
+      <div class="cta" id="infoClose" style="margin-top:14px;height:44px;background:rgba(255,255,255,.08)">اقفل</div>
     </div>
   </div>
 

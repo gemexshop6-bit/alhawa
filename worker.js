@@ -277,7 +277,7 @@ async function roomList(env) {
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
   }
   out.sort((a, b) => (b.promoUntil || 0) - (a.promoUntil || 0));
   return out;
@@ -473,6 +473,16 @@ export default {
         if (c) out.push(c);
       }
       return j({ clips: out });
+    }
+
+    if (p === '/api/prefs' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      u.prefs = { ...(u.prefs || {}) };
+      if (typeof b.notif === 'boolean') u.prefs.notif = b.notif;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true, prefs: u.prefs });
     }
 
     if (p === '/api/referral' && req.method === 'GET') {
@@ -846,7 +856,7 @@ export default {
       let mRank = 0;
       try { mRank = await monthlyRank(env, u.id); } catch {}
       const lv = levelFor(u.xp || 0);
-      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, prefs: u.prefs || {}, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
     }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
@@ -918,6 +928,8 @@ export default {
       {
         const followers = (await getJson(env, 'fol:' + u.id)) || [];
         for (const fid of followers.slice(0, 200)) {
+          const fu = await getJson(env, 'u:' + fid);
+          if (fu && fu.prefs && fu.prefs.notif === false) continue;
           const list = (await getJson(env, 'ntf:' + fid)) || [];
           list.push({ id: uid(6), at: Date.now(), type: 'live', hostId: u.id, hostName: u.name, roomId: id, title: room.title, read: false });
           await putJson(env, 'ntf:' + fid, list.slice(-100));
@@ -941,7 +953,7 @@ export default {
       }
       const uu = await currentUser(env, req).catch(() => null);
       const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));
-      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', paid: !!paid } });
+      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', likes: room.likes || 0, paid: !!paid } });
     }
 
     const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
@@ -1169,6 +1181,18 @@ export default {
       room.mode = mode;
       await putJson(env, 'r:' + room.id, room);
       return j({ ok: true, mode });
+    }
+
+    const likeM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/like$/);
+    if (likeM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + likeM[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      room.likedBy = room.likedBy || [];
+      const already = room.likedBy.includes(u.id);
+      if (!already) { room.likedBy.push(u.id); room.likes = (room.likes || 0) + 1; await putJson(env, 'r:' + room.id, room); }
+      return j({ ok: true, likes: room.likes || 0, already });
     }
 
     const giftSend = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gift$/);
