@@ -26,6 +26,39 @@ const GIFTS = [
   { id: 'pyramids', name: 'الأهرامات', price: 1000, dur: 6, emoji: '🔺' }
 ];
 
+
+function dayKey(ts) { const d = new Date(ts + 3 * 3600 * 1000); return d.toISOString().slice(0, 10); }
+async function getDaily(env, userId) {
+  const k = 'd:' + userId + ':' + dayKey(Date.now());
+  return (await getJson(env, k)) || { gift: 0, box: 0, watch: 0, stream: 0, claimed: {} };
+}
+async function saveDaily(env, userId, d) {
+  const k = 'd:' + userId + ':' + dayKey(Date.now());
+  await putJson(env, k, d, 60 * 60 * 30);
+}
+async function bumpDaily(env, userId, patch) {
+  const d = await getDaily(env, userId);
+  if (patch.gift) d.gift = (d.gift || 0) + patch.gift;
+  if (patch.box) d.box = (d.box || 0) + patch.box;
+  if (patch.watch) d.watch = (d.watch || 0) + patch.watch;
+  if (patch.stream) d.stream = 1;
+  await saveDaily(env, userId, d);
+  return d;
+}
+const MISSIONS = [
+  { id: 'watch', name: 'اتفرج 5 دقايق على بث', target: 300, unit: 'sec', reward: 20 },
+  { id: 'gift', name: 'ابعت هدية في أي بث', target: 1, unit: 'coin', reward: 30 },
+  { id: 'box', name: 'افتح صندوق الحظ', target: 1, unit: 'box', reward: 20 },
+  { id: 'stream', name: 'ابدأ بث بنفسك', target: 1, unit: 'stream', reward: 50 }
+];
+function missionProgress(d) {
+  return {
+    watch: Math.min(d.watch || 0, 300),
+    gift: Math.min(d.gift || 0, 1),
+    box: Math.min(d.box || 0, 1),
+    stream: Math.min(d.stream || 0, 1)
+  };
+}
 async function getSettings(env) {
   return (await getJson(env, 'settings')) || { giftsDisabled: false, chatLocked: false, testViewers: null };
 }
@@ -127,6 +160,73 @@ export default {
       return j({ ok: true, order });
     }
 
+
+    if (p === '/api/luckybox' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const st = await getSettings(env);
+      if (st.giftsDisabled) return j({ error: 'gifts_disabled' }, 423);
+      const COST = 20;
+      if ((u.coins || 0) < COST) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
+      const last = await getJson(env, 'lb:' + u.id);
+      if (last && Date.now() - last < 180000) return j({ error: 'wait', seconds: Math.ceil((180000 - (Date.now() - last)) / 1000) }, 429);
+      u.coins = (u.coins || 0) - COST;
+      const roll = Math.random();
+      const prize = roll < 0.42 ? 0 : roll < 0.70 ? 10 : roll < 0.86 ? 25 : roll < 0.96 ? 60 : 250;
+      u.coins += prize;
+      await putJson(env, 'u:' + u.id, u);
+      await putJson(env, 'lb:' + u.id, Date.now());
+      await bumpDaily(env, u.id, { box: 1 });
+      return j({ ok: true, cost: COST, prize, coins: u.coins });
+    }
+
+    if (p === '/api/missions') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        if (b.watchSeconds) { await bumpDaily(env, u.id, { watch: Math.min(60, Math.max(0, Math.floor(b.watchSeconds))) }); }
+      }
+      const d = await getDaily(env, u.id);
+      const prog = missionProgress(d);
+      return j({ missions: MISSIONS.map(m => ({ ...m, progress: prog[m.id], done: prog[m.id] >= m.target, claimed: !!(d.claimed || {})[m.id] })), coins: u.coins || 0 });
+    }
+
+    if (p === '/api/missions/claim' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const m = MISSIONS.find(x => x.id === b.id);
+      if (!m) return j({ error: 'unknown' }, 400);
+      const d = await getDaily(env, u.id);
+      const prog = missionProgress(d);
+      if (prog[m.id] < m.target) return j({ error: 'not_done' }, 409);
+      d.claimed = d.claimed || {};
+      if (d.claimed[m.id]) return j({ error: 'already_claimed' }, 409);
+      d.claimed[m.id] = true;
+      await saveDaily(env, u.id, d);
+      u.coins = (u.coins || 0) + m.reward;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true, reward: m.reward, coins: u.coins });
+    }
+
+    if (p === '/api/leaderboard') {
+      const ids = (await getJson(env, 'rooms')) || [];
+      const since = Date.now() - 24 * 3600 * 1000;
+      const givers = {}, hosts = {};
+      for (const rid of ids) {
+        const evs = (await getJson(env, 'g:' + rid)) || [];
+        for (const e of evs) {
+          if (!e.at || e.at < since) continue;
+          const amt = (e.price || 0) * (e.double ? 2 : 1);
+          if (e.from) givers[e.from] = (givers[e.from] || 0) + amt;
+          if (e.hostName) hosts[e.hostName] = (hosts[e.hostName] || 0) + amt;
+        }
+      }
+      const top = obj => Object.entries(obj).map(([name, coins]) => ({ name, coins })).sort((a, b) => b.coins - a.coins).slice(0, 10);
+      return j({ givers: top(givers), hosts: top(hosts) });
+    }
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -169,6 +269,7 @@ export default {
       const ids = (await getJson(env, 'rooms')) || [];
       ids.push(id);
       await putJson(env, 'rooms', ids.slice(-50));
+      await bumpDaily(env, u.id, { stream: 1 });
       return j({ room: { id, title: room.title, hostName: room.hostName, viewers: 1, category: room.category } });
     }
 
@@ -227,7 +328,9 @@ export default {
       u.coins = (u.coins || 0) - gift.price;
       await putJson(env, 'u:' + u.id, u);
       const events = (await getJson(env, 'g:' + room.id)) || [];
-      const ev = { id: uid(6), giftId: gift.id, name: gift.name, emoji: gift.emoji, dur: gift.dur, from: u.name, at: Date.now() };
+      const dbl = st2.doubleUntil && st2.doubleUntil > Date.now();
+      const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: gift.price, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl, at: Date.now() };
+      await bumpDaily(env, u.id, { gift: gift.price });
       events.push(ev);
       await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
       return j({ ok: true, coins: u.coins, event: ev });
@@ -311,6 +414,8 @@ export default {
         if (typeof b.giftsDisabled === 'boolean') next.giftsDisabled = b.giftsDisabled;
         if (typeof b.chatLocked === 'boolean') next.chatLocked = b.chatLocked;
         if (b.testViewers === null || typeof b.testViewers === 'number') next.testViewers = b.testViewers;
+        if (b.doubleMinutes === null) next.doubleUntil = null;
+        else if (typeof b.doubleMinutes === 'number') next.doubleUntil = Date.now() + b.doubleMinutes * 60000;
         if (b.giftPrices && typeof b.giftPrices === 'object') next.giftPrices = { ...(st.giftPrices || {}), ...b.giftPrices };
         if (b.packages && typeof b.packages === 'object') next.packages = { ...(st.packages || {}), ...b.packages };
         await putJson(env, 'settings', next);

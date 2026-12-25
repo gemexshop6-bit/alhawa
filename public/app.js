@@ -4,7 +4,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
-let chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
+let watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
 let selectedPkg = null, shotData = null, backTarget = 'home', curScreen = 'home';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
@@ -223,6 +223,8 @@ async function enterRoom(id, host) {
   $('#roomViewers').textContent = '1';
   loadChat(); chatTimer = setInterval(loadChat, 2500);
   renderSupporters([]);
+  if (watchTimer) clearInterval(watchTimer);
+  watchTimer = setInterval(() => { if (roomId) api('/api/missions', { method: 'POST', body: JSON.stringify({ watchSeconds: 60 }) }).catch(() => {}); }, 60000);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
 
   try {
@@ -259,6 +261,7 @@ async function leaveRoom() {
   lk = null; roomId = null;
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
+  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
   lastGiftId = null;
   const v = $('#stageVideo'); if (v) v.srcObject = null;
   $('#roomChat').innerHTML = ''; $('#watchChat').innerHTML = '';
@@ -388,6 +391,53 @@ function playGift(ev) {
 }
 
 /* ---------- wallet ---------- */
+
+async function loadMissions() {
+  try {
+    const d = await api('/api/missions');
+    const doneCount = d.missions.filter(m => m.done).length;
+    if ($('#missionCount')) $('#missionCount').textContent = doneCount + '/4';
+    $('#missions').innerHTML = d.missions.map(m => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      const label = m.claimed ? 'اتقبضت' : (m.done ? 'استلم' : (m.unit === 'sec' ? Math.floor(m.progress) + ' ث' : m.progress + '/' + m.target));
+      return `<div class="row-item" data-claim="${m.id}" data-done="${m.done ? 1 : 0}" data-claimed="${m.claimed ? 1 : 0}">
+        <div class="ti"><svg class="ic"><use href="#i-star"/></svg></div>
+        <div class="tt"><div class="t1">${esc(m.name)}</div>
+          <div class="t2"><div style="height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:5px"><div style="width:${pct}%;height:100%;background:var(--grad)"></div></div></div></div>
+        <div class="val" style="color:${m.claimed ? '#7EE2B8' : m.done ? '#FFDC85' : 'var(--dim2)'}">${m.claimed ? '✓ ' + label : (m.done ? label : '+' + m.reward)}</div>
+      </div>`;
+    }).join('');
+    $$('#missions [data-claim]').forEach(el => el.onclick = async () => {
+      if (el.dataset.done !== '1' || el.dataset.claimed === '1') return;
+      try { const r = await api('/api/missions/claim', { method: 'POST', body: JSON.stringify({ id: el.dataset.claim }) }); setCoins(r.coins); toast('+ ' + r.reward + ' كوين'); loadMissions(); }
+      catch { toast('مش قادر أستلم المكافأة'); }
+    });
+  } catch {}
+}
+async function loadLeaders() {
+  try {
+    const d = await api('/api/leaderboard');
+    const rows = (list, icon) => list.length ? list.map((x, i) => `<div class="row-item">
+      <div class="ti" style="font-weight:900;color:${i === 0 ? '#FFC63D' : 'var(--dim)'}">${i + 1}</div>
+      <div class="tt"><div class="t1">${esc(x.name)}</div></div>
+      <div class="val" style="color:#FFDC85">${x.coins}</div></div>`).join('') : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش هدايا النهاردة</div></div></div>';
+    $('#leaders').innerHTML = rows(d.givers);
+  } catch {}
+}
+$('#boxBtn').onclick = async () => {
+  try {
+    const r = await api('/api/luckybox', { method: 'POST', body: '{}' });
+    setCoins(r.coins);
+    $('#boxResult').textContent = r.prize ? ('كسبت ' + r.prize + ' كوين') : 'مفيش حظ المرة دي — جرب تاني بعد شوية';
+    toast(r.prize ? ('صندوق الحظ: +' + r.prize + ' كوين') : 'صندوق الحظ: مفيش مكسب');
+    loadMissions();
+  } catch (e) {
+    if (e.message === 'wait') toast('استنى شوية قبل ما تفتح تاني');
+    else if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية');
+    else toast('مش قادر أفتح الصندوق');
+  }
+};
+
 async function loadWallet() {
   try {
     const [w, pk] = await Promise.all([api('/api/wallet'), api('/api/packages')]);
@@ -402,6 +452,7 @@ async function loadWallet() {
       $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
     });
     $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
+    loadMissions(); loadLeaders();
     $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="rows" style="margin-bottom:8px"><div class="row-item" style="border:none">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
       <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${new Date(o.at).toLocaleString('ar-EG')}</div></div>
