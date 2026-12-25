@@ -159,7 +159,7 @@ async function enterRoom(id, host) {
   $('#endBtn').classList.toggle('hidden', !host);
   const info = await api('/api/rooms/' + id).catch(()=>null);
   $('#roomTitle').textContent = info?.room?.title || 'بث';
-  $('#viewerCount').textContent = info?.room?.viewers ?? 0;
+  $('#viewerCount').textContent = 1;
 
 
   // real video via LiveKit
@@ -180,6 +180,8 @@ async function enterRoom(id, host) {
     const showCount = () => { $('#viewerCount').textContent = lk ? lk.numParticipants : 0; };
     lk.on(LK.RoomEvent.ParticipantConnected, showCount);
     lk.on(LK.RoomEvent.ParticipantDisconnected, showCount);
+    lk.on(LK.RoomEvent.TrackSubscribed, showCount);
+    setInterval(showCount, 2500);
     window.__lk = lk;
     await lk.connect(url, token);
     $('#viewerCount').textContent = lk.numParticipants;
