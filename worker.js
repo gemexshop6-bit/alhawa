@@ -199,7 +199,7 @@ const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u00
 
 async function getSettings(env) {
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, ...st };
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -303,6 +303,22 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
 
+    const clipFile = p.match(/^\/clip\/([A-Za-z0-9]+)$/);
+    if (clipFile) {
+      const rec = await getJson(env, 'clip:' + clipFile[1]);
+      if (!rec) return new Response('not found', { status: 404 });
+      const blob = await env.KV.get('clipb:' + clipFile[1], { type: 'arrayBuffer' });
+      if (!blob) return new Response('not found', { status: 404 });
+      return new Response(blob, {
+        headers: {
+          'content-type': rec.mime || 'video/webm',
+          'content-length': String(blob.byteLength || rec.size || 0),
+          'cache-control': 'public, max-age=604800, immutable',
+          'accept-ranges': 'none'
+        }
+      });
+    }
+
     if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
 
     if (p === '/api/packages') { const stp = await getSettings(env); return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER || null, topupPaused: !VODAFONE_NUMBER, coinEgp: stp.coinEgp, customMin: CUSTOM_MIN_COINS, customMax: CUSTOM_MAX_COINS }); }
@@ -388,6 +404,46 @@ export default {
       u.coins = (u.coins || 0) + m.reward;
       await putJson(env, 'u:' + u.id, u);
       return j({ ok: true, reward: m.reward, coins: u.coins });
+    }
+
+    if (p === '/api/clips' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const st = await getSettings(env);
+      const maxMb = Math.max(1, Number(st.clipMaxMb) || 20);
+      const maxBytes = maxMb * 1024 * 1024;
+      const dailyLimit = Math.max(1, Number(st.clipDailyLimit) || 1000);
+      const day = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+      const used = (await getJson(env, 'clipcount:' + day)) || 0;
+      if (used >= dailyLimit) return j({ error: 'clip_daily_limit', limit: dailyLimit, resetAt: day }, 429);
+      const mime = (req.headers.get('content-type') || '').split(';')[0].trim();
+      if (!/^video\//.test(mime)) return j({ error: 'bad_type' }, 415);
+      const buf = await req.arrayBuffer();
+      if (!buf || !buf.byteLength) return j({ error: 'empty' }, 400);
+      if (buf.byteLength > maxBytes) return j({ error: 'clip_too_large', maxMb, sizeMb: Math.round(buf.byteLength / 1048576) }, 413);
+      const title = clean(url.searchParams.get('title'), 60) || 'كليب';
+      const roomId = clean(url.searchParams.get('roomId'), 12);
+      const room = roomId ? await getJson(env, 'r:' + roomId) : null;
+      const id = uid(8);
+      await env.KV.put('clipb:' + id, buf, { metadata: { mime } });
+      const rec = { id, title, userId: u.id, userName: u.name, roomId: roomId || null, roomTitle: room ? room.title : null, mime, size: buf.byteLength, at: Date.now(), views: 0 };
+      await putJson(env, 'clip:' + id, rec);
+      const list = (await getJson(env, 'clips')) || [];
+      list.unshift(id);
+      await putJson(env, 'clips', list.slice(0, 2000));
+      await putJson(env, 'clipcount:' + day, used + 1, 172800);
+      await addXp(env, u.id, 3);
+      return j({ ok: true, clip: rec, usedToday: used + 1, dailyLimit });
+    }
+
+    if (p === '/api/clips') {
+      const list = (await getJson(env, 'clips')) || [];
+      const out = [];
+      for (const id of list.slice(0, 40)) {
+        const c = await getJson(env, 'clip:' + id);
+        if (c) out.push(c);
+      }
+      return j({ clips: out });
     }
 
     if (p === '/api/teams/mine') {
