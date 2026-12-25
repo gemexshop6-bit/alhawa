@@ -312,7 +312,38 @@ $('#watchClose').onclick = leaveRoom;
 /* ---------- chat ---------- */
 function msgHTML(m, small) {
   const u = `<span class="u">${esc(m.name)}</span>`;
-  return `<div class="msg"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
+  return `<div class="msg" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
+}
+function openMsgMenu(el) {
+  const id = el.dataset.msg, userId = el.dataset.user, name = el.dataset.name;
+  $('#msgWho').textContent = 'رسالة من ' + name;
+  const acts = [];
+  acts.push({ label: 'بلّغ عن الرسالة', run: () => reportMsg(userId, name) });
+  acts.push({ label: 'احظر المستخدم', run: () => blockUser(userId, name) });
+  if (isHost || session?.user?.role === 'moderator' || session?.user?.role === 'admin') {
+    acts.push({ label: 'امسح الرسالة', run: () => modAction('deleteMsg', { msgId: id }) });
+    acts.push({ label: 'كتم 10 دقايق', run: () => modAction('mute', { userId, minutes: 10 }) });
+    acts.push({ label: 'اطرده من البث', run: () => modAction('kick', { userId }) });
+  }
+  $('#msgActions').innerHTML = acts.map((a, i) => `<button class="btn ghost" data-act="${i}" style="width:100%;height:44px;justify-content:flex-start;padding:0 14px;font-size:13px">${a.label}</button>`).join('');
+  $$('#msgActions [data-act]').forEach((b, i) => b.onclick = () => { acts[i].run(); closeMsgMenu(); });
+  $('#msgMenu').classList.remove('hidden');
+}
+function closeMsgMenu() { $('#msgMenu').classList.add('hidden'); }
+$('#msgCancel').onclick = closeMsgMenu;
+$('#msgMenu').onclick = e => { if (e.target.id === 'msgMenu') closeMsgMenu(); };
+async function reportMsg(userId, name) {
+  try { await api('/api/report', { method: 'POST', body: JSON.stringify({ targetId: userId, target: name, roomId, reason: 'بلاغ من البث' }) }); toast('تم إرسال البلاغ — هيتراجع'); }
+  catch { toast('مش قادر أبعت البلاغ'); }
+}
+async function blockUser(userId, name) {
+  if (!userId) return toast('مش قادر أحظر');
+  try { await api('/api/block', { method: 'POST', body: JSON.stringify({ userId }) }); toast('اتحظر ' + name); loadChat(); }
+  catch { toast('مش قادر أحظر'); }
+}
+async function modAction(action, payload) {
+  try { await api('/api/rooms/' + roomId + '/moderate', { method: 'POST', body: JSON.stringify({ action, ...payload }) }); toast('تم'); loadChat(); }
+  catch (e) { toast(e.message === 'forbidden' ? 'مش من حقك ده' : 'مش قادر أنفذ'); }
 }
 function renderSupporters(list) {
   const box = $('#supporters');
@@ -337,6 +368,12 @@ async function loadChat() {
     $('#watchChat').innerHTML = last.slice(-3).map(m => msgHTML(m, true)).join('');
   } catch {}
 }
+['#roomChat', '#watchChat'].forEach(sel => {
+  document.addEventListener('click', e => {
+    const msg = e.target.closest && e.target.closest(sel + ' .msg');
+    if (msg) openMsgMenu(msg);
+  }, true);
+});
 async function sendChat() {
   const el = isHost ? $('#roomInput') : $('#watchInput');
   const text = (el.value || '').trim(); if (!text || !roomId) return;

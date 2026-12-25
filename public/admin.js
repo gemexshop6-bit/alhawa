@@ -49,6 +49,7 @@ function render() {
     <input class="num" type="number" value="${u.coins}" data-coins="${u.id}">
     <button class="b" data-savecoins="${u.id}">حفظ</button>
     <button class="b warn" data-warn="${u.id}">إنذار</button>
+    <select class="num" data-role="${u.id}" style="width:104px"><option value="viewer"${(!u.role || u.role === 'viewer') ? ' selected' : ''}>مشاهد</option><option value="moderator"${u.role === 'moderator' ? ' selected' : ''}>مشرف</option><option value="admin"${u.role === 'admin' ? ' selected' : ''}>إدارة</option></select>
     <button class="b ${u.banned ? 'ok' : 'no'}" data-ban="${u.id}" data-val="${u.banned ? '0' : '1'}">${u.banned ? 'فك الحظر' : 'حظر'}</button>
   </div>`).join('');
 
@@ -78,11 +79,21 @@ function render() {
     const v = Number(document.querySelector(`[data-coins="${b.dataset.savecoins}"]`).value);
     await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); load();
   });
+  $$('[data-role]').forEach(sel => sel.onchange = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: sel.dataset.role, role: sel.value }) }); toast('اتغير الدور'); });
   $$('[data-warn]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); load(); });
   $$('[data-ban]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); load(); });
   $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
   $$('[data-lockchat]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); load(); });
   $$('[data-lockgifts]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); load(); });
+  api('/api/admin/reports').then(d => {
+    $('#reports').innerHTML = d.reports.length ? d.reports.map(r => `<div class="li">
+      <div class="grow"><div class="t1">${esc(r.target || '')} · ${esc(r.reason || '')}</div>
+      <div class="t2">من ${esc(r.by)} · ${new Date(r.at).toLocaleString('ar-EG')}</div></div>
+      <div class="tag2 ${r.status === 'open' ? '' : 'app'}">${r.status === 'open' ? 'مفتوح' : 'اتعالج'}</div>
+      ${r.status === 'open' ? `<button class="b ok" data-rep="${r.id}">تم</button>` : ''}
+    </div>`).join('') : '<div class="t2">مفيش بلاغات</div>';
+    $$('[data-rep]').forEach(b => b.onclick = async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.rep, status: 'resolved' }) }); load(); });
+  }).catch(() => {});
   api('/api/admin/audit').then(d => {
     const map = { ban: 'حظر', unban: 'فك حظر', warn: 'إنذار', coins: 'تعديل رصيد', topup_approve: 'قبول شحن', topup_reject: 'رفض شحن', end_stream: 'إنهاء بث' };
     $('#audit').innerHTML = d.audit.length ? d.audit.slice(0, 30).map(a => `<div class="li">

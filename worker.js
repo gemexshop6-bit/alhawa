@@ -60,6 +60,8 @@ function missionProgress(d) {
   };
 }
 
+
+
 async function audit(env, actor, action, target, meta) {
   const list = (await getJson(env, 'audit')) || [];
   list.push({ id: uid(6), at: Date.now(), actor, action, target, meta: meta || null });
@@ -272,6 +274,62 @@ export default {
       return j({ ok: true, round: room.round });
     }
 
+
+    const modM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/moderate$/);
+    if (modM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + modM[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      const allowed = room.hostId === u.id || u.role === 'moderator' || u.role === 'admin';
+      if (!allowed) return j({ error: 'forbidden' }, 403);
+      const b = await req.json().catch(() => ({}));
+      if (b.action === 'deleteMsg') {
+        const msgs = (await getJson(env, 'm:' + room.id)) || [];
+        const m = msgs.find(x => x.id === b.msgId);
+        if (m) { m.deleted = true; await putJson(env, 'm:' + room.id, msgs, 86400); }
+        await audit(env, u.name, 'delete_message', m ? m.name : b.msgId, { roomId: room.id });
+        return j({ ok: true });
+      }
+      if (b.action === 'mute' || b.action === 'unmute') {
+        room.muted = room.muted || {};
+        if (b.action === 'mute') room.muted[b.userId] = Date.now() + Math.max(1, Math.min(1440, Number(b.minutes) || 10)) * 60000;
+        else delete room.muted[b.userId];
+        await putJson(env, 'r:' + room.id, room);
+        await audit(env, u.name, b.action === 'mute' ? 'mute' : 'unmute', b.userId, { roomId: room.id, minutes: b.minutes || null });
+        return j({ ok: true });
+      }
+      if (b.action === 'kick') {
+        room.kicked = room.kicked || {};
+        room.kicked[b.userId] = Date.now() + 30 * 60000;
+        await putJson(env, 'r:' + room.id, room);
+        await audit(env, u.name, 'kick', b.userId, { roomId: room.id });
+        return j({ ok: true });
+      }
+      return j({ error: 'bad_action' }, 400);
+    }
+
+    if (p === '/api/report' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const reports = (await getJson(env, 'reports')) || [];
+      reports.push({ id: uid(6), at: Date.now(), byId: u.id, by: u.name, targetId: clean(b.targetId, 24), target: clean(b.target, 40), roomId: clean(b.roomId, 24), reason: clean(b.reason, 160), status: 'open' });
+      await putJson(env, 'reports', reports.slice(-300));
+      return j({ ok: true });
+    }
+
+    if (p === '/api/block' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const list = (await getJson(env, 'blk:' + u.id)) || [];
+      const target = clean(b.userId, 24);
+      const next = b.block === false ? list.filter(x => x !== target) : Array.from(new Set(list.concat([target])));
+      await putJson(env, 'blk:' + u.id, next);
+      return j({ ok: true, blocked: next });
+    }
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -339,7 +397,9 @@ export default {
       if (!room) return j({ error: 'not_found' }, 404);
       if (req.method === 'GET') {
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
-        return j({ messages: msgs.slice(-60) });
+        const u0 = await currentUser(env, req);
+        const blocked = u0 ? ((await getJson(env, 'blk:' + u0.id)) || []) : [];
+        return j({ messages: msgs.slice(-60).filter(m => !m.deleted && !blocked.includes(m.userId)) });
       }
       if (req.method === 'POST') {
         const u = await currentUser(env, req);
@@ -347,6 +407,7 @@ export default {
         const st = await getSettings(env);
         if (st.chatLocked || room.chatLocked) return j({ error: 'chat_locked' }, 423);
         if (u.banned) return j({ error: 'banned' }, 403);
+        if (room.muted && room.muted[u.id] && room.muted[u.id] > Date.now()) return j({ error: 'muted', until: room.muted[u.id] }, 423);
         const b = await req.json().catch(() => ({}));
         const text = clean(b.text, 200);
         if (!text) return j({ error: 'empty' }, 400);
@@ -399,6 +460,7 @@ export default {
       const room = await getJson(env, 'r:' + (url.searchParams.get('room') || ''));
       if (!room) return j({ error:'not_found' }, 404);
       if (room.ended) return j({ error:'ended' }, 410);
+      if (room.kicked && room.kicked[u.id] && room.kicked[u.id] > Date.now()) return j({ error: 'kicked' }, 403);
       if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
       const isHost = room.hostId === u.id;
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
@@ -425,6 +487,16 @@ export default {
         for (const k of usersIdx.keys) { const u = await getJson(env, k.name); if (u) out.push({ id: u.id, name: u.name, coins: u.coins || 0, banned: !!u.banned, warns: u.warns || 0, createdAt: u.createdAt || null }); }
         return out;
       };
+      if (p === '/api/admin/reports') {
+        const reports = (await getJson(env, 'reports')) || [];
+        if (req.method === 'POST') {
+          const b = await req.json().catch(() => ({}));
+          const r = reports.find(x => x.id === b.id);
+          if (r) { r.status = b.status || 'resolved'; r.resolvedAt = Date.now(); await putJson(env, 'reports', reports); await audit(env, 'admin', 'report_' + r.status, r.target, { id: r.id }); }
+          return j({ ok: true });
+        }
+        return j({ reports: reports.slice(-100).reverse() });
+      }
       if (p === '/api/admin/audit') {
         return j({ audit: ((await getJson(env, 'audit')) || []).slice(-200).reverse() });
       }
@@ -446,6 +518,7 @@ export default {
         const u = await getJson(env, 'u:' + b.id); if (!u) return j({ error: 'not_found' }, 404);
         if (typeof b.coins === 'number') u.coins = Math.max(0, Math.floor(b.coins));
         if (typeof b.banned === 'boolean') u.banned = b.banned;
+        if (typeof b.role === 'string' && ['viewer', 'moderator', 'admin'].includes(b.role)) u.role = b.role;
         if (b.warn) { u.warns = (u.warns || 0) + 1; u.lastWarn = Date.now(); }
         await putJson(env, 'u:' + u.id, u);
         await audit(env, 'admin', b.banned !== undefined ? (b.banned ? 'ban' : 'unban') : b.warn ? 'warn' : 'coins', u.name, { coins: u.coins, banned: !!u.banned });
