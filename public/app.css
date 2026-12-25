@@ -211,3 +211,12 @@ body{font-size:14px}
   border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .lvpill{display:inline-block;font-size:9px;font-weight:900;color:#FFDC85;background:rgba(255,198,61,.14);
   border:1px solid rgba(255,198,61,.35);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+
+/* mobile touch targets + legibility (Realme C100 class devices) */
+.chip{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.rail .lbl,.lbl{font-size:10px}
+input,.field input{min-height:24px}
+@media (max-width:380px){
+  .chip{font-size:11px;padding:0 11px}
+  .h1{font-size:20px}
+}
