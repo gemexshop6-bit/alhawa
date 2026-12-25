@@ -1084,7 +1084,7 @@ function paintHostStrip() {
   strip.style.display = 'block';
   const v = $('#roomViewers')?.textContent || '0';
   const coins = roomMeta?.coins || 0;
-  if ($('#hostStats')) $('#hostStats').textContent = 'مشاهدين ' + v + ' · كسبت ' + coins + ' كوين في البث ده';
+  if ($('#hostStats')) $('#hostStats').textContent = 'مشاهدين ' + v + ' · ' + coins + ' كوين';
   if ($('#hostLockChat')) $('#hostLockChat').textContent = roomMeta?.chatLocked ? 'فتح الشات' : 'قفل الشات';
 }
 async function hostMod(action, payload) {
