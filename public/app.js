@@ -675,16 +675,23 @@ async function loadMissions() {
     });
   } catch {}
 }
+let lbRange = 'day';
+const LB_LABEL = { day: 'آخر 24 ساعة', week: 'آخر 7 أيام', month: 'آخر 30 يوم' };
 async function loadLeaders() {
   try {
-    const d = await api('/api/leaderboard');
-    const rows = (list, icon) => list.length ? list.map((x, i) => `<div class="row-item">
-      <div class="ti" style="font-weight:900;color:${i === 0 ? '#FFC63D' : 'var(--dim)'}">${i + 1}</div>
+    const d = await api('/api/leaderboard?range=' + lbRange);
+    const rows = list => list.length ? list.map((x, i) => `<div class="row-item">
+      <div class="ti" style="font-weight:900;color:${i === 0 ? '#FFC63D' : (i === 1 ? '#D7DCE6' : (i === 2 ? '#E0A46A' : 'var(--dim)'))}">${i + 1}</div>
       <div class="tt"><div class="t1">${esc(x.name)}</div></div>
-      <div class="val" style="color:#FFDC85">${x.coins}</div></div>`).join('') : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش هدايا النهاردة</div></div></div>';
-    $('#leaders').innerHTML = rows(d.givers);
+      <div class="val" style="color:#FFDC85">${x.coins}</div></div>`).join('') : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش هدايا في الفترة دي</div></div></div>';
+    if ($('#leaders')) $('#leaders').innerHTML = rows(d.givers);
+    if ($('#leadersHosts')) $('#leadersHosts').innerHTML = rows(d.hosts);
+    if ($('#lbRangeLbl')) $('#lbRangeLbl').textContent = LB_LABEL[lbRange] || '';
+    if ($('#lbRangeLbl2')) $('#lbRangeLbl2').textContent = LB_LABEL[lbRange] || '';
+    $$('#lbTabs .utab').forEach(t => t.classList.toggle('on', t.dataset.range === lbRange));
   } catch {}
 }
+if ($('#lbTabs')) $$('#lbTabs .utab').forEach(t => t.onclick = () => { lbRange = t.dataset.range; loadLeaders(); });
 $('#boxBtn').onclick = async () => {
   try {
     const r = await api('/api/luckybox', { method: 'POST', body: '{}' });

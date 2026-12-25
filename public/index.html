@@ -297,8 +297,13 @@
     <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">مهام اليوم</div><div class="more gradtext" id="missionCount">0/4</div></div>
     <div class="pad"><div class="rows" id="missions"></div></div>
 
-    <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">المتصدرين</div><div class="more" style="color:var(--dim2)">آخر 24 ساعة</div></div>
-    <div class="pad"><div class="rows" id="leaders"></div></div>
+    <div class="secthead" style="margin-top:16px;margin-bottom:8px"><div class="h3">المتصدرين</div><div class="more" style="color:var(--dim2)" id="lbRangeLbl">آخر 24 ساعة</div></div>
+    <div class="pad"><div class="utabs" id="lbTabs" style="margin-top:0">
+      <div class="utab on" data-range="day">اليوم</div><div class="utab" data-range="week">الأسبوع</div><div class="utab" data-range="month">الشهر</div>
+    </div></div>
+    <div class="pad" style="margin-top:10px"><div class="rows" id="leaders"></div></div>
+    <div class="secthead" style="margin-top:14px;margin-bottom:8px"><div class="h3">أعلى المذيعين</div><div class="more" style="color:var(--dim2)" id="lbRangeLbl2">آخر 24 ساعة</div></div>
+    <div class="pad"><div class="rows" id="leadersHosts"></div></div>
 
     <div class="secthead" style="margin-top:16px;margin-bottom:0"><div class="h3">طلبات الشحن</div><div class="more gradtext">الكل</div></div>
     <div class="pad" style="margin-top:8px" id="orders"></div>

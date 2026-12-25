@@ -326,7 +326,9 @@ export default {
 
     if (p === '/api/leaderboard') {
       const ids = (await getJson(env, 'rooms')) || [];
-      const since = Date.now() - 24 * 3600 * 1000;
+      const range = url.searchParams.get('range') || 'day';
+      const span = range === 'month' ? 30 * 24 * 3600 * 1000 : (range === 'week' ? 7 * 24 * 3600 * 1000 : 24 * 3600 * 1000);
+      const since = Date.now() - span;
       const givers = {}, hosts = {};
       for (const rid of ids) {
         const evs = (await getJson(env, 'g:' + rid)) || [];
@@ -339,7 +341,7 @@ export default {
         }
       }
       const top = obj => Object.entries(obj).map(([name, coins]) => ({ name, coins })).sort((a, b) => b.coins - a.coins).slice(0, 10);
-      return j({ givers: top(givers), hosts: top(hosts) });
+      return j({ range, since, givers: top(givers), hosts: top(hosts) });
     }
 
 
