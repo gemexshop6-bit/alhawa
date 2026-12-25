@@ -1,0 +1,106 @@
+import { HTML } from './worker_html.js';
+
+const enc = new TextEncoder();
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+async function livekitToken(env, identity, name, room, isHost) {
+  const now = Math.floor(Date.now()/1000);
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    iss: env.LK_API_KEY, sub: identity, name, nbf: now - 10, exp: now + 7200,
+    video: { roomJoin: true, room, canPublish: isHost, canSubscribe: true, canPublishData: true }
+  };
+  const data = b64url(enc.encode(JSON.stringify(header))) + '.' + b64url(enc.encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.LK_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  return data + '.' + b64url(sig);
+}
+
+const users = new Map(), tokens = new Map(), rooms = new Map();
+const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
+const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
+const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
+
+function me(req) {
+  const t = (req.headers.get('authorization')||'').replace('Bearer ','').trim();
+  const id = tokens.get(t); const u = id && users.get(id);
+  return u && !u.banned ? u : null;
+}
+function push(room) {
+  const msg = JSON.stringify({ type:'viewers', roomId: room.id, count: room.viewers.size, ended: room.ended });
+  for (const ws of room.sockets) { try { ws.send(msg); } catch (e) {} }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+
+    if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
+
+    if (p === '/api/login' && req.method === 'POST') {
+      const b = await req.json().catch(()=>({}));
+      const name = String(b.name||'').trim().slice(0,24);
+      if (name.length < 2) return j({ error:'name_required' }, 400);
+      let u = [...users.values()].find(x => x.name === name);
+      if (!u) { u = { id: uid(), name, coins: 100, banned: false }; users.set(u.id, u); }
+      if (u.banned) return j({ error:'banned' }, 403);
+      const t = uid(20); tokens.set(t, u.id);
+      return j({ token: t, user: pub(u) });
+    }
+
+    if (p === '/api/rooms' && req.method === 'GET')
+      return j({ rooms: [...rooms.values()].filter(r=>!r.ended).map(r=>({ id:r.id, title:r.title, hostName:r.hostName, viewers:r.viewers.size, category:r.category })) });
+
+    if (p === '/api/rooms' && req.method === 'POST') {
+      const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
+      const b = await req.json().catch(()=>({}));
+      const id = uid(6);
+      const room = { id, title: String(b.title||'').trim().slice(0,60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category:'عام', ended:false, viewers:new Set(), sockets:new Set() };
+      rooms.set(id, room);
+      return j({ room: { id, title: room.title, hostName: room.hostName, viewers: 0, category: room.category } });
+    }
+
+    const m = p.match(/^\/api\/rooms\/([a-z0-9]+)(\/end)?$/);
+    if (m) {
+      const room = rooms.get(m[1]);
+      if (!room) return j({ error:'not_found' }, 404);
+      if (m[2] && req.method === 'POST') {
+        const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
+        if (room.hostId !== u.id) return j({ error:'not_host' }, 403);
+        room.ended = true; push(room); return j({ ok:true });
+      }
+      return j({ room: { id:room.id, title:room.title, hostName:room.hostName, viewers:room.viewers.size, ended:room.ended, category:room.category } });
+    }
+
+    if (p === '/api/token') {
+      const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
+      const room = rooms.get(url.searchParams.get('room') || '');
+      if (!room) return j({ error:'not_found' }, 404);
+      if (room.ended) return j({ error:'ended' }, 410);
+      if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
+      const isHost = room.hostId === u.id;
+      return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
+    }
+
+    if (p === '/ws') {
+      const room = rooms.get(url.searchParams.get('room') || '');
+      if (!room) return new Response('no room', { status: 404 });
+      const viewerId = tokens.get(url.searchParams.get('token') || '');
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      server.accept();
+      room.sockets.add(server);
+      if (viewerId) room.viewers.add(viewerId);
+      push(room);
+      server.addEventListener('close', () => {
+        room.sockets.delete(server);
+        if (viewerId) room.viewers.delete(viewerId);
+        push(room);
+      });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  }
+};

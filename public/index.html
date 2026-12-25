@@ -161,16 +161,6 @@ async function enterRoom(id, host) {
   $('#roomTitle').textContent = info?.room?.title || 'بث';
   $('#viewerCount').textContent = info?.room?.viewers ?? 0;
 
-  // presence socket -> live viewer count
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws?room=${id}&token=${session.token}`);
-  ws.onmessage = ev => {
-    const m = JSON.parse(ev.data);
-    if (m.type === 'viewers') {
-      $('#viewerCount').textContent = m.count;
-      if (m.ended && !isHost) { toast('البث انتهى'); leave(); }
-    }
-  };
 
   // real video via LiveKit
   const cfg = await api('/api/config');
@@ -187,8 +177,12 @@ async function enterRoom(id, host) {
       if (pub.track && pub.track.kind === 'video') pub.track.attach($('#remoteVideo'));
     });
     lk.on(LK.RoomEvent.Disconnected, () => { if (!isHost) { toast('انقطع الاتصال'); leave(); } });
+    const showCount = () => { $('#viewerCount').textContent = lk ? lk.numParticipants : 0; };
+    lk.on(LK.RoomEvent.ParticipantConnected, showCount);
+    lk.on(LK.RoomEvent.ParticipantDisconnected, showCount);
     window.__lk = lk;
     await lk.connect(url, token);
+    $('#viewerCount').textContent = lk.numParticipants;
     if (host) {
       await lk.localParticipant.enableCameraAndMicrophone();
       for (const pub of lk.localParticipant.videoTrackPublications.values()) {
