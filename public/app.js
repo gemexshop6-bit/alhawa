@@ -128,7 +128,7 @@ function show(name, opts = {}) {
   if (opts.back) backTarget = curScreen;
   curScreen = name;
   $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
-  if (name === 'home') loadRooms();
+  if (name === 'home') { loadRooms(); refreshNotifDot(); }
   if (name === 'explore') loadExplore();
   if (name === 'clips') loadClips();
   if (name === 'settings') loadPrefs();
@@ -355,6 +355,15 @@ function bindSearch() {
   });
 }
 bindSearch();
+
+async function refreshNotifDot() {
+  const el = $('#bellDot');
+  if (!el || !session) return;
+  try {
+    const d = await api('/api/notifications');
+    el.style.display = d.unread ? 'block' : 'none';
+  } catch { /* keep the current state */ }
+}
 
 async function loadNotif() {
   try {
