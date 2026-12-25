@@ -1039,7 +1039,16 @@ async function enterRoom(id, host) {
   $('#watchGift').style.display = host ? 'none' : '';
   $('#watchClose').style.display = host ? 'none' : '';
   show('room');
-  const info = await api('/api/rooms/' + id).catch(() => null);
+  let info = null;
+  try { info = await api('/api/rooms/' + id); }
+  catch (e) {
+    roomId = null; roomMeta = null;
+    show('home');
+    if (e.message === 'not_found') toast('البث ده خلص أو مش موجود');
+    else if (e.message === 'ended') toast('البث ده خلص');
+    else toast('مش قادر أفتح البث — اتأكد من النت وجرّب تاني');
+    return;
+  }
   roomMeta = info?.room || null;
   if (!host && roomMeta && roomMeta.entryPrice > 0 && !roomMeta.paid) {
     openPaywall(roomMeta);
@@ -1188,7 +1197,24 @@ async function leaveRoom() {
   $('#giftSheet').classList.remove('on');
   show('home');
 }
-$('#roomEnd').onclick = () => { toast('تم إنهاء البث'); leaveRoom(); };
+function askConfirm(title, body, okText) {
+  return new Promise(res => {
+    const sh = $('#confirmSheet');
+    if (!sh) return res(false);
+    $('#cfTitle').textContent = title;
+    $('#cfBody').textContent = body;
+    $('#cfOk').textContent = okText || 'تأكيد';
+    sh.style.display = 'grid';
+    const done = v => { sh.style.display = 'none'; $('#cfOk').onclick = null; $('#cfCancel').onclick = null; res(v); };
+    $('#cfOk').onclick = () => done(true);
+    $('#cfCancel').onclick = () => done(false);
+  });
+}
+$('#roomEnd').onclick = async () => {
+  const ok = await askConfirm('إنهاء البث؟', 'البث هيقفل على كل المشاهدين ومش هتقدر ترجع لنفس البث تاني.', 'إنهاء البث');
+  if (!ok) return;
+  toast('تم إنهاء البث'); leaveRoom();
+};
 $('#roomBack').onclick = leaveRoom;
 $('#watchClose').onclick = leaveRoom;
 $('#followBtn').onclick = toggleFollow;
