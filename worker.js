@@ -1378,6 +1378,12 @@ async function handleRequest(req, env) {
         await putJson(env, 'r:' + room.id, room);
       }
       await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
+      /* leave a line in the chat so a gift is not only a flash on screen */
+      try {
+        const gm = (await getJson(env, 'm:' + room.id)) || [];
+        gm.push({ id: uid(6), userId: u.id, name: u.name, text: gift.name, at: Date.now(), gift: true, giftId: gift.id, coins: paidPrice });
+        await putJson(env, 'm:' + room.id, gm.slice(-60), 86400);
+      } catch {}
       return j({ ok: true, coins: u.coins, free: freeOk, event: ev });
     }
 

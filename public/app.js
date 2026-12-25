@@ -1442,6 +1442,11 @@ $('#followBtn').onclick = toggleFollow;
 /* ---------- chat ---------- */
 const BADGE_ICON = { supporter: 'i-heart', gold: 'i-crown', star: 'i-star' };
 function msgHTML(m, small) {
+  if (m.gift) {
+    return `<div class="msg giftmsg" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}">
+      <svg style="width:13px;height:13px;stroke:#FFC63D;fill:none;stroke-width:2;flex:0 0 auto"><use href="#i-gift"/></svg>
+      <span class="un">${esc(m.name)}</span><span class="tx">بعت ${esc(m.text)}</span>${m.coins ? `<span class="scpill">${m.coins} كوين</span>` : ''}</div>`;
+  }
   const badge = m.badge && BADGE_ICON[m.badge]
     ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
