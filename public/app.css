@@ -92,3 +92,9 @@ body{font-size:14px}
 /* settings toggles */
 .toggle{cursor:pointer}
 .row-item{cursor:pointer}
+
+/* viewer panel spacing */
+#wpanel{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#wpanel .inputbar input::placeholder{color:#A6B2C6}
+#wpanel .quick .qgift{flex:1;min-width:0}
+#supporters{min-height:44px;align-items:center}

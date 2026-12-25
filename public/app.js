@@ -273,6 +273,20 @@ function msgHTML(m, small) {
   const u = `<span class="u">${esc(m.name)}</span>`;
   return `<div class="msg"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
+function renderSupporters(list) {
+  const box = $('#supporters');
+  if (!box) return;
+  if (!list || !list.length) {
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;width:100%;padding:2px 0">
+      <div style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.22);display:grid;place-items:center">
+      <svg style="width:16px;height:16px;stroke:#8E7F74;fill:none;stroke-width:2"><use href="#i-crown"/></svg></div>
+      <div class="t2" style="font-size:11px;font-weight:800;color:#8E7F74">لسه محدش بعت هدية — كن أول داعم</div></div>`;
+    return;
+  }
+  box.innerHTML = list.slice(0, 5).map((s2, i) => `<div class="gifter">${avin(s2.name, 38)}
+    <div class="n">${esc(s2.name)}</div><div class="c">${s2.coins}</div></div>`).join('');
+}
+
 async function loadChat() {
   if (!roomId) return;
   try {
@@ -290,7 +304,8 @@ async function sendChat() {
   catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : 'مش قادر أبعت'); }
 }
 $('#roomSend').onclick = sendChat;
-$('#watchSend').onclick = () => { const v = prompt('اكتب تعليقك'); if (v && v.trim()) { $('#watchInput').value = v; sendChat(); } };
+$('#watchSend').onclick = sendChat;
+$('#watchInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
 $('#roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
 
 /* ---------- gifts ---------- */
