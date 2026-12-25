@@ -148,7 +148,7 @@ body{font-size:14px}
 
 /* ---------- viewer room: 9:16 stage, chat floating over the video, compact bottom panel ---------- */
 #wbottom{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;flex-direction:column;
-  background:linear-gradient(180deg,rgba(6,4,3,.9) 0,rgba(6,4,3,.96) 24px,#0B0806 110px)}
+  background:#0B0806;border-top:1px solid rgba(255,255,255,.06)}
 #s-room:not(.viewer) #wbottom{display:none}
 /* the picture keeps the whole area above the panel, so a 9:16 stream is a real 9:16 stage */
 #s-room.viewer .vidwrap{height:calc(100% - var(--panel-h,150px))}
@@ -156,8 +156,7 @@ body{font-size:14px}
 
 /* chat: one row per message, opaque bubbles, rows never overlap or clip */
 .wchat{display:flex;flex-direction:column;gap:7px;justify-content:flex-end;padding:2px 14px 10px;
-  max-height:40vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 10px);mask-image:linear-gradient(180deg,transparent 0,#000 10px)}
+  max-height:40vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none}
 .wchat::-webkit-scrollbar{display:none}
 .wchat .msg{flex:0 0 auto;align-items:flex-start;row-gap:4px}
 .wchat .msg .u{background:#171009;border-radius:9px;padding:1px 7px;text-shadow:none}
