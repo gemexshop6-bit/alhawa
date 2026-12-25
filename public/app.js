@@ -455,15 +455,16 @@ $('#startBtn').onclick = async () => {
 
 /* ---------- room ---------- */
 let videoAttached = false, vidFallbackOn = false;
-/* keep the centre stage state (avatar + message + button) clear of the chat / viewer panel */
+/* keep the centre stage state (avatar + message + button) clear of the top bar, the chat and the viewer panel */
+function elShown(el) { return !!(el && el.style.display !== 'none' && el.getClientRects().length); }
 function stageBandHeight() {
   const s = $('#s-room');
   if (!s || !s.classList.contains('on')) return 0;
   let top = null;
   const chat = $('#roomChat');
-  if (chat && chat.offsetParent && chat.offsetHeight > 0) top = chat.getBoundingClientRect().top;
+  if (elShown(chat)) top = chat.getBoundingClientRect().top;
   const wp = $('#wpanel');
-  if (wp && wp.offsetParent && wp.style.display !== 'none') {
+  if (elShown(wp)) {
     const t = wp.getBoundingClientRect().top;
     top = top === null ? t : Math.min(top, t);
   }
@@ -473,13 +474,17 @@ function stageBandHeight() {
 function fitStageOverlap() {
   const fb = $('#vidFallback');
   if (!fb) return;
-  let band = stageBandHeight();
-  const room = window.innerHeight || 700;
-  if (band) band = Math.min(band, Math.max(0, room - 250));
-  const px = band ? band + 'px' : '24px';
-  fb.style.paddingBottom = px;
-  const nc = $('#stageNoCam');
-  if (nc) nc.style.paddingBottom = px;
+  const H = window.innerHeight || 700;
+  const band = stageBandHeight();
+  const topPad = 140;
+  fb.style.paddingTop = topPad + 'px';
+  fb.style.paddingBottom = (band ? band + 14 : 24) + 'px';
+  const avail = H - band - topPad - 20;
+  const tight = avail < 235;
+  const av = $('#vfAv'), nm = $('#vfName'), msg = $('#vfMsg');
+  if (av) av.style.display = tight ? 'none' : '';
+  if (nm) nm.style.display = tight ? 'none' : '';
+  if (msg) msg.style.fontSize = tight ? '11px' : '';
 }
 window.addEventListener('resize', () => { if (curScreen === 'room') fitStageOverlap(); });
 window.addEventListener('orientationchange', () => setTimeout(fitStageOverlap, 250));
