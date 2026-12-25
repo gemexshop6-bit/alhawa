@@ -1256,7 +1256,7 @@ async function enterRoom(id, host) {
   setTimeout(() => {
     if (videoAttached || curScreen !== 'room') return;
     if (host) showVidFallback(true, 'كاميرتك مش ظاهرة — الشات والهدايا شغالين. جرّب تشغيل الكاميرا تاني.', true);
-    else showVidFallback(true, 'مستني الفيديو يوصل… لو فضل كده المذيع مش بيبث كاميرا دلوقتي');
+    else showVidFallback(true, 'مستني الفيديو يوصل… لو فضل كده يبقى المذيع مش شغّل الكاميرا لسه');
   }, host ? 5000 : 3500);
   const hostName = roomMeta?.hostName || 'بث';
   $('#roomHostName').textContent = hostName;
