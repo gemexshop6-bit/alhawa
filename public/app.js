@@ -1007,6 +1007,18 @@ async function enterRoom(id, host) {
   const liveOk = await connectLive(id, host);
   if (liveOk) startHeartbeat();
   if (!liveOk && host && $('#noCamBanner')) $('#noCamBanner').style.display = 'flex';
+  if (!host) {
+    setTimeout(() => {
+      if (!roomId || isHost) return;
+      const hasVideo = lk && lk.remoteParticipants && [...lk.remoteParticipants.values()].some(p => p.videoTrackPublications && [...p.videoTrackPublications.values()].some(pub => pub.isSubscribed && pub.track));
+      if (!hasVideo && $('#noCamBanner')) {
+        const b = $('#noCamBanner');
+        b.querySelector('div[style*="flex:1"]').innerHTML = '<div style="font-size:11.5px;font-weight:900">المذيع مش بيبث فيديو دلوقتي</div><div class="sub" style="font-size:10.5px">الشات والهدايا شغالين</div>';
+        const btn = b.querySelector('#noCamShare'); if (btn) btn.style.display = 'none';
+        b.style.display = 'flex';
+      }
+    }, 6000);
+  }
   if (!liveOk && !host && $('#noCamBanner')) {
     const b = $('#noCamBanner');
     b.querySelector('div[style*="flex:1"]').innerHTML = '<div style="font-size:11.5px;font-weight:900">الفيديو مش واصل</div><div class="sub" style="font-size:10.5px">الشات والهدايا شغالين — جرّب تقفل وتفتح</div>';
