@@ -564,7 +564,9 @@ async function loadTournament() {
     const days = Math.floor(leftMs / 86400000), hrs = Math.floor((leftMs % 86400000) / 3600000);
     if ($('#tournLeft')) $('#tournLeft').textContent = leftMs > 0 ? (days > 0 ? ('باقي ' + days + ' يوم') : ('باقي ' + hrs + ' ساعة')) : 'خلصت';
     if ($('#tournPrizes')) $('#tournPrizes').textContent = (d.prizes || []).map((p, i) => (i + 1) + ') ' + p).join(' · ') + ' كوين';
-    const rows = (d.winners && d.winners.length ? d.winners : d.rows).map((r, i) => `<div class="row-item">
+    const lw = d.lastWeek && d.lastWeek.winners && d.lastWeek.winners.length ? d.lastWeek.winners : null;
+    if ($('#tournLast') ) $('#tournLast').innerHTML = lw ? ('<div class="secthead" style="margin-top:0"><div class="h3">فايزين الأسبوع اللي فات</div></div>' + lw.map(w => `<div class="row-item"><div class="ti" style="font-weight:900;color:#FFC63D">${w.rank}</div><div class="tt"><div class="t1">${esc(w.name)}</div><div class="t2">+${w.prize} كوين</div></div><div class="val" style="color:#FFDC85">${w.coins}</div></div>`).join('')) : '';
+    const rows = (d.rows || []).map((r, i) => `<div class="row-item">
       <div class="ti" style="font-weight:900;color:${i === 0 ? '#FFC63D' : (i === 1 ? '#D7DCE6' : (i === 2 ? '#E0A46A' : 'var(--dim)'))}">${i + 1}</div>
       <div class="tt"><div class="t1">${esc(r.name)}</div>${r.prize ? `<div class="t2">+${r.prize} كوين جائزة</div>` : ''}</div>
       <div class="val" style="color:#FFDC85">${r.coins}</div></div>`).join('');

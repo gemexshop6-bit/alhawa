@@ -478,38 +478,46 @@ export default {
     if (p === '/api/tournament' && req.method === 'GET') {
       const st = await getSettings(env);
       const week = weekWindow();
-      const entries = (await getJson(env, 'tourn:' + week.key)) || [];
-      const rows = [];
-      for (const e of entries) {
-        const led = (await getJson(env, 'led:' + e.hostId)) || [];
-        const coins = led.reduce((a, x) => a + ((x.at >= week.start && x.at < week.end && ['gift', 'superchat', 'entry'].includes(x.kind)) ? (x.coins || 0) : 0), 0);
-        rows.push({ hostId: e.hostId, name: e.name, roomId: e.roomId, coins });
-      }
-      rows.sort((a, b) => b.coins - a.coins);
-      let settled = await getJson(env, 'tournsettled:' + week.key);
-      let winners = null;
-      if (!settled && Date.now() > week.end && rows.length) {
-        const prizes = Array.isArray(st.tournamentPrizes) ? st.tournamentPrizes : [500, 300, 200];
-        winners = [];
-        for (let i = 0; i < Math.min(3, rows.length); i++) {
+      const prizes = Array.isArray(st.tournamentPrizes) ? st.tournamentPrizes : [500, 300, 200];
+      const standings = async w => {
+        const entries = (await getJson(env, 'tourn:' + w.key)) || [];
+        const rows = [];
+        for (const e of entries) {
+          const led = (await getJson(env, 'led:' + e.hostId)) || [];
+          const coins = led.reduce((a, x) => a + ((x.at >= w.start && x.at < w.end && ['gift', 'superchat', 'entry'].includes(x.kind)) ? (x.coins || 0) : 0), 0);
+          rows.push({ hostId: e.hostId, name: e.name, roomId: e.roomId, coins });
+        }
+        rows.sort((a, b) => b.coins - a.coins);
+        return rows;
+      };
+
+      // settle last week's tournament (idempotent, runs once)
+      const prev = weekWindow(Date.now() - 7 * 24 * 3600 * 1000);
+      let prevSettled = await getJson(env, 'tournsettled:' + prev.key);
+      if (!prevSettled) {
+        const prevRows = await standings(prev);
+        const winners = [];
+        for (let i = 0; i < Math.min(3, prevRows.length); i++) {
           const prize = Number(prizes[i]) || 0;
           if (!prize) continue;
-          const wu = await getJson(env, 'u:' + rows[i].hostId);
+          const wu = await getJson(env, 'u:' + prevRows[i].hostId);
           if (!wu) continue;
           wu.coins = (wu.coins || 0) + prize;
-          await putJson(env, 'u:' + rows[i].hostId, wu);
+          await putJson(env, 'u:' + prevRows[i].hostId, wu);
           const pl = (await getJson(env, 'led:platform')) || [];
-          pl.push({ id: uid(6), at: Date.now(), kind: 'tournament_prize', hostId: rows[i].hostId, from: rows[i].name, coins: prize, note: 'جائزة مسابقة الأسبوع ' + week.key });
+          pl.push({ id: uid(6), at: Date.now(), kind: 'tournament_prize', hostId: prevRows[i].hostId, from: prevRows[i].name, coins: prize, note: 'جائزة مسابقة الأسبوع ' + prev.key });
           await putJson(env, 'led:platform', pl.slice(-2000));
-          winners.push({ name: rows[i].name, coins: rows[i].coins, prize, rank: i + 1 });
+          winners.push({ name: prevRows[i].name, coins: prevRows[i].coins, prize, rank: i + 1 });
         }
-        await putJson(env, 'tournsettled:' + week.key, { at: Date.now(), winners });
-        settled = { at: Date.now(), winners };
+        prevSettled = { at: Date.now(), week: prev.key, winners };
+        await putJson(env, 'tournsettled:' + prev.key, prevSettled);
       }
+
+      const rows = await standings(week);
       return j({
         week: week.key, start: week.start, end: week.end, on: !!st.tournamentOn,
-        prizes: Array.isArray(st.tournamentPrizes) ? st.tournamentPrizes : [500, 300, 200],
-        rows: rows.slice(0, 20), winners: settled ? settled.winners : null
+        prizes, rows: rows.slice(0, 20),
+        lastWeek: { week: prevSettled.week, winners: prevSettled.winners || [] }
       });
     }
 
