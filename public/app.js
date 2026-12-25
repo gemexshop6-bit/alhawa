@@ -1048,7 +1048,7 @@ function scPaint() {
   if (!b) return;
   const coins = session?.user?.coins ?? 0;
   const short = scAmount - coins;
-  b.classList.toggle('off', short > 0);
+  b.classList.toggle('dim', short > 0);
   b.textContent = short > 0 ? `ناقصك ${short} كوين — اشحن الأول` : `ابعت السوبر شات · ${scAmount} كوين`;
 }
 if ($('#scAmounts')) $$('#scAmounts .chip').forEach(c => c.onclick = () => {
