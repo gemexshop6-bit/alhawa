@@ -659,6 +659,10 @@ async function switchToCamera() {
   } catch (e) { toast('مش قادر أشغّل الكاميرا'); }
 }
 
+if ($('#noCamShare')) $('#noCamShare').onclick = async () => {
+  const ok = await publishHostScreen();
+  if (ok && $('#noCamBanner')) $('#noCamBanner').style.display = 'none';
+};
 if ($('#railScreen')) $('#railScreen').onclick = () => {
   if (hostScreenStream) switchToCamera(); else publishHostScreen();
 };
@@ -945,6 +949,8 @@ async function enterRoom(id, host) {
 
   const liveOk = await connectLive(id, host);
   if (liveOk) startHeartbeat();
+  if (!liveOk && host && $('#noCamBanner')) $('#noCamBanner').style.display = 'flex';
+  if (liveOk && $('#noCamBanner')) $('#noCamBanner').style.display = 'none';
 }
 
 let lkModule = null, lkWatch = null, lkWasConnected = false;
@@ -1103,7 +1109,9 @@ async function loadChat() {
 });
 async function sendChat() {
   const el = isHost ? $('#roomInput') : $('#watchInput');
-  const text = (el.value || '').trim(); if (!text || !roomId) return;
+  const text = (el.value || '').trim();
+  if (!roomId) return;
+  if (!text) { toast('اكتب رسالة الأول'); return; }
   el.value = '';
   try { await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) }); await loadChat(); }
   catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : e.message === 'slow_down' ? 'استنى شوية بين الرسايل' : 'مش قادر أبعت'); }
