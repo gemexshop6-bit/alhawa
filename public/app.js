@@ -240,6 +240,8 @@ async function enterRoom(id, host) {
   $$('#s-room .rail, #s-room .chat, #s-room .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
+  $('#watchGift').style.display = host ? 'none' : '';
+  $('#watchClose').style.display = host ? 'none' : '';
   show('room');
   const info = await api('/api/rooms/' + id).catch(() => null);
   roomMeta = info?.room || null;
