@@ -330,3 +330,7 @@ input,.field input{min-height:24px}
 .qchip{position:absolute;top:132px;left:14px;z-index:4;padding:5px 11px;border-radius:12px;
   background:rgba(8,11,17,.74);border:1px solid var(--line2);color:#F2E8DF;font-size:11px;font-weight:900;
   backdrop-filter:blur(10px);cursor:pointer;user-select:none}
+
+/* the viewer's last-support list must never cut a message in half: it scrolls and always sits at the newest line */
+#watchChat{max-height:152px!important;overflow-y:auto!important;scrollbar-width:none}
+#watchChat::-webkit-scrollbar{display:none}

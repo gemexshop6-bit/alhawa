@@ -1950,6 +1950,8 @@ async function loadChat() {
     $('#watchChat').innerHTML = last.length
       ? last.slice(-3).map(m => msgHTML(m, true)).join('')
       : `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:2px 0">لسه مفيش تعليقات</div>`;
+    const wcBox = $('#watchChat');
+    if (wcBox) wcBox.scrollTop = wcBox.scrollHeight;
   } catch {
     if (!chatFailed) {
       chatFailed = true;
