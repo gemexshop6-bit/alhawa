@@ -1467,6 +1467,27 @@ async function handleRequest(req, env) {
       return j({ ok: true, coins: u.coins, free: freeOk, event: ev });
     }
 
+    const shareUp = p.match(/^\/api\/rooms\/([a-z0-9]+)\/share-image$/);
+    if (shareUp && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + shareUp[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      if (room.hostId !== u.id) return j({ error: 'forbidden' }, 403);
+      const b = await req.json().catch(() => ({}));
+      const raw = String(b.data || '');
+      const b64 = raw.replace(/^data:image\/png;base64,/, '');
+      if (!b64 || b64.length > 700000) return j({ error: 'bad_image' }, 400);
+      let bytes;
+      try {
+        const bin = atob(b64);
+        bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      } catch { return j({ error: 'bad_image' }, 400); }
+      await env.KV.put('sh:' + room.id, bytes.buffer);
+      return j({ ok: true, url: '/share/' + room.id + '.png' });
+    }
+
     const giftList = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gifts$/);
     if (giftList && req.method === 'GET') {
       const events = (await getJson(env, 'g:' + giftList[1])) || [];
@@ -1645,7 +1666,59 @@ async function handleRequest(req, env) {
       return j({ error: 'unknown_admin_route' }, 404);
     }
 
+    /* share card image: uploaded by the host's browser when the stream starts */
+    const shareImg = p.match(/^\/share\/([a-z0-9]+)\.png$/);
+    if (shareImg && req.method === 'GET') {
+      try {
+        const blob = await env.KV.get('sh:' + shareImg[1]);
+        if (blob) {
+          const body = blob instanceof ArrayBuffer ? blob : (blob.buffer ? blob.buffer : blob);
+          return new Response(body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+        }
+      } catch {}
+      return Response.redirect(new URL('/assets/share-default.png', url.origin).toString(), 302);
+    }
+
     if (env.ASSETS) {
+      /* a shared link must carry its card in the HTML itself: WhatsApp and Facebook never run our JS */
+      const shareMatch = url.pathname.match(/^\/r\/([a-z0-9]+)\/?$/);
+      const shareId = shareMatch ? shareMatch[1] : (url.pathname === '/' ? clean(url.searchParams.get('room'), 12) : null);
+      if (shareId && req.method === 'GET') {
+        let room = null;
+        try { room = await getJson(env, 'r:' + shareId); } catch {}
+        let html = '';
+        try {
+          const page = await env.ASSETS.fetch(new Request(new URL('/', url.origin).toString(), { headers: req.headers }));
+          html = await page.text();
+        } catch {}
+        if (html) {
+          const title = room ? (room.title || ('بث ' + room.hostName)) : 'على الهوا — بث مباشر';
+          const desc = room
+            ? (room.hostName + ' بيبث دلوقتي على على الهوا — ادخل اتفرج وابعت هدايا')
+            : 'منصة البث المباشر المصرية — بثوث، هدايا، ودعم للمذيعين';
+          const img = url.origin + '/share/' + shareId + '.png';
+          const canon = url.origin + '/r/' + shareId;
+          const esc2 = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          const meta = [
+            '<meta property="og:type" content="video.other">',
+            '<meta property="og:site_name" content="على الهوا">',
+            '<meta property="og:title" content="' + esc2(title) + '">',
+            '<meta property="og:description" content="' + esc2(desc) + '">',
+            '<meta property="og:image" content="' + img + '">',
+            '<meta property="og:image:width" content="1200">',
+            '<meta property="og:image:height" content="630">',
+            '<meta property="og:url" content="' + canon + '">',
+            '<meta name="twitter:card" content="summary_large_image">',
+            '<meta name="twitter:title" content="' + esc2(title) + '">',
+            '<meta name="twitter:description" content="' + esc2(desc) + '">',
+            '<meta name="twitter:image" content="' + img + '">',
+            '<meta name="theme-color" content="#0A0705">'
+          ].join('\n    ');
+          html = html.replace(/<title>[^<]*<\/title>/, '<title>' + esc2(title + ' · على الهوا') + '</title>');
+          html = html.replace('</head>', '    ' + meta + '\n  </head>');
+          return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+        }
+      }
       const res = await env.ASSETS.fetch(req);
       const ct = res.headers.get('content-type') || '';
       if (/text\/html|javascript|text\/css/.test(ct)) {

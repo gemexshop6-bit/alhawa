@@ -552,6 +552,7 @@ $('#startBtn').onclick = async () => {
   const category = ($('#catChips .chip.on') || {}).dataset?.cat || 'دردشة';
   try {
     const { room } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ title, category, entryPrice }) });
+    uploadShareCard(room.id, title, session?.user?.name || '');
     stopMicMeter();
     if (previewStream) { previewStream.getTracks().forEach(t => t.stop()); previewStream = null; }
     enterRoom(room.id, true);
@@ -903,14 +904,94 @@ if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
   catch (e) { toast(e.message === 'tournament_off' ? 'المسابقة متوقفة دلوقتي' : 'مش قادر أشارك'); }
 };
 
+/* PWA: installable, and the shell opens even with no connection */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
+
+/* ---------- share ---------- */
+function shareLink(id) { return location.origin + '/r/' + (id || roomId); }
+
+function openShare() {
+  if (!roomId) return toast('افتح بث الأول');
+  const name = roomMeta?.hostName || 'مذيع';
+  if ($('#shareWho')) $('#shareWho').textContent = name + ' بيبث دلوقتي — ابعت اللينك لحد يتفرج';
+  $('#shareSheet').classList.add('on');
+}
+if ($('#wshare')) $('#wshare').onclick = openShare;
+if ($('#shareSheet')) $('#shareSheet').onclick = e => { if (e.target.id === 'shareSheet') e.currentTarget.classList.remove('on'); };
+if ($('#shareWa')) $('#shareWa').onclick = () => {
+  const text = 'تعالى شوف بث ' + (roomMeta?.hostName || '') + ' على على الهوا: ' + shareLink();
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  $('#shareSheet').classList.remove('on');
+};
+if ($('#shareFb')) $('#shareFb').onclick = () => {
+  window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareLink()), '_blank');
+  $('#shareSheet').classList.remove('on');
+};
+if ($('#shareCopy')) $('#shareCopy').onclick = async () => {
+  const link = shareLink();
+  try { await navigator.clipboard.writeText(link); toast('اللينك اتنسخ'); }
+  catch { toast('اللينك: ' + link); }
+  $('#shareSheet').classList.remove('on');
+};
+
+/* the card WhatsApp and Facebook show: drawn in the browser, where Arabic shapes correctly */
+async function buildShareCard(title, host) {
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch {}
+  const W = 1200, H = 630;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#120A04'); bg.addColorStop(.55, '#2B1306'); bg.addColorStop(1, '#FF5C00');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(950, 90, 10, 950, 90, 700);
+  rg.addColorStop(0, 'rgba(255,170,70,.5)'); rg.addColorStop(1, 'rgba(255,92,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  /* LIVE pill */
+  g.fillStyle = '#FF2D55'; g.beginPath(); g.roundRect ? g.roundRect(72, 64, 132, 52, 26) : g.rect(72, 64, 132, 52); g.fill();
+  g.fillStyle = '#fff'; g.font = '900 26px Cairo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('LIVE', 138, 91);
+  /* wordmark */
+  g.textAlign = 'right'; g.fillStyle = '#FFC63D'; g.font = '900 40px Cairo, sans-serif';
+  g.fillText('على الهوا', W - 72, 92);
+  /* title wrapped */
+  const words = String(title || 'بث مباشر').split(' ');
+  const lines = []; let cur = '';
+  g.font = '900 74px Cairo, sans-serif'; g.textAlign = 'right'; g.direction = 'rtl';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (g.measureText(t).width > W - 180 && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  const shown = lines.slice(0, 3);
+  g.fillStyle = '#FFFFFF';
+  shown.forEach((ln, i) => g.fillText(ln, W - 90, 300 + i * 92 - (shown.length - 1) * 30));
+  /* host */
+  g.font = '800 40px Cairo, sans-serif'; g.fillStyle = '#FFDC85';
+  g.fillText(host || '', W - 90, 470);
+  g.font = '700 30px Cairo, sans-serif'; g.fillStyle = 'rgba(255,255,255,.72)';
+  g.fillText('على الهوا · بث مباشر', W - 90, 545);
+  return c.toDataURL('image/png');
+}
+
+async function uploadShareCard(id, title, host) {
+  try {
+    const data = await buildShareCard(title, host);
+    await api('/api/rooms/' + id + '/share-image', { method: 'POST', body: JSON.stringify({ data }) });
+    return true;
+  } catch { return false; }
+}
+
 /* ---------- deep link: /?room=<id> ---------- */
 async function openLinkedRoom() {
   try {
-    const rid = new URLSearchParams(location.search).get('room');
+    const pm = location.pathname.match(/^\/r\/([a-z0-9]+)\/?$/);
+    const rid = pm ? pm[1] : new URLSearchParams(location.search).get('room');
     if (!rid || !session) return;
     const d = await api('/api/rooms/' + encodeURIComponent(rid)).catch(() => null);
     if (!d || !d.room) return;
-    history.replaceState({}, '', location.pathname);
+    if (!pm) history.replaceState({}, '', location.pathname);
     await enterRoom(rid, d.room.hostId === (session.user && session.user.id));
   } catch {}
 }
