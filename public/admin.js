@@ -11,6 +11,26 @@ async function api(path, opts = {}) {
   return d;
 }
 
+let toastTimer = null;
+function toast(m) {
+  const t = $('#admToast');
+  if (!t) return;
+  t.textContent = m;
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+}
+function errText(e) {
+  const m = e && e.message ? e.message : '';
+  if (m === 'unauthorized' || m === '401') return 'كلمة السر غلط أو الجلسة انتهت';
+  if (m === 'not_enough' || m === 'insufficient') return 'العملية مش مسموحة';
+  return m ? 'حصل خطأ: ' + m : 'حصل خطأ — جرّب تاني';
+}
+async function run(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); }
+  catch (e) { toast(errText(e)); }
+}
+
 function showPanel(on) {
   $('#panel').classList.toggle('hidden', !on);
   $('#loginBox').classList.toggle('hidden', on);
@@ -20,10 +40,17 @@ async function load() {
   try {
     data = await api('/api/admin/overview');
     showPanel(true);
+    if ($('#loginMsg')) $('#loginMsg').style.display = 'none';
     render();
   } catch (e) {
     showPanel(false);
+    const msg = $('#loginMsg');
+    if (key && e.message !== 'unauthorized' && e.message !== '401') {
+      if (msg) { msg.textContent = 'مش قادر أوصل للسيرفر — اتأكد من النت واضغط «تحديث»'; msg.style.display = 'block'; }
+      return;
+    }
     if (key) { $('#pass').value = ''; }
+    if (msg && key) { msg.textContent = 'كلمة السر غلط'; msg.style.display = 'block'; }
   }
 }
 
@@ -88,18 +115,19 @@ function render() {
     <input class="num" type="number" value="${p.coins}" data-pcoins="${p.id}">
     <input class="num" type="number" value="${p.egp}" data-pegp="${p.id}"><span class="t2">جنيه</span></div>`).join('');
 
-  $$('[data-approve]').forEach(b => b.onclick = async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.approve, userId: b.dataset.user, action: 'approve' }) }); load(); });
-  $$('[data-reject]').forEach(b => b.onclick = async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.reject, userId: b.dataset.user, action: 'reject' }) }); load(); });
-  $$('[data-savecoins]').forEach(b => b.onclick = async () => {
+  $$('[data-approve]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.approve, userId: b.dataset.user, action: 'approve' }) }); await load(); }, 'اتقبل الطلب'));
+  $$('[data-reject]').forEach(b => b.onclick = () => { if (!confirm('رفض طلب الشحن؟')) return; run(async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.reject, userId: b.dataset.user, action: 'reject' }) }); await load(); }, 'اترفض الطلب'); });
+  $$('[data-savecoins]').forEach(b => b.onclick = () => {
     const v = Number(document.querySelector(`[data-coins="${b.dataset.savecoins}"]`).value);
-    await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); load();
+    if (!confirm('تغيير رصيد المستخدم لـ ' + v + ' كوين؟ (بيستبدل الرصيد الحالي)')) return;
+    run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); await load(); }, 'اتحفظ الرصيد');
   });
-  $$('[data-role]').forEach(sel => sel.onchange = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: sel.dataset.role, role: sel.value }) }); toast('اتغير الدور'); });
-  $$('[data-warn]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); load(); });
-  $$('[data-ban]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); load(); });
-  $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
-  $$('[data-lockchat]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); load(); });
-  $$('[data-lockgifts]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); load(); });
+  $$('[data-role]').forEach(sel => sel.onchange = () => run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: sel.dataset.role, role: sel.value }) }); }, 'اتغير الدور'));
+  $$('[data-warn]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); await load(); }, 'اتسجل إنذار'));
+  $$('[data-ban]').forEach(b => b.onclick = () => { if (!confirm(b.dataset.val === '1' ? 'حظر المستخدم؟' : 'فك الحظر؟')) return; run(async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتحظر' : 'اتفك الحظر'); });
+  $$('[data-end]').forEach(b => b.onclick = () => { if (!confirm('إنهاء البث؟ هيقفل على المشاهدين.')) return; run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); await load(); }, 'اتنهى البث'); });
+  $$('[data-lockchat]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتقفل الشات' : 'اتفتح الشات'));
+  $$('[data-lockgifts]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتقفلت الهدايا' : 'اتفتحت الهدايا'));
   api('/api/admin/withdrawals').then(d => {
     const st = { pending: 'قيد المراجعة', approved: 'اتوافق', rejected: 'مرفوض', paid: 'اتحوّل' };
     $('#withdrawals').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="li">
@@ -109,7 +137,11 @@ function render() {
       ${w.status === 'pending' ? `<button class="b ok" data-wd="${w.id}" data-st="approved">موافقة</button><button class="b no" data-wd="${w.id}" data-st="rejected">رفض</button>` : ''}
       ${w.status === 'approved' ? `<button class="b ok" data-wd="${w.id}" data-st="paid">تم التحويل</button>` : ''}
     </div>`).join('') : '<div class="t2">مفيش طلبات سحب</div>';
-    $$('[data-wd]').forEach(b => b.onclick = async () => { await api('/api/admin/withdrawals', { method: 'POST', body: JSON.stringify({ id: b.dataset.wd, status: b.dataset.st }) }); load(); });
+    $$('[data-wd]').forEach(b => b.onclick = () => {
+      const label = b.dataset.st === 'paid' ? 'تأكيد إن التحويل اتعمل؟' : b.dataset.st === 'approved' ? 'موافقة على طلب السحب؟' : 'رفض طلب السحب؟';
+      if (!confirm(label)) return;
+      run(async () => { await api('/api/admin/withdrawals', { method: 'POST', body: JSON.stringify({ id: b.dataset.wd, status: b.dataset.st }) }); await load(); }, 'اتحدّث الطلب');
+    });
   }).catch(() => {});
   api('/api/admin/reports').then(d => {
     $('#reports').innerHTML = d.reports.length ? d.reports.map(r => `<div class="li">
@@ -118,7 +150,7 @@ function render() {
       <div class="tag2 ${r.status === 'open' ? '' : 'app'}">${r.status === 'open' ? 'مفتوح' : 'اتعالج'}</div>
       ${r.status === 'open' ? `<button class="b ok" data-rep="${r.id}">تم</button>` : ''}
     </div>`).join('') : '<div class="t2">مفيش بلاغات</div>';
-    $$('[data-rep]').forEach(b => b.onclick = async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.rep, status: 'resolved' }) }); load(); });
+    $$('[data-rep]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.rep, status: 'resolved' }) }); await load(); }, 'اتقفل البلاغ'));
   }).catch(() => {});
   api('/api/admin/audit').then(d => {
     const map = { ban: 'حظر', unban: 'فك حظر', warn: 'إنذار', coins: 'تعديل رصيد', topup_approve: 'قبول شحن', topup_reject: 'رفض شحن', end_stream: 'إنهاء بث' };
@@ -146,8 +178,7 @@ $('#saveSite').onclick = async () => {
   if (!isNaN(split)) body.earningsSplit = split;
   if (!isNaN(cegp)) body.coinEgp = cegp;
   if (!isNaN(minw)) body.minWithdraw = minw;
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
-  load();
+  run(async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }); await load(); }, 'اتحفظت الإعدادات');
 };
 if ($('#saveFeatures')) $('#saveFeatures').onclick = async () => {
   const num = id => { const v = ($(id).value || '').trim(); return v === '' ? undefined : Number(v); };
@@ -161,8 +192,7 @@ if ($('#saveFeatures')) $('#saveFeatures').onclick = async () => {
   const p1 = num('#prize1'), p2 = num('#prize2'), p3 = num('#prize3');
   if ([p1, p2, p3].every(x => !isNaN(x) && x !== undefined)) body.tournamentPrizes = [p1, p2, p3];
   if ($('#tTournament')) body.tournamentOn = $('#tTournament').classList.contains('on');
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
-  load();
+  run(async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) }); await load(); }, 'اتحفظت مميزات جديدة');
 };
 if ($('#tTournament')) $('#tTournament').onclick = () => $('#tTournament').classList.toggle('on');
 async function loadAdminClips() {
@@ -173,31 +203,34 @@ async function loadAdminClips() {
       <div class="grow"><div class="t1">${esc(c.title)}</div><div class="t2">${esc(c.userName)} · ${(c.size / 1048576).toFixed(1)} ميجا · ${new Date(c.at).toLocaleString('ar-EG')}</div></div>
       <a class="b" href="/clip/${c.id}" target="_blank" rel="noopener">فتح</a>
       <button class="b no" data-delclip="${c.id}">مسح</button></div>`).join('') : '<div class="t2">مفيش كليبس</div>';
-    $$('[data-delclip]').forEach(b => b.onclick = async () => {
+    $$('[data-delclip]').forEach(b => b.onclick = () => {
       if (!confirm('مسح الكليب؟')) return;
-      await api('/api/admin/clips', { method: 'POST', body: JSON.stringify({ id: b.dataset.delclip }) });
-      loadAdminClips();
+      run(async () => { await api('/api/admin/clips', { method: 'POST', body: JSON.stringify({ id: b.dataset.delclip }) }); await loadAdminClips(); }, 'اتمسح الكليب');
     });
   } catch { $('#adminClips').innerHTML = '<div class="t2">مش قادر أجيب الكليبس</div>'; }
 }
 
-$('#stopDouble').onclick = async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ doubleMinutes: null }) }); load(); };
+$('#stopDouble').onclick = () => run(async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ doubleMinutes: null }) }); await load(); }, 'اتوقفت المضاعفة');
 $('#saveGifts').onclick = async () => {
   const giftPrices = {};
   $$('[data-gprice]').forEach(i => giftPrices[i.dataset.gprice] = Math.max(1, Number(i.value) || 1));
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ giftPrices }) }); load();
+  run(async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ giftPrices }) }); await load(); }, 'اتحفظت أسعار الهدايا');
 };
 $('#savePkgs').onclick = async () => {
   const packages = {};
   $$('[data-pcoins]').forEach(i => { packages[i.dataset.pcoins] = { ...(packages[i.dataset.pcoins] || {}), coins: Math.max(1, Number(i.value) || 1) }; });
   $$('[data-pegp]').forEach(i => { packages[i.dataset.pegp] = { ...(packages[i.dataset.pegp] || {}), egp: Math.max(1, Number(i.value) || 1) }; });
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ packages }) }); load();
+  run(async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ packages }) }); await load(); }, 'اتحفظت الباقات');
 };
 $('#enter').onclick = async () => {
   key = $('#pass').value.trim();
   localStorage.setItem('alhawa_admin', key);
   await load();
-  if ($('#panel').classList.contains('hidden')) { $('#pass').value = ''; localStorage.removeItem('alhawa_admin'); alert('كلمة السر غلط'); }
+  if ($('#panel').classList.contains('hidden')) {
+    $('#pass').value = ''; localStorage.removeItem('alhawa_admin');
+    const msg = $('#loginMsg');
+    if (msg) { msg.textContent = 'كلمة السر غلط'; msg.style.display = 'block'; }
+  }
 };
 $('#refresh').onclick = load;
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter').click(); });
