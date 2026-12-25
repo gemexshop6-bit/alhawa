@@ -316,3 +316,11 @@ input,.field input{min-height:24px}
 /* rail: icons only, words come from the tooltip / on tap */
 .rail .lbl{display:none!important}
 #railLikes{display:block!important;font-size:10px;font-weight:900;color:#F2E8DF;margin-top:-3px;text-shadow:0 1px 4px #000}
+
+/* admin: new top-up orders stand out until the owner looks at them */
+.cnt{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;margin-inline-start:8px;
+  border-radius:11px;background:var(--grad);color:#1a0d03;font-size:12px;font-weight:900;vertical-align:middle}
+.cnt[hidden]{display:none}
+#orders .li.neword{border-inline-start:3px solid #FF7A18;background:rgba(255,122,24,.07)}
+#orders .li.neword .t1{font-weight:900}
+.tag2.newtag{background:var(--grad);color:#1a0d03;border-color:transparent;font-weight:900}

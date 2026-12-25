@@ -63,6 +63,7 @@ async function load() {
   try { render(); } catch (err) { /* a rendering slip must never bounce the owner back to the password box */ }
 }
 
+let lastPendingCount = null;
 function render() {
   const { users, rooms, orders, settings, gifts, packages } = data;
   $('#kUsers').textContent = users.length;
@@ -70,7 +71,21 @@ function render() {
   $('#kOrders').textContent = orders.filter(o => o.status === 'pending').length;
   $('#kCoins').textContent = users.reduce((a, u) => a + (u.coins || 0), 0);
 
-  $('#orders').innerHTML = orders.length ? orders.map(o => `<div class="li">
+  const pendingOrders = orders.filter(o => o.status === 'pending');
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('alhawa_seen_orders') || '[]'); } catch {}
+  const freshIds = pendingOrders.filter(o => seen.indexOf(o.id) < 0).map(o => o.id);
+  if ($('#ordersBadge')) {
+    $('#ordersBadge').textContent = pendingOrders.length;
+    $('#ordersBadge').hidden = pendingOrders.length === 0;
+  }
+  if ($('#ordersNote')) $('#ordersNote').hidden = freshIds.length === 0;
+  if (lastPendingCount !== null && pendingOrders.length > lastPendingCount) toast('في ' + pendingOrders.length + ' طلب شحن مستني المراجعة');
+  lastPendingCount = pendingOrders.length;
+  document.title = (pendingOrders.length ? '(' + pendingOrders.length + ') ' : '') + 'لوحة الإدارة · على الهوا';
+
+  $('#orders').innerHTML = orders.length ? orders.map(o => `<div class="li${freshIds.indexOf(o.id) > -1 ? ' neword' : ''}" data-ordrow="${o.id}">
+    ${freshIds.indexOf(o.id) > -1 ? '<span class="tag2 newtag">جديد</span>' : ''}
     ${o.shot ? `<div class="shotwrap"><img class="shot" src="${o.shot}" data-big="${o.id}" alt="إيصال الدفع"><b>إيصال</b></div>` : `<div class="shotwrap"><div class="shot empty">مفيش صورة</div></div>`}
     <div class="grow"><div class="t1">${esc(o.userName || '')} · ${o.coins} كوين · ${o.egp} ج.م</div>
       <div class="t2">من ${esc(o.sender || '')} · ${fmtTime(o.at)}</div></div>
@@ -125,6 +140,14 @@ function render() {
     <input class="num" type="number" value="${p.coins}" data-pcoins="${p.id}">
     <input class="num" type="number" value="${p.egp}" data-pegp="${p.id}"><span class="t2">جنيه</span></div>`).join('');
 
+  const markSeen = (ids) => {
+    try {
+      const cur = JSON.parse(localStorage.getItem('alhawa_seen_orders') || '[]');
+      const next = cur.concat(ids).filter((v, i, a) => a.indexOf(v) === i).slice(-200);
+      localStorage.setItem('alhawa_seen_orders', JSON.stringify(next));
+    } catch {}
+  };
+  if (freshIds.length) $$('[data-ordrow]').forEach(el => el.addEventListener('click', () => markSeen([el.dataset.ordrow]), { once: true }));
   $$('[data-approve]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.approve, userId: b.dataset.user, action: 'approve' }) }); await load(); }, 'اتقبل الطلب'));
   $$('[data-reject]').forEach(b => b.onclick = () => { if (!confirm('رفض طلب الشحن؟')) return; run(async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.reject, userId: b.dataset.user, action: 'reject' }) }); await load(); }, 'اترفض الطلب'); });
   $$('[data-savecoins]').forEach(b => b.onclick = () => {
@@ -254,3 +277,12 @@ $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter')
 if (key) {
   load().then(() => { if ($('#panel').classList.contains('hidden')) setTimeout(() => load(), 700); });
 } else showPanel(false);
+
+/* keep the panel honest while the owner leaves it open: refresh quietly, never while typing */
+setInterval(() => {
+  if (document.hidden || !key) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+  if (document.querySelector('.b.busy')) return;
+  load().catch(() => {});
+}, 45000);
