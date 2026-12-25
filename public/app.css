@@ -6,7 +6,7 @@ body{font-size:14px}
    radial-gradient(120% 52% at 86% -6%,rgba(255,92,0,.20),transparent 60%),
    radial-gradient(85% 42% at -8% 1%,rgba(255,179,32,.13),transparent 58%),
    linear-gradient(180deg,#120C07 0%,#0A0705 58%,#080503 100%)}
-.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:96px;
+.scr{position:absolute;inset:0;padding-top:env(safe-area-inset-top);overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:96px;
   -webkit-overflow-scrolling:touch}
 .scr.on{display:block}
 .scr.nopad{padding-bottom:0}

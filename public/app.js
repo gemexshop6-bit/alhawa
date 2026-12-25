@@ -76,6 +76,7 @@ function logout() {
 $('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
 
 /* ---------- home ---------- */
+function bindGo(scope) { (scope || document).querySelectorAll('[data-go]').forEach(b => { if (!b._b) { b._b = 1; b.onclick = () => show(b.dataset.go, { back: true }); } }); }
 function roomCard(r) {
   return `<div class="vcard" data-room="${r.id}">
     <div class="thumb" style="background:linear-gradient(150deg,#3A1F0C,#1C1410)">
@@ -97,16 +98,24 @@ function heroCard(r) {
       <div class="who">${avin(r.hostName, 24)}<span>${esc(r.hostName)}</span><span class="cat">· ${esc(r.category || 'دردشة')}</span></div></div>
   </div>`;
 }
-const emptyBox = (icon, t, s2) => `<div class="empty"><div class="eic"><svg><use href="#${icon}"/></svg></div>
-  <div class="et">${t}</div><div class="es">${s2}</div></div>`;
+const emptyBox = (icon, t, s2, cta) => `<div class="empty"><div class="eic"><svg><use href="#${icon}"/></svg></div>
+  <div class="et">${t}</div><div class="es">${s2}</div>${cta ? `<div class="cta" data-go="golive" style="margin-top:14px;height:44px;font-size:13px">${cta}</div>` : ''}</div>`;
+const CATS = [['i-play','ألعاب'],['i-wave','موسيقى'],['i-users','دردشة'],['i-fire','طبخ'],['i-star','ترفيه'],['i-trend','رياضة']];
+function catCards() {
+  return CATS.map(([ic, n]) => `<div class="vcard" style="padding:14px 10px;text-align:center">
+    <div style="width:40px;height:40px;border-radius:13px;margin:0 auto;display:grid;place-items:center;background:rgba(255,92,0,.14);border:1px solid rgba(255,92,0,.28)">
+    <svg class="ic" style="width:19px;height:19px;stroke:#FFB320"><use href="#${ic}"/></svg></div>
+    <div style="font-size:12px;font-weight:900;margin-top:8px">${n}</div></div>`).join('');
+}
 
 async function loadRooms() {
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms; } catch {}
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if (!rooms.length) {
-    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك');
+    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
     grid.innerHTML = '';
+    bindGo(hero);
     return;
   }
   hero.innerHTML = heroCard(rooms[0]);
@@ -117,10 +126,8 @@ async function loadRooms() {
 
 async function loadExplore() {
   const cats = [['i-play', 'ألعاب'], ['i-wave', 'موسيقى'], ['i-users', 'دردشة'], ['i-fire', 'طبخ'], ['i-star', 'ترفيه'], ['i-trend', 'رياضة']];
-  $('#catGrid').innerHTML = cats.map(([ic, n]) => `<div class="vcard" style="padding:14px 10px;text-align:center">
-    <div style="width:40px;height:40px;border-radius:13px;margin:0 auto;display:grid;place-items:center;background:rgba(255,92,0,.14);border:1px solid rgba(255,92,0,.28)">
-    <svg class="ic" style="width:19px;height:19px;stroke:#FFB320"><use href="#${ic}"/></svg></div>
-    <div style="font-size:12px;font-weight:900;margin-top:8px">${n}</div></div>`).join('');
+  $('#catGrid').innerHTML = catCards();
+  $('#homeCats').innerHTML = catCards();
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms; } catch {}
   $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('') : emptyBox('i-compass', 'مفيش بث في الأقسام دي', 'لسه محدش بث هنا — تقدر تبدأ انت');
@@ -396,5 +403,6 @@ $('#topupBtn').onclick = async () => {
 };
 
 /* ---------- boot ---------- */
+$$('[data-go]').forEach(b => b._b = 1);
 if (session) { paintUser(); show('home'); } else { show('login'); }
 window.addEventListener('beforeunload', () => { if (isHost && roomId) navigator.sendBeacon('/api/rooms/' + roomId + '/end'); });

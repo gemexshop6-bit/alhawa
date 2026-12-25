@@ -15,11 +15,6 @@
   <!-- ================= LOGIN ================= -->
   <section class="scr nopad" id="s-login">
     <div style="position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(64px);background:var(--amber);opacity:.10;bottom:-120px;right:-90px"></div>
-    <div class="status"><span>9:41</span><span class="sicons">
-      <svg viewBox="0 0 24 24"><path d="M2 20h3v-6H2zM7 20h3V9H7zM12 20h3V5h-3zM17 20h3V2h-3z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 20l3-4a4 4 0 0 0-6 0zM12 12c2 0 3.8.8 5 2l2-2.6A11 11 0 0 0 12 9c-2.7 0-5.2 1-7 2.4L7 14c1.2-1.2 3-2 5-2z"/></svg>
-      <svg viewBox="0 0 26 14"><rect x="1" y="2" width="20" height="10" rx="3" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="3" y="4" width="15" height="6" rx="1.6"/><path d="M23 5v4a2.4 2.4 0 0 0 0-4z"/></svg>
-    </span></div>
 
     <div style="position:relative;z-index:2;padding:22px 26px 0;text-align:center">
       <div style="width:76px;height:76px;border-radius:25px;background:var(--grad);margin:0 auto;display:grid;place-items:center;box-shadow:0 22px 48px -14px rgba(255,92,0,.9),inset 0 1px 0 rgba(255,255,255,.42)">
@@ -64,11 +59,6 @@
 
   <!-- ================= HOME ================= -->
   <section class="scr" id="s-home">
-    <div class="status"><span>9:41</span><span class="sicons">
-      <svg viewBox="0 0 24 24"><path d="M2 20h3v-6H2zM7 20h3V9H7zM12 20h3V5h-3zM17 20h3V2h-3z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 20l3-4a4 4 0 0 0-6 0zM12 12c2 0 3.8.8 5 2l2-2.6A11 11 0 0 0 12 9c-2.7 0-5.2 1-7 2.4L7 14c1.2-1.2 3-2 5-2z"/></svg>
-      <svg viewBox="0 0 26 14"><rect x="1" y="2" width="20" height="10" rx="3" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="3" y="4" width="15" height="6" rx="1.6"/><path d="M23 5v4a2.4 2.4 0 0 0 0-4z"/></svg>
-    </span></div>
 
     <div class="between pad" style="margin-top:4px">
       <div class="brand">
@@ -98,6 +88,9 @@
     </div>
 
     <div class="pad"><div class="grid" id="roomsGrid"></div></div>
+
+    <div class="secthead" style="margin-top:16px"><div class="h3">الأقسام</div></div>
+    <div class="pad"><div class="grid" id="homeCats"></div></div>
 
     <div class="nav">
       <button class="tab on" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
@@ -152,11 +145,6 @@
   <section class="scr nopad" id="s-profile">
     <div class="cover">
       <div class="bg"></div><div class="bg2"></div>
-      <div class="status" style="position:relative;z-index:3"><span>9:41</span><span class="sicons">
-        <svg viewBox="0 0 24 24"><path d="M2 20h3v-6H2zM7 20h3V9H7zM12 20h3V5h-3zM17 20h3V2h-3z"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M12 20l3-4a4 4 0 0 0-6 0zM12 12c2 0 3.8.8 5 2l2-2.6A11 11 0 0 0 12 9c-2.7 0-5.2 1-7 2.4L7 14c1.2-1.2 3-2 5-2z"/></svg>
-        <svg viewBox="0 0 26 14"><rect x="1" y="2" width="20" height="10" rx="3" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="3" y="4" width="15" height="6" rx="1.6"/><path d="M23 5v4a2.4 2.4 0 0 0 0-4z"/></svg>
-      </span></div>
       <div class="between pad" style="position:relative;z-index:3;margin-top:4px">
         <div class="iconbtn" data-go="home" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
         <div class="row gap8">
