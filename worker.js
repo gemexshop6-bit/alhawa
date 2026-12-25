@@ -1698,6 +1698,14 @@ async function handleRequest(req, env, ctx) {
           const b = await req.json().catch(() => ({}));
           const w = all.find(x => x.id === b.id);
           if (!w) return j({ error: 'not_found' }, 404);
+          if (b.remove === true) {
+            const left = all.filter(x => x.id !== w.id);
+            await putJson(env, 'withdrawals', left);
+            const wl = (await getJson(env, 'wd:' + w.userId)) || [];
+            await putJson(env, 'wd:' + w.userId, wl.filter(x => x.id !== w.id));
+            await audit(env, 'admin', 'withdraw_remove', w.userName, { id: w.id, amount: w.amount });
+            return j({ ok: true });
+          }
           if (!['approved', 'rejected', 'paid'].includes(b.status)) return j({ error: 'bad_status' }, 400);
           w.status = b.status; w.decidedAt = Date.now();
           await putJson(env, 'withdrawals', all);

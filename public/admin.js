@@ -148,7 +148,12 @@ function render() {
       <div class="tag2 ${w.status === 'paid' ? 'app' : w.status === 'rejected' ? 'rej' : ''}">${st[w.status] || w.status}</div>
       ${w.status === 'pending' ? `<button class="b ok" data-wd="${w.id}" data-st="approved">موافقة</button><button class="b no" data-wd="${w.id}" data-st="rejected">رفض</button>` : ''}
       ${w.status === 'approved' ? `<button class="b ok" data-wd="${w.id}" data-st="paid">تم التحويل</button>` : ''}
+      <button class="b no" data-rm="${w.id}">مسح الطلب</button>
     </div>`).join('') : '<div class="t2">مفيش طلبات سحب</div>';
+    $$('[data-rm]').forEach(b => b.onclick = () => {
+      if (!confirm('مسح طلب السحب ده نهائي من السجل؟')) return;
+      run(async () => { await api('/api/admin/withdrawals', { method: 'POST', body: JSON.stringify({ id: b.dataset.rm, remove: true }) }); await load(); }, 'اتمسح الطلب');
+    });
     $$('[data-wd]').forEach(b => b.onclick = () => {
       const label = b.dataset.st === 'paid' ? 'تأكيد إن التحويل اتعمل؟' : b.dataset.st === 'approved' ? 'موافقة على طلب السحب؟' : 'رفض طلب السحب؟';
       if (!confirm(label)) return;
