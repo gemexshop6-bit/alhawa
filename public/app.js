@@ -1517,18 +1517,28 @@ async function loadEarnings() {
         <div class="t2">${esc(t.roomTitle || '')} · ${new Date(t.at).toLocaleString('ar-EG')} · ${t.sharePct}%</div></div>
       <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${t.hostEgp.toFixed(2)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش أرباح — ابدأ بث واستقبل هدايا</div></div></div>';
-  } catch { toast('مش قادر أفتح الأرباح'); }
+  } catch {
+    toast('مش قادر أفتح الأرباح');
+    if ($('#wdList')) { $('#wdList').innerHTML = netErrHtml('netRetryEarn', 'مش قادر أجيب الأرباح. اتأكد من النت وجرّب تاني.'); bindNetRetry('netRetryEarn', loadEarnings); }
+  }
 }
+let wdSending = false;
 $('#wdBtn').onclick = async () => {
+  if (wdSending) return;
   const amount = Number($('#wdAmount').value);
   const vodafone = $('#wdNumber').value.trim();
   if (!(amount > 0)) return toast('اكتب مبلغ صحيح');
-  if (vodafone.length < 10) return toast('اكتب رقم فودافون كاش');
+  if (!/^01\d{9}$/.test(vodafone)) return toast('رقم فودافون كاش لازم 11 رقم ويبدأ بـ 01');
+  wdSending = true;
+  const btn = $('#wdBtn'), label = btn.textContent;
+  btn.textContent = 'بيبعت…'; btn.style.opacity = '.6';
   try {
     await api('/api/withdraw', { method: 'POST', body: JSON.stringify({ amount, vodafone }) });
     toast('تم إرسال طلب السحب'); $('#wdAmount').value = ''; loadEarnings();
   } catch (e) {
     toast(e.message === 'below_min' ? 'المبلغ أقل من الحد الأدنى' : e.message === 'insufficient' ? 'الرصيد المتاح مش كفاية' : 'مش قادر أبعت الطلب');
+  } finally {
+    wdSending = false; btn.textContent = label; btn.style.opacity = '';
   }
 };
 
