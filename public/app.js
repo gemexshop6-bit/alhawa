@@ -1064,7 +1064,7 @@ function paintPinned() {
 function paintHostStrip() {
   const strip = $('#hostStrip');
   if (!strip) return;
-  if ($('#roomChat')) $('#roomChat').style.bottom = isHost ? '120px' : '';
+  if ($('#roomChat')) $('#roomChat').style.bottom = isHost ? '128px' : '';
   if (!isHost) { strip.style.display = 'none'; return; }
   strip.style.display = 'block';
   const v = $('#roomViewers')?.textContent || '0';

@@ -334,3 +334,7 @@ input,.field input{min-height:24px}
 /* the viewer's last-support list must never cut a message in half: it scrolls and always sits at the newest line */
 #watchChat{max-height:152px!important;overflow-y:auto!important;scrollbar-width:none}
 #watchChat::-webkit-scrollbar{display:none}
+
+/* keep the newest chat line off the edge of the strip below it */
+.chat{padding-bottom:6px}
+#watchChat{padding-bottom:4px}
