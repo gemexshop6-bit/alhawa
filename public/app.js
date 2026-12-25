@@ -592,16 +592,31 @@ $('#shotInput').onchange = e => {
   };
   rd.readAsDataURL(f);
 };
+$('#customCoins').addEventListener('input', e => {
+  const n = Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')));
+  if (!n) { $('#customPrice').textContent = '—'; return; }
+  if (n < 10) { $('#customPrice').textContent = 'الحد الأدنى 10 كوين'; return; }
+  if (n > 3000000) { $('#customPrice').textContent = 'الحد الأقصى 3,000,000 كوين'; return; }
+  $('#customPrice').textContent = Math.round(n * 0.10) + ' جنيه';
+});
 $('#topupBtn').onclick = async () => {
   const sender = $('#senderInput').value.trim();
   if (sender.length < 6) return toast('اكتب الرقم اللي حوّلت منه');
   if (!shotData) return toast('ارفع صورة التحويل');
+  const custom = Math.floor(Number(($('#customCoins').value || '').replace(/[^0-9]/g, '')));
+  if ($('#customCoins').value.trim() !== '') {
+    if (!(custom >= 10)) return toast('الحد الأدنى 10 كوين');
+    if (custom > 3000000) return toast('الحد الأقصى 3,000,000 كوين');
+  }
   try {
-    await api('/api/topup', { method: 'POST', body: JSON.stringify({ packageId: selectedPkg, sender, shot: shotData }) });
+    const body = { sender, shot: shotData };
+    if (custom) body.customCoins = custom; else body.packageId = selectedPkg;
+    await api('/api/topup', { method: 'POST', body: JSON.stringify(body) });
     toast('تم إرسال الطلب — هيتراجع ويتضاف الرصيد');
     $('#senderInput').value = ''; shotData = null;
     $('#shotPreview').style.display = 'none'; $('#shotPreview').src = '';
     $('#uploadTitle').textContent = 'ارفع صورة التحويل'; $('#uploadSub').textContent = 'من معرض الصور · صورة واحدة';
+    $('#customCoins').value = ''; $('#customPrice').textContent = '—';
     loadWallet();
   } catch { toast('مش قادر أبعت الطلب'); }
 };
