@@ -556,6 +556,7 @@ async function loadWallet() {
     const [w, pk] = await Promise.all([api('/api/wallet'), api('/api/packages')]);
     $('#wBal').textContent = w.coins; setCoins(w.coins);
     $('#vfNumber').textContent = pk.vodafone;
+    if (typeof pk.coinEgp === 'number') coinEgp = pk.coinEgp;
     selectedPkg = pk.packages[1] ? pk.packages[1].id : pk.packages[0].id;
     $('#pkgGrid').innerHTML = pk.packages.map(p => `<div class="pkg" data-pkg="${p.id}">
       <div class="pc"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><use href="#i-coin"/></svg>${p.coins}</div>
@@ -592,12 +593,13 @@ $('#shotInput').onchange = e => {
   };
   rd.readAsDataURL(f);
 };
+let coinEgp = 0.5;
 $('#customCoins').addEventListener('input', e => {
   const n = Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')));
   if (!n) { $('#customPrice').textContent = '—'; return; }
   if (n < 10) { $('#customPrice').textContent = 'الحد الأدنى 10 كوين'; return; }
   if (n > 3000000) { $('#customPrice').textContent = 'الحد الأقصى 3,000,000 كوين'; return; }
-  $('#customPrice').textContent = Math.round(n * 0.10) + ' جنيه';
+  $('#customPrice').textContent = Math.round(n * coinEgp) + ' جنيه';
 });
 $('#topupBtn').onclick = async () => {
   const sender = $('#senderInput').value.trim();

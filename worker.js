@@ -147,15 +147,15 @@ async function isAdmin(env, req) {
 }
 
 const PACKAGES = [
-  { id: 'p100',   coins: 100,   egp: 10 },
-  { id: 'p550',   coins: 550,   egp: 50 },
-  { id: 'p1200',  coins: 1200,  egp: 100 },
-  { id: 'p3000',  coins: 3000,  egp: 250 },
-  { id: 'p7000',  coins: 7000,  egp: 600 },
-  { id: 'p15000', coins: 15000, egp: 1200 }
+  { id: 'p100',   coins: 100,   egp: 50 },
+  { id: 'p550',   coins: 550,   egp: 250 },
+  { id: 'p1200',  coins: 1200,  egp: 500 },
+  { id: 'p3000',  coins: 3000,  egp: 1200 },
+  { id: 'p7000',  coins: 7000,  egp: 2500 },
+  { id: 'p15000', coins: 15000, egp: 5000 }
 ];
 // Base EGP value of one coin, from the entry package (100 coins = 10 EGP).
-const BASE_COIN_EGP = 0.10;
+const BASE_COIN_EGP = 0.5; // default only; the live value is settings.coinEgp
 const CUSTOM_MIN_COINS = 10;
 const CUSTOM_MAX_COINS = 3000000;
 const VODAFONE_NUMBER = '01000000000'; // placeholder until the user gives the real wallet number
@@ -199,7 +199,7 @@ export default {
 
     if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
 
-    if (p === '/api/packages') return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER });
+    if (p === '/api/packages') { const stp = await getSettings(env); return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER, coinEgp: stp.coinEgp, customMin: CUSTOM_MIN_COINS, customMax: CUSTOM_MAX_COINS }); }
 
     if (p === '/api/wallet') {
       const u = await currentUser(env, req);
@@ -216,7 +216,8 @@ export default {
       if (b.customCoins !== undefined && b.customCoins !== null) {
         const n = Math.floor(Number(b.customCoins));
         if (!Number.isFinite(n) || n < CUSTOM_MIN_COINS || n > CUSTOM_MAX_COINS) return j({ error: 'bad_amount', min: CUSTOM_MIN_COINS, max: CUSTOM_MAX_COINS }, 400);
-        pkg = { id: 'custom', coins: n, egp: Math.round(n * BASE_COIN_EGP), custom: true };
+        const stc = await getSettings(env);
+        pkg = { id: 'custom', coins: n, egp: Math.round(n * stc.coinEgp), custom: true };
       }
       if (!pkg) return j({ error: 'unknown_package' }, 400);
       const sender = String(b.sender || '').trim().slice(0, 20);
