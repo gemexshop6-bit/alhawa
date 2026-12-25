@@ -27,6 +27,14 @@ const GIFTS = [
   { id: 'pyramids', name: 'الأهرامات', price: 1000, dur: 6, emoji: '🔺' }
 ];
 
+const PACKAGES = [
+  { id: 'p100',  coins: 100,  egp: 10 },
+  { id: 'p550',  coins: 550,  egp: 50 },
+  { id: 'p1200', coins: 1200, egp: 100 },
+  { id: 'p3000', coins: 3000, egp: 200 }
+];
+const VODAFONE_NUMBER = '01000000000'; // placeholder until the user gives the real wallet number
+
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
@@ -62,6 +70,33 @@ export default {
     const p = url.pathname;
 
     if (p === '/api/gifts') return j({ gifts: GIFTS.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, emoji: g.emoji, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) });
+
+    if (p === '/api/packages') return j({ packages: PACKAGES, vodafone: VODAFONE_NUMBER });
+
+    if (p === '/api/wallet') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const orders = (await getJson(env, 'o:' + u.id)) || [];
+      return j({ coins: u.coins || 0, orders: orders.slice(-20).reverse() });
+    }
+
+    if (p === '/api/topup' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const pkg = PACKAGES.find(x => x.id === b.packageId);
+      if (!pkg) return j({ error: 'unknown_package' }, 400);
+      const sender = String(b.sender || '').trim().slice(0, 20);
+      if (sender.length < 6) return j({ error: 'sender_required' }, 400);
+      const orders = (await getJson(env, 'o:' + u.id)) || [];
+      const order = { id: uid(8), userId: u.id, userName: u.name, packageId: pkg.id, coins: pkg.coins, egp: pkg.egp, sender, status: 'pending', at: Date.now() };
+      orders.push(order);
+      await putJson(env, 'o:' + u.id, orders.slice(-40));
+      const all = (await getJson(env, 'orders')) || [];
+      all.push(order.id);
+      await putJson(env, 'orders', all.slice(-500));
+      return j({ ok: true, order });
+    }
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 

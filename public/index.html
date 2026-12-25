@@ -124,6 +124,30 @@ input:focus{border-color:rgba(255,90,0,.6);box-shadow:0 0 0 3px rgba(255,90,0,.1
     </div>
   </div>
 </div>
+<div id="wallet" class="hidden" style="position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto">
+  <header><div class="logo">🪙</div><div class="bname">المحفظة</div><div class="spacer"></div><button class="btn ghost" id="walletClose" style="width:auto;padding:9px 16px;font-size:14px">رجوع</button></header>
+  <main style="padding-bottom:40px">
+    <div class="card" style="text-align:center">
+      <div class="sub">رصيدك</div>
+      <div style="font-size:44px;font-weight:900;color:var(--amber)" id="walletCoins">0</div>
+      <div class="sub">كوينز</div>
+    </div>
+    <h2>اشحن كوينز</h2>
+    <div class="sub" style="margin-bottom:10px">حوّل المبلغ على رقم فودافون كاش ده، وبعدين اكتب رقمك اللي حوّلت منه</div>
+    <div class="card" style="text-align:center;margin-bottom:12px">
+      <div class="sub">رقم فودافون كاش</div>
+      <div style="font-size:26px;font-weight:900;letter-spacing:1px" id="vfNumber">—</div>
+    </div>
+    <div id="packages"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="sub" style="margin-bottom:8px">الرقم اللي حوّلت منه</div>
+      <input id="senderInput" placeholder="01xxxxxxxxx" inputmode="numeric" maxlength="14">
+      <button class="btn" id="topupBtn" style="margin-top:10px">أرسلت التحويل</button>
+    </div>
+    <h2>طلبات الشحن</h2>
+    <div id="orders"></div>
+  </main>
+</div>
 <div id="giftfx"><div style="text-align:center"><div class="big" id="fxEmoji">🌹</div><div class="who" id="fxWho"></div><div class="gn" id="fxName"></div></div></div>
 <div id="toast"></div>
 
@@ -319,6 +343,40 @@ async function endStream() {
   try { await api(`/api/rooms/${roomId}/end`, { method: 'POST' }); toast('تم إنهاء البث'); } catch { toast('مش قادر'); }
   leave();
 }
+
+let selectedPkg = null, packages = [];
+async function openWallet() {
+  $('#wallet').classList.remove('hidden');
+  try {
+    const [w, pk] = await Promise.all([api('/api/wallet'), api('/api/packages')]);
+    packages = pk.packages;
+    $('#walletCoins').textContent = w.coins;
+    $('#vfNumber').textContent = pk.vodafone;
+    selectedPkg = packages[0].id;
+    $('#packages').innerHTML = packages.map(p => `<div class="livecard pkg" data-id="${p.id}" style="margin-bottom:8px"><div class="thumb" style="font-size:20px">🪙</div><div class="rc"><div class="t">${p.coins} كوينز</div><div class="m">${p.egp} جنيه</div></div></div>`).join('');
+    document.querySelectorAll('.pkg').forEach(el => el.onclick = () => {
+      selectedPkg = el.dataset.id;
+      document.querySelectorAll('.pkg').forEach(x => x.style.borderColor = 'var(--line)');
+      el.style.borderColor = 'var(--amber)';
+    });
+    document.querySelector('.pkg').style.borderColor = 'var(--amber)';
+    $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="livecard" style="margin-bottom:8px"><div class="rc"><div class="t">${o.coins} كوينز · ${o.egp} ج.م</div><div class="m">${new Date(o.at).toLocaleString('ar-EG')}</div></div><div class="tag" style="margin-inline-start:auto">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div></div>`).join('') : '<div class="sub">مفيش طلبات لسه</div>';
+  } catch { toast('مش قادر أفتح المحفظة'); }
+}
+async function submitTopup() {
+  const sender = $('#senderInput').value.trim();
+  if (sender.length < 6) return toast('اكتب رقمك اللي حوّلت منه');
+  try {
+    await api('/api/topup', { method: 'POST', body: JSON.stringify({ packageId: selectedPkg, sender }) });
+    toast('تم إرسال الطلب — هيتراجع ويتضاف الرصيد');
+    $('#senderInput').value = '';
+    openWallet();
+  } catch { toast('مش قادر أبعت الطلب'); }
+}
+$('#walletClose').onclick = () => $('#wallet').classList.add('hidden');
+$('#topupBtn').onclick = submitTopup;
+$('#mePill').style.cursor = 'pointer';
+$('#mePill').onclick = openWallet;
 
 $('#loginBtn').onclick = login;
 $('#nameInput').addEventListener('keydown', e => e.key === 'Enter' && login());
