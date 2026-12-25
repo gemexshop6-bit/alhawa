@@ -1293,13 +1293,20 @@ async function loadGiftCatalog() {
     $$('#quickGifts .qgift').forEach(el => el.onclick = () => { selectGift(el.dataset.gift); sendSelectedGift(); });
   } catch {}
 }
+function giftBalance() { return Number(session?.user?.coins ?? 0); }
 function selectGift(id) {
   selectedGift = id;
   $$('#giftGrid .gitem').forEach(el => el.classList.toggle('on', el.dataset.gift === id));
   const g = giftCatalog.find(x => x.id === id);
-  if (g) $('#sendGiftBtn').textContent = `ابعت ${g.name} · ${g.price} كوين`;
+  if (!g) return;
+  const short = g.price - giftBalance();
+  $('#sendGiftBtn').textContent = short > 0 ? `ناقصك ${short} كوين — اشحن الأول` : `ابعت ${g.name} · ${g.price} كوين`;
 }
-$('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
+function giftSheetTo() {
+  const n = roomMeta?.hostName;
+  if ($('#sheetTo')) $('#sheetTo').textContent = n ? 'لـ ' + n : 'ابعت هدية';
+}
+$('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); giftSheetTo(); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
 if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
 if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
 if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
@@ -1323,11 +1330,24 @@ if ($('#railShare')) $('#railShare').onclick = async () => {
     toast('اتنسخ لينك البث');
   } catch { toast('لينك البث: ' + url); }
 };
-$('#watchGift').onclick = () => $('#giftSheet').classList.toggle('on');
+$('#watchGift').onclick = () => { $('#giftSheet').classList.toggle('on'); giftSheetTo(); };
 $('#sendGiftBtn').onclick = () => sendSelectedGift();
 
+let giftSending = false;
 async function sendSelectedGift() {
   if (!selectedGift || !roomId) return toast('اختار هدية الأول');
+  const g = giftCatalog.find(x => x.id === selectedGift);
+  if (g && g.price > giftBalance()) {
+    $('#giftSheet').classList.remove('on');
+    toast('رصيدك مش كفاية — اشحن كوينز الأول');
+    show('wallet');
+    return;
+  }
+  if (giftSending) return;
+  giftSending = true;
+  const btn = $('#sendGiftBtn');
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = 'بيبعت…'; btn.style.opacity = '.6'; }
   try {
     const d = await api('/api/rooms/' + roomId + '/gift', { method: 'POST', body: JSON.stringify({ giftId: selectedGift }) });
     setCoins(d.coins); $('#giftSheet').classList.remove('on');
@@ -1337,6 +1357,10 @@ async function sendSelectedGift() {
     else if (e.message === 'gifts_disabled') toast('الهدايا مقفولة في البث ده');
     else if (e.message === 'slow_down') toast('استنى شوية — بتبعت بسرعة');
     else toast('مش قادر أبعت الهدية');
+  } finally {
+    giftSending = false;
+    if (btn) { btn.textContent = label; btn.style.opacity = ''; }
+    if (selectedGift) selectGift(selectedGift);
   }
 }
 async function pollGifts() {
