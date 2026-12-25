@@ -138,3 +138,7 @@ body{font-size:14px}
 #wpanel .inputbar{height:44px}
 #wpanel .iconbtn{flex:0 0 auto}
 #wpanel .row.gap9{gap:7px}
+
+#wpanel .inputbar input{height:26px;line-height:26px;font-size:13px}
+#wpanel{display:flex;flex-direction:column;gap:8px}
+#wpanel #watchChat{flex:0 0 auto}
