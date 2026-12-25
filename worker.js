@@ -969,7 +969,7 @@ async function handleRequest(req, env) {
       if (hit) return hit;
       const body = j({ rooms: await roomList(env), categories: CAT_LIST });
       const out = new Response(body.body, body);
-      out.headers.set('Cache-Control', 'public, max-age=5, stale-while-revalidate=25');
+      out.headers.set('Cache-Control', 'public, max-age=20, stale-while-revalidate=120');
       try { await cache.put(ckey, out.clone()); } catch {}
       return out;
     }
