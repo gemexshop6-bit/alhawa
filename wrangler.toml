@@ -10,3 +10,8 @@ not_found_handling = "single-page-application"
 [[kv_namespaces]]
 binding = "KV"
 id = "01025ad591ee4d6094c210025ff3b732"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alhawa"
+database_id = "d7dea64e-2501-43b5-8d8e-cfb4cd3a2580"

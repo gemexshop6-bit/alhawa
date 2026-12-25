@@ -311,7 +311,57 @@ async function searchAll(env, q, category) {
   return { rooms, hosts };
 }
 
+/* ---- storage: KV-compatible layer on D1 ------------------------------------
+   The free KV plan allows 1,000 writes/day, which a live app burns in hours.
+   D1's free plan allows 100,000 writes/day, so every key/value goes there.
+   The interface below matches the parts of the KV API this worker uses. */
+let dbReady = false;
+async function ensureDb(env) {
+  if (dbReady) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT, b BLOB, exp INTEGER)').run();
+  dbReady = true;
+}
+function dbKv(env) {
+  return {
+    async get(key, type) {
+      await ensureDb(env);
+      const row = await env.DB.prepare('SELECT v, b, exp FROM kv WHERE k = ?1').bind(key).first();
+      if (!row) return null;
+      if (row.exp && row.exp < Date.now()) {
+        try { await env.DB.prepare('DELETE FROM kv WHERE k = ?1').bind(key).run(); } catch {}
+        return null;
+      }
+      if (row.b != null) return row.b;
+      if (type === 'json') { try { return JSON.parse(row.v); } catch { return null; } }
+      return row.v;
+    },
+    async put(key, value, opts) {
+      await ensureDb(env);
+      const exp = opts && opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : null;
+      let v = null, b = null;
+      if (value instanceof ArrayBuffer) b = new Uint8Array(value);
+      else if (ArrayBuffer.isView(value)) b = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      else v = String(value);
+      await env.DB.prepare('INSERT INTO kv (k, v, b, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET v = excluded.v, b = excluded.b, exp = excluded.exp')
+        .bind(key, v, b, exp).run();
+    },
+    async delete(key) {
+      await ensureDb(env);
+      await env.DB.prepare('DELETE FROM kv WHERE k = ?1').bind(key).run();
+    },
+    async list(opts) {
+      await ensureDb(env);
+      const prefix = (opts && opts.prefix) || '';
+      const limit = Math.min(1000, (opts && opts.limit) || 1000);
+      const res = await env.DB.prepare('SELECT k FROM kv WHERE k >= ?1 AND k < ?2 ORDER BY k LIMIT ?3')
+        .bind(prefix, prefix + '\uffff', limit).all();
+      return { keys: (res.results || []).map(r => ({ name: r.k })) };
+    }
+  };
+}
+
 async function handleRequest(req, env) {
+  if (env.DB) env = { ...env, KV: dbKv(env) };
     const url = new URL(req.url);
     const p = url.pathname;
 
@@ -1326,7 +1376,7 @@ async function handleRequest(req, env) {
 
     if (p === '/api/admin/bootstrap' && req.method === 'POST') {
       const existing = await env.KV.get('adminKey');
-      if (existing) return j({ error: 'already_set' }, 409);
+      if (existing || env.ADMIN_PASS) return j({ error: 'already_set' }, 409);
       const b = await req.json().catch(() => ({}));
       const k = String(b.key || '');
       if (k.length < 16) return j({ error: 'too_short' }, 400);
