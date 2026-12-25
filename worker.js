@@ -201,7 +201,7 @@ async function roomList(env) {
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category });
   }
   return out;
 }
@@ -533,7 +533,7 @@ export default {
         await env.KV.put('ended:' + room.id, String(Date.now()), { expirationTtl: 60 * 60 * 24 * 30 });
         return j({ ok:true });
       }
-      return j({ room: { id: room.id, title: room.title, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
+      return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
     }
 
     const chat = p.match(/^\/api\/rooms\/([a-z0-9]+)\/messages$/);
