@@ -86,7 +86,8 @@ async function roomMature(env, roomId) {
   const marker = await env.KV.get('ended:' + roomId);
   if (marker) return true;
   const r = await getJson(env, 'r:' + roomId);
-  return !r || (r.lastSeen && Date.now() - r.lastSeen > 90000) || !!r.ended;
+  /* a host tab that is backgrounded is throttled to about one heartbeat a minute, so the window must outlast that */
+  return !r || (r.lastSeen && Date.now() - r.lastSeen > 240000) || !!r.ended;
 }
 async function earningsFor(env, userId) {
   const st = await getSettings(env);
@@ -331,7 +332,7 @@ async function roomList(env) {
   const keep = [];
   rows.forEach((r, i) => {
     if (!r) return;
-    const fresh = r.lastSeen && (now - r.lastSeen < 90000);
+    const fresh = r.lastSeen && (now - r.lastSeen < 240000);
     const endedAt = r.endedAt || (r.ended ? r.lastSeen : 0) || 0;
     if (!r.ended && fresh) {
       keep.push(ids[i]);

@@ -738,6 +738,10 @@ function attachTrack(track) {
     }
   } catch (e) { console.error('attach', e); }
 }
+/* coming back to the tab must re-announce the stream immediately, not wait for the next tick */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && roomId) { try { api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers: lk ? lk.numParticipants : 1 }) }).catch(() => {}); } catch {} }
+});
 function startHeartbeat() {
   if (hbTimer) clearInterval(hbTimer);
   const ping = async () => { if (!roomId) return; try { await api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers: lk ? lk.numParticipants : 1 }) }); } catch (e) { if (e instanceof TypeError) noteFail(); } };
