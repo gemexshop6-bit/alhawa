@@ -324,7 +324,8 @@ async function loadNotif() {
     api('/api/notifications', { method: 'POST', body: '{}' }).catch(() => {});
     if ($('#bellDot')) $('#bellDot').style.display = d.unread ? 'block' : 'none';
   } catch {
-    $('#notifList').innerHTML = emptyBox('i-bell', 'مش قادر أجيب الإشعارات', 'جرب تاني بعد شوية');
+    $('#notifList').innerHTML = netErrHtml('netRetryNotif', 'مش قادر أجيب الإشعارات. اتأكد من النت وجرّب تاني.');
+    bindNetRetry('netRetryNotif', loadNotif);
   }
 }
 
@@ -864,7 +865,9 @@ async function loadClips() {
       }, { rootMargin: '120px' });
       $$('#clipsGrid video[data-clipvid]').forEach(v => io.observe(v));
     }
-  } catch {}
+  } catch {
+    if ($('#clipsGrid')) { $('#clipsGrid').innerHTML = netErrHtml('netRetryClips', 'مش قادر أجيب الكليبس. اتأكد من النت وجرّب تاني.'); bindNetRetry('netRetryClips', loadClips); }
+  }
 }
 
 async function openClip(id) {
@@ -1499,7 +1502,11 @@ async function loadWallet() {
       <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${new Date(o.at).toLocaleString('ar-EG')}</div></div>
       <div class="val" style="color:${o.status === 'approved' ? '#7EE2B8' : o.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div>
     </div></div>`).join('') : emptyBox('i-wallet', 'مفيش طلبات شحن لسه', 'اختار حزمة وارفع صورة التحويل');
-  } catch { toast('مش قادر أفتح المحفظة'); }
+  } catch {
+    toast('مش قادر أفتح المحفظة');
+    if ($('#pkgGrid')) { $('#pkgGrid').innerHTML = netErrHtml('netRetryWallet', 'مش قادر أجيب بيانات المحفظة. اتأكد من النت وجرّب تاني.'); bindNetRetry('netRetryWallet', loadWallet); }
+    if ($('#orders')) $('#orders').innerHTML = '';
+  }
 }
 $('#uploadBox').onclick = () => $('#shotInput').click();
 $('#shotInput').onchange = e => {
