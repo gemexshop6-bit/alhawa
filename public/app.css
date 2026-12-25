@@ -369,7 +369,7 @@ input,.field input{min-height:24px}
 /* keep the newest chat line off the edge of the strip below it */
 .chat{padding-bottom:6px;gap:7px}
 /* host chat stops above the side rail so the rail never sits on top of messages */
-#s-room:not(.viewer) .chat{max-height:30vh}
+#s-room:not(.viewer) .chat{max-height:30vh;background:linear-gradient(180deg,rgba(6,4,3,0),rgba(6,4,3,.72) 60%,rgba(6,4,3,.86))}
 /* the host's chat sits on the video too: solid bubbles so no stream text shows through a message */
 #roomChat .msg .tx{background:#120C08;border-color:rgba(255,255,255,.15);backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 #roomChat .msg .u{background:rgba(18,12,8,.94);border-radius:9px;padding:1px 7px;text-shadow:none}
