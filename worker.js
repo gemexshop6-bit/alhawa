@@ -179,7 +179,7 @@ const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u00
 
 async function getSettings(env) {
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, ...st };
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -245,8 +245,9 @@ async function roomList(env) {
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, entryPrice: r.entryPrice || 0 });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
   }
+  out.sort((a, b) => (b.promoUntil || 0) - (a.promoUntil || 0));
   return out;
 }
 
@@ -684,6 +685,78 @@ export default {
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         return j({ message: msg });
       }
+    }
+
+    if (p === '/api/promo') {
+      const stp = await getSettings(env);
+      return j({ price: stp.promoPrice, minutes: stp.promoMinutes });
+    }
+
+    const promoM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/promote$/);
+    if (promoM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + promoM[1]);
+      if (!room || room.ended) return j({ error: 'not_found' }, 404);
+      const stp = await getSettings(env);
+      const price = Math.max(1, Number(stp.promoPrice) || 100);
+      const minutes = Math.max(5, Number(stp.promoMinutes) || 30);
+      if ((u.coins || 0) < price) return j({ error: 'not_enough_coins', need: price, coins: u.coins || 0 }, 402);
+      if (room.promoUntil && room.promoUntil > Date.now()) return j({ error: 'already_promoted', until: room.promoUntil }, 409);
+      u.coins = (u.coins || 0) - price;
+      await putJson(env, 'u:' + u.id, u);
+      room.promoUntil = Date.now() + minutes * 60000;
+      room.promotedBy = u.name;
+      await putJson(env, 'r:' + room.id, room);
+      try {
+        const stl = await getSettings(env);
+        const gross = Math.round(price * stl.coinEgp * 100) / 100;
+        const led = (await getJson(env, 'led:platform')) || [];
+        led.push({ id: uid(6), at: Date.now(), kind: 'promo', roomId: room.id, roomTitle: room.title, fromId: u.id, from: u.name, coins: price, grossEgp: gross, hostEgp: 0, platformEgp: gross, minutes });
+        await putJson(env, 'led:platform', led.slice(-2000));
+        await audit(env, u.name, 'promote', room.title, { coins: price, minutes });
+      } catch {}
+      return j({ ok: true, coins: u.coins, promoUntil: room.promoUntil });
+    }
+
+    const scM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/superchat$/);
+    if (scM && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + scM[1]);
+      if (!room || room.ended) return j({ error: 'not_found' }, 404);
+      const st = await getSettings(env);
+      if (st.chatLocked || room.chatLocked) return j({ error: 'chat_locked' }, 423);
+      if (room.entryPrice && u.id !== room.hostId && !(room.tickets && room.tickets[u.id])) return j({ error: 'entry_required', price: room.entryPrice }, 402);
+      const b = await req.json().catch(() => ({}));
+      const coins = Math.floor(Number(b.coins) || 0);
+      const min = Math.max(1, Number(st.superChatMin) || 10);
+      if (!(coins >= min && coins <= 100000)) return j({ error: 'bad_amount', min }, 400);
+      const text = clean(b.text, 140);
+      if (!text) return j({ error: 'empty' }, 400);
+      if (!(await rateLimit(env, 'gift:' + u.id, 30, 60))) return j({ error: 'slow_down' }, 429);
+      if ((u.coins || 0) < coins) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
+      u.coins = (u.coins || 0) - coins;
+      await putJson(env, 'u:' + u.id, u);
+      const mins = coins >= 200 ? 10 : coins >= 100 ? 6 : coins >= 50 ? 4 : 2;
+      const bdg = await userBadge(env, u.id);
+      const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', super: true, coins, expiresAt: Date.now() + mins * 60000 };
+      const msgs = (await getJson(env, 'm:' + room.id)) || [];
+      msgs.push(msg);
+      await putJson(env, 'm:' + room.id, msgs.slice(-60), 86400);
+      try {
+        const stl = await getSettings(env);
+        const gross = Math.round(coins * stl.coinEgp * 100) / 100;
+        const sharePct = Number(stl.earningsSplit) || 0;
+        const hostEgp = Math.round(gross * sharePct) / 100;
+        const led = (await getJson(env, 'led:' + room.hostId)) || [];
+        led.push({ id: uid(6), at: Date.now(), kind: 'superchat', roomId: room.id, roomTitle: room.title, giftName: 'سوبر شات', fromId: u.id, from: u.name, coins, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
+        await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+        const gh = (await getJson(env, 'gh:' + u.id)) || [];
+        gh.push({ at: Date.now(), coins, giftId: 'superchat', roomId: room.id, hostId: room.hostId });
+        await putJson(env, 'gh:' + u.id, gh.slice(-1000));
+      } catch {}
+      return j({ ok: true, coins: u.coins, message: msg });
     }
 
     const ticketM = p.match(/^\/api\/rooms\/([a-z0-9]+)\/ticket$/);

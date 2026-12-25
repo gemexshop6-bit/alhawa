@@ -195,3 +195,17 @@ body{font-size:14px}
 #paywall .sheet{width:100%;max-width:520px;margin:0 auto;background:#0E1116;border-radius:22px 22px 0 0;
   border-top:1px solid rgba(255,255,255,.1);padding:14px 18px 24px;transform:translateY(14px);transition:transform .22s}
 #paywall.on .sheet{transform:none}
+
+/* generic small sheet */
+.msheet{position:fixed;inset:0;z-index:65;background:rgba(4,5,8,.66);backdrop-filter:blur(6px);
+  display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .22s}
+.msheet.on{opacity:1;pointer-events:auto}
+.msheet .sheet{width:100%;max-width:520px;margin:0 auto;background:#0E1116;border-radius:22px 22px 0 0;
+  border-top:1px solid rgba(255,255,255,.1);padding:14px 16px 22px;transform:translateY(14px);transition:transform .22s}
+.msheet.on .sheet{transform:none}
+/* super chat message */
+.msg.super{background:linear-gradient(135deg,rgba(255,198,61,.18),rgba(255,92,0,.12));border:1px solid rgba(255,198,61,.45);
+  border-radius:14px;padding:8px 10px;margin:4px 0}
+.msg.super .u{color:#FFDC85}
+.msg.super .scpill{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);
+  border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}

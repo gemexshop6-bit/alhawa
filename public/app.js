@@ -145,10 +145,11 @@ $('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
 /* ---------- home ---------- */
 function bindGo(scope) { (scope || document).querySelectorAll('[data-go]').forEach(b => { if (!b._b) { b._b = 1; b.onclick = () => show(b.dataset.go, { back: true }); } }); }
 function roomCard(r) {
+  const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
   const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
   return `<div class="vcard" data-room="${r.id}">
     <div class="thumb" style="background:linear-gradient(150deg,#3A1F0C,#1C1410)">
-      <div class="tagline"><div class="live"><i></i>LIVE</div>
+      <div class="tagline"><div class="live"><i></i>LIVE</div>${promo}${price}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
       <div style="position:absolute;inset:0;display:grid;place-items:center;opacity:.5">${avin(r.hostName, 46)}</div>
     </div>
@@ -487,6 +488,66 @@ async function toggleFollow() {
   } catch { toast('مش قادر أعمل ده'); }
 }
 
+let promoConfig = { price: 100, minutes: 30 };
+let scAmount = 10;
+async function loadPromoConfig() {
+  try { promoConfig = await api('/api/promo'); } catch {}
+}
+function openPromoSheet() {
+  loadPromoConfig().then(() => {
+    $('#promoInfo').textContent = 'البث هيظهر أول حاجة في الرئيسية لمدة ' + promoConfig.minutes + ' دقيقة';
+    $('#promoPay').textContent = 'روّج البث بـ ' + promoConfig.price + ' كوين';
+    $('#promoNote').textContent = 'رصيدك ' + (session?.user?.coins ?? 0) + ' كوين';
+    $('#promoSheet').classList.add('on');
+  });
+}
+if ($('#promoSheet')) $('#promoSheet').onclick = e => { if (e.target.id === 'promoSheet') e.currentTarget.classList.remove('on'); };
+if ($('#promoteBtn')) $('#promoteBtn').onclick = openPromoSheet;
+if ($('#promoPay')) $('#promoPay').onclick = async () => {
+  if (!roomId) return;
+  const btn = $('#promoPay');
+  btn.style.pointerEvents = 'none';
+  try {
+    const r = await api('/api/rooms/' + roomId + '/promote', { method: 'POST', body: '{}' });
+    setCoins(r.coins);
+    $('#promoSheet').classList.remove('on');
+    toast('البث بقى مميز لمدة ' + promoConfig.minutes + ' دقيقة');
+    if (roomMeta) roomMeta.promoUntil = r.promoUntil;
+  } catch (e) {
+    if (e.message === 'not_enough_coins') { toast('رصيدك مش كفاية للترويج'); show('wallet'); $('#promoSheet').classList.remove('on'); }
+    else if (e.message === 'already_promoted') { toast('البث مميز بالفعل'); $('#promoSheet').classList.remove('on'); }
+    else toast('مش قادر أروّج البث');
+  } finally { btn.style.pointerEvents = ''; }
+};
+
+if ($('#scOpen')) $('#scOpen').onclick = () => {
+  if (!roomId) return;
+  if ($('#scCoins')) $('#scCoins').textContent = session?.user?.coins ?? 0;
+  $('#scSheet').classList.add('on');
+  setTimeout(() => $('#scInput') && $('#scInput').focus(), 250);
+};
+if ($('#scSheet')) $('#scSheet').onclick = e => { if (e.target.id === 'scSheet') e.currentTarget.classList.remove('on'); };
+if ($('#scAmounts')) $$('#scAmounts .chip').forEach(c => c.onclick = () => {
+  $$('#scAmounts .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); scAmount = Number(c.dataset.sc) || 10;
+});
+if ($('#scSend')) $('#scSend').onclick = async () => {
+  const text = ($('#scInput').value || '').trim();
+  if (!text) return toast('اكتب رسالة الأول');
+  if (!roomId) return;
+  try {
+    const r = await api('/api/rooms/' + roomId + '/superchat', { method: 'POST', body: JSON.stringify({ coins: scAmount, text }) });
+    setCoins(r.coins);
+    $('#scInput').value = '';
+    $('#scSheet').classList.remove('on');
+    toast('السوبر شات اتبعت');
+    loadChat();
+  } catch (e) {
+    if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية');
+    else if (e.message === 'entry_required') toast('لازم تدخل البث الأول');
+    else toast('مش قادر أبعت السوبر شات');
+  }
+};
+
 let paywallRoom = null;
 function openPaywall(room) {
   paywallRoom = room;
@@ -660,8 +721,9 @@ function msgHTML(m, small) {
   const badge = m.badge && BADGE_ICON[m.badge]
     ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
+  const scPill = m.super ? `<span class="scpill">${m.coins} كوين</span>` : '';
   const u = `<span class="u">${esc(m.name)}${badge}</span>${ttl}`;
-  return `<div class="msg" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
+  return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {
   const id = el.dataset.msg, userId = el.dataset.user, name = el.dataset.name;
