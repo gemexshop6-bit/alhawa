@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt
 let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
 let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
 let roundTimer = null, watchTimer = null, chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
-let selectedPkg = null, shotData = null, topupPaused = true, backTarget = 'home', curScreen = 'home';
+let selectedPkg = null, shotData = null, topupPaused = true, battleTarget = null, battleTimer = null, backTarget = 'home', curScreen = 'home';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
 
@@ -175,11 +175,30 @@ function catCards() {
     <div style="font-size:12px;font-weight:900;margin-top:8px">${n}</div></div>`).join('');
 }
 
+async function checkBattleInvite() {
+  try {
+    const { invite } = await api('/api/battle/invites');
+    const box = $('#battleInviteBox');
+    if (!box) return;
+    if (!invite) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = `<div class="card" style="border-color:rgba(255,92,0,.5);background:linear-gradient(135deg,rgba(255,92,0,.18),rgba(255,198,61,.08))">
+      <div class="row between"><div style="font-size:12.5px;font-weight:900">${esc(invite.fromName)} عزمك على جولة</div>
+      <div class="btn sm" id="joinBattleBtn" style="padding:0 14px">انضم</div></div>
+      <div class="sub" style="margin-top:5px;font-size:11px">${esc(invite.roomTitle || 'بث')}</div></div>`;
+    $('#joinBattleBtn').onclick = async () => {
+      try { await api('/api/battle/join', { method: 'POST', body: JSON.stringify({ roomId: invite.roomId }) }); box.style.display = 'none'; enterRoom(invite.roomId, true); }
+      catch (e) { toast(e.message === 'battle_full' ? 'الجولة كاملة (4 مذيعين)' : 'مش قادر أنضم'); }
+    };
+  } catch {}
+}
+
 async function loadRooms() {
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms; } catch {}
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
+  checkBattleInvite();
   if (!rooms.length) {
     hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك', 'ابدأ بثك الأول');
     grid.innerHTML = '';
@@ -387,7 +406,61 @@ async function pollRound() {
     }
   } catch {}
 }
+async function pollBattle() {
+  if (!roomId) return;
+  try {
+    const { battle } = await api('/api/rooms/' + roomId + '/battle');
+    const strip = $('#battleStrip');
+    if (!battle || !battle.hosts || battle.hosts.length < 2) { if (strip) { strip.hidden = true; strip.innerHTML = ''; } battleTarget = null; return; }
+    const active = battle.endsAt && battle.endsAt > Date.now();
+    const left = active ? Math.max(0, Math.floor((battle.endsAt - Date.now()) / 1000)) : 0;
+    if (!battleTarget || !battle.hosts.some(h => h.id === battleTarget)) battleTarget = null;
+    strip.hidden = false;
+    strip.innerHTML = battle.hosts.map(h => {
+      const coins = (battle.scores && battle.scores[h.id]) || 0;
+      return `<div class="bhost${battleTarget === h.id ? ' on' : ''}" data-bh="${h.id}">
+        <span>${esc(h.name)}</span><span class="bc">${coins}</span></div>`;
+    }).join('') + (active ? `<div class="bhost" style="border-color:rgba(255,198,61,.5);color:#FFDC85">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</div>` : '');
+    $$('#battleStrip [data-bh]').forEach(el => el.onclick = () => {
+      battleTarget = battleTarget === el.dataset.bh ? null : el.dataset.bh;
+      pollBattle();
+    });
+    if (!active && battle.winner && !battle._shown) {
+      toast('كسب الجولة: ' + battle.winner.name + ' بـ ' + battle.winner.coins + ' كوين');
+      battle._shown = true;
+    }
+  } catch {}
+}
+
+async function openBattleSheet() {
+  if (!roomId) return;
+  const sheet = $('#battleSheet');
+  sheet.classList.add('on');
+  let rooms = [];
+  try { rooms = (await api('/api/rooms')).rooms; } catch {}
+  const mine = rooms.find(r => r.id === roomId);
+  const { battle } = await api('/api/rooms/' + roomId + '/battle').catch(() => ({ battle: null }));
+  const inBattle = battle ? battle.hosts.map(h => h.id) : [mine?.hostId || ''];
+  const others = rooms.filter(r => r.id !== roomId && !inBattle.includes(r.hostId));
+  if ($('#battleSlots')) $('#battleSlots').textContent = inBattle.length + '/4';
+  if ($('#battleHosts')) $('#battleHosts').innerHTML = others.length ? others.map(r => `<div class="row-item" data-inv="${r.hostId}">
+    <div class="avwrap">${avin(r.hostName, 38)}</div>
+    <div class="tt"><div class="t1">${esc(r.hostName)}</div><div class="t2">${esc(r.title)} · ${r.viewers} مشاهد</div></div>
+    <div class="btn sm" style="padding:0 14px">اعزم</div></div>`).join('')
+    : '<div class="row-item"><div class="tt"><div class="t2">مفيش مذيعين تانيين بيبثوا دلوقتي — لازم يبقى فيه مذيع شغال عشان تعزمه</div></div></div>';
+  $$('#battleHosts [data-inv]').forEach(el => el.onclick = async () => {
+    try { const r = await api('/api/rooms/' + roomId + '/battle/invite', { method: 'POST', body: JSON.stringify({ hostId: el.dataset.inv }) }); toast('العزومة راحت لـ ' + r.invited); el.style.opacity = '.45'; el.style.pointerEvents = 'none'; }
+    catch (e) { toast(e.message === 'host_not_live' ? 'المذيع مش بيبث دلوقتي' : e.message === 'battle_full' ? 'الجولة كاملة (4 مذيعين)' : 'مش قادر أبعت العزومة'); }
+  });
+}
+if ($('#battleSheet')) $('#battleSheet').onclick = e => { if (e.target.id === 'battleSheet') e.currentTarget.classList.remove('on'); };
+if ($('#battleStartBtn')) $('#battleStartBtn').onclick = async () => {
+  try { await api('/api/rooms/' + roomId + '/battle/start', { method: 'POST' }); toast('بدأت الجولة — 4 دقايق'); $('#battleSheet').classList.remove('on'); pollBattle(); }
+  catch (e) { toast(e.message === 'not_in_battle' ? 'انت مش في الجولة دي' : 'مش قادر أبدأ الجولة'); }
+};
+
 $('#railRound').onclick = async () => {
+  if (isHost) return openBattleSheet();
   try { await api('/api/rooms/' + roomId + '/round', { method: 'POST', body: JSON.stringify({ action: 'start' }) }); toast('بدأت جولة 3 دقايق'); pollRound(); }
   catch { toast('مش قادر أبدأ الجولة'); }
 };
@@ -454,7 +527,9 @@ async function enterRoom(id, host) {
   else { $('#railRound').style.display = 'none'; $('#railRoundLbl').style.display = 'none'; }
   pollRound();
   if (roundTimer) clearInterval(roundTimer);
-  roundTimer = setInterval(pollRound, 4000);
+  roundTimer = setInterval(() => { pollRound(); pollBattle(); }, 4000);
+  pollBattle();
+  if (battleTimer) clearInterval(battleTimer);
   if (watchTimer) clearInterval(watchTimer);
   watchTimer = setInterval(() => { if (roomId) api('/api/missions', { method: 'POST', body: JSON.stringify({ watchSeconds: 60 }) }).catch(() => {}); }, 60000);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);

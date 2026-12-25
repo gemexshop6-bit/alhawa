@@ -612,9 +612,9 @@ export default {
           if (!su.freeGift || su.freeGift.used) {
             su.freeGift = { roomId: id, hostId: u.id, hostName: u.name, giftId: 'rose', at: Date.now(), used: false };
             await putJson(env, 'u:' + su.id, su);
-            const nl = (await getJson(env, 'n:' + su.id)) || [];
+            const nl = (await getJson(env, 'ntf:' + su.id)) || [];
             nl.unshift({ id: uid(6), at: Date.now(), type: 'freegift', hostId: u.id, hostName: u.name, roomId: id, title: u.name + ' بدأ بث — هديتك المجانية جاهزة', read: false });
-            await putJson(env, 'n:' + su.id, nl.slice(0, 60));
+            await putJson(env, 'ntf:' + su.id, nl.slice(-100));
           }
         }
       } catch {}
@@ -681,6 +681,85 @@ export default {
       }
     }
 
+    // ---- multi-host battle (جولة) ----
+    const bInvite = p.match(/^\/api\/rooms\/([a-z0-9]+)\/battle\/invite$/);
+    if (bInvite && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + bInvite[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      const bt = room.battle || { hosts: [{ id: room.hostId, name: room.hostName }], scores: {} };
+      if (!bt.hosts.some(h => h.id === u.id)) return j({ error: 'not_in_battle' }, 403);
+      const b = await req.json().catch(() => ({}));
+      const target = await getJson(env, 'u:' + String(b.hostId || ''));
+      if (!target) return j({ error: 'no_such_host' }, 404);
+      if (bt.hosts.some(h => h.id === target.id)) return j({ error: 'already_in' }, 409);
+      if (bt.hosts.length >= 4) return j({ error: 'battle_full' }, 409);
+      const rooms = await roomList(env);
+      if (!rooms.some(r => r.hostId === target.id)) return j({ error: 'host_not_live' }, 409);
+      await putJson(env, 'bi:' + target.id, { roomId: room.id, fromId: u.id, fromName: u.name, roomTitle: room.title, at: Date.now() });
+      const nl = (await getJson(env, 'ntf:' + target.id)) || [];
+      nl.push({ id: uid(6), at: Date.now(), type: 'battle', hostId: u.id, hostName: u.name, roomId: room.id, title: u.name + ' عزمك على جولة: ' + room.title, read: false });
+      await putJson(env, 'ntf:' + target.id, nl.slice(-100));
+      return j({ ok: true, invited: target.name });
+    }
+
+    if (p === '/api/battle/invites' && req.method === 'GET') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const inv = await getJson(env, 'bi:' + u.id);
+      return j({ invite: inv && (Date.now() - inv.at < 15 * 60000) ? inv : null });
+    }
+
+    if (p === '/api/battle/join' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const room = await getJson(env, 'r:' + String(b.roomId || ''));
+      if (!room) return j({ error: 'not_found' }, 404);
+      const bt = room.battle || { hosts: [{ id: room.hostId, name: room.hostName }], scores: {} };
+      if (bt.hosts.length >= 4 && !bt.hosts.some(h => h.id === u.id)) return j({ error: 'battle_full' }, 409);
+      if (!bt.hosts.some(h => h.id === u.id)) bt.hosts.push({ id: u.id, name: u.name });
+      bt.scores = bt.scores || {};
+      room.battle = bt;
+      await putJson(env, 'r:' + room.id, room);
+      await env.KV.delete('bi:' + u.id);
+      return j({ ok: true, battle: bt });
+    }
+
+    const bStart = p.match(/^\/api\/rooms\/([a-z0-9]+)\/battle\/start$/);
+    if (bStart && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + bStart[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      const bt = room.battle;
+      if (!bt || !bt.hosts.some(h => h.id === u.id)) return j({ error: 'not_in_battle' }, 403);
+      bt.scores = {};
+      bt.startedAt = Date.now();
+      bt.endsAt = Date.now() + 4 * 60000;
+      bt.winner = null;
+      room.battle = bt;
+      await putJson(env, 'r:' + room.id, room);
+      return j({ ok: true, battle: bt });
+    }
+
+    const bGet = p.match(/^\/api\/rooms\/([a-z0-9]+)\/battle$/);
+    if (bGet && req.method === 'GET') {
+      const room = await getJson(env, 'r:' + bGet[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      let bt = room.battle || null;
+      if (bt && bt.endsAt && !bt.winner && Date.now() > bt.endsAt) {
+        const entries = Object.entries(bt.scores || {}).sort((a, b) => b[1] - a[1]);
+        const winHost = entries.length ? bt.hosts.find(h => h.id === entries[0][0]) : null;
+        bt.winner = winHost ? { id: winHost.id, name: winHost.name, coins: entries[0][1] } : null;
+        bt.active = false;
+        room.battle = bt;
+        await putJson(env, 'r:' + room.id, room);
+      }
+      return j({ battle: bt });
+    }
+
     const giftSend = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gift$/);
     if (giftSend && req.method === 'POST') {
       const u = await currentUser(env, req);
@@ -694,6 +773,11 @@ export default {
       if (!gift) return j({ error: 'unknown_gift' }, 400);
       if (!(await rateLimit(env, 'gift:' + u.id, 30, 60))) return j({ error: 'slow_down' }, 429);
       const wantsFree = b.free === true;
+      let battleHost = null;
+      if (room.battle && room.battle.endsAt && room.battle.endsAt > Date.now() && Array.isArray(room.battle.hosts)) {
+        const pick = b.toHostId ? room.battle.hosts.find(h => h.id === String(b.toHostId)) : null;
+        battleHost = pick || null;
+      }
       let freeOk = false;
       if (wantsFree) {
         const fg = u.freeGift;
@@ -710,7 +794,7 @@ export default {
       const events = (await getJson(env, 'g:' + room.id)) || [];
       const dbl = st2.doubleUntil && st2.doubleUntil > Date.now();
       const paidPrice = freeOk ? 0 : gift.price;
-      const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: paidPrice, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl && !freeOk, free: !!freeOk, at: Date.now() };
+      const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: paidPrice, from: u.name, fromId: u.id, hostId: (battleHost ? battleHost.id : room.hostId), toName: (battleHost ? battleHost.name : room.hostName), hostName: room.hostName, double: !!dbl && !freeOk, free: !!freeOk, at: Date.now() };
       if (!freeOk) {
         await bumpDaily(env, u.id, { gift: gift.price });
         const mk = monthKey();
@@ -731,6 +815,13 @@ export default {
         await putJson(env, 'led:' + room.hostId, led.slice(-2000));
       }
       events.push(ev);
+      if (battleHost) {
+        const bt = room.battle;
+        bt.scores = bt.scores || {};
+        bt.scores[battleHost.id] = (bt.scores[battleHost.id] || 0) + (freeOk ? 0 : gift.price * (dbl ? 2 : 1));
+        room.battle = bt;
+        await putJson(env, 'r:' + room.id, room);
+      }
       if (room.round && room.round.endsAt > Date.now()) {
         room.round.scores = room.round.scores || {};
         room.round.scores[u.name] = (room.round.scores[u.name] || 0) + (freeOk ? 0 : gift.price * (dbl ? 2 : 1));

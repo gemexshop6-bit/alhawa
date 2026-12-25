@@ -172,3 +172,18 @@ body{font-size:14px}
 .entrytitle{font-size:10.5px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#FFD98A,#FFB320);border-radius:7px;padding:2px 8px}
 .entrysub{font-size:11px;font-weight:800;color:#FFDC85}
 @keyframes entryIn{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
+
+/* multi-host battle */
+.battleStrip{position:absolute;top:196px;right:14px;left:14px;z-index:8;display:flex;gap:7px;overflow-x:auto;padding:2px}
+.battleStrip[hidden]{display:none}
+.bhost{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;
+  background:rgba(8,11,17,.66);border:1px solid rgba(255,255,255,.14);font:900 11px Cairo,sans-serif;color:#fff}
+.bhost.on{border-color:#FF5C00;background:rgba(255,92,0,.2);box-shadow:0 0 0 1px rgba(255,92,0,.5)}
+.bhost .bc{color:#FFDC85;font-size:10.5px}
+#battleSheet{position:fixed;inset:0;z-index:60;background:rgba(4,5,8,.62);backdrop-filter:blur(6px);
+  display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .22s}
+#battleSheet.on{opacity:1;pointer-events:auto}
+#battleSheet .sheet{width:100%;max-width:520px;margin:0 auto;background:#0E1116;border-radius:22px 22px 0 0;
+  border-top:1px solid rgba(255,255,255,.1);padding:14px 16px 22px;max-height:74vh;overflow:auto;
+  transform:translateY(14px);transition:transform .22s}
+#battleSheet.on .sheet{transform:none}
