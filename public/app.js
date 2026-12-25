@@ -454,10 +454,22 @@ $('#startBtn').onclick = async () => {
 };
 
 /* ---------- room ---------- */
+let videoAttached = false;
+function showVidFallback(on, msg) {
+  const f = $('#vidFallback');
+  if (!f) return;
+  if (on) {
+    if ($('#vfAv')) $('#vfAv').textContent = (roomMeta?.hostName || '؟').trim().charAt(0) || '؟';
+    if ($('#vfName')) $('#vfName').textContent = roomMeta?.hostName || 'المذيع';
+    if ($('#vfMsg') && msg) $('#vfMsg').textContent = msg;
+    f.style.display = 'flex';
+  } else f.style.display = 'none';
+}
 function attachTrack(track) {
   try {
     const mt = track.mediaStreamTrack; if (!mt) return;
     if (track.kind === 'video') {
+      videoAttached = true; showVidFallback(false);
       const v = $('#stageVideo'); v.muted = true;
       v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.autoplay = true;
       const st = v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream();
@@ -1088,6 +1100,9 @@ async function enterRoom(id, host) {
       } else if ($('#freeGiftBtn')) $('#freeGiftBtn').style.display = 'none';
     }).catch(() => {});
   } else if ($('#freeGiftBtn')) $('#freeGiftBtn').style.display = 'none';
+  videoAttached = false;
+  showVidFallback(false);
+  if (!host) setTimeout(() => { if (!videoAttached && curScreen === 'room') showVidFallback(true, 'مستني الفيديو يوصل… لو فضل كده المذيع مش بيبث كاميرا دلوقتي'); }, 3500);
   const hostName = roomMeta?.hostName || 'بث';
   $('#roomHostName').textContent = hostName;
   $('#roomHostAv').textContent = hostName.trim().charAt(0);
@@ -1202,6 +1217,7 @@ async function leaveRoom() {
   try { await lk?.disconnect(); } catch {}
   if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
   lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
+  videoAttached = false; showVidFallback(false);
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }

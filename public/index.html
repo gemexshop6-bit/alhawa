@@ -396,7 +396,13 @@
 
   <!-- ================= ROOM (host) ================= -->
   <section class="scr nopad noscroll" id="s-room">
-    <div class="vidwrap"><video id="stageVideo" autoplay playsinline muted></video><audio id="remoteAudio" autoplay playsinline></audio></div>
+    <div class="vidwrap"><video id="stageVideo" autoplay playsinline muted></video><audio id="remoteAudio" autoplay playsinline></audio>
+      <div id="vidFallback" style="display:none;position:absolute;inset:0;z-index:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:radial-gradient(120% 80% at 50% 20%,rgba(255,92,0,.16),rgba(8,7,10,.94) 62%)">
+        <div class="avin" id="vfAv" style="width:82px;height:82px;font-size:34px">؟</div>
+        <div id="vfName" style="font-size:15px;font-weight:900;margin-top:2px">—</div>
+        <div class="sub" id="vfMsg" style="font-size:11.5px;line-height:1.6;max-width:240px">مستني الفيديو يوصل…</div>
+      </div>
+    </div>
     <div class="vshade"></div>
     <div class="topbar">
       <div class="iconbtn" id="roomBack" style="width:36px;height:36px;border-radius:13px;background:rgba(8,11,17,.58)"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
