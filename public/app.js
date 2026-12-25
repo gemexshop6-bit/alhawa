@@ -29,6 +29,16 @@ function noteFail() {
     netBar('weak', roomId ? 'النت ضعيف — بنحاول نرجع للبث' : 'النت ضعيف — بنحاول نوصل');
   }
 }
+let expiredAt = 0;
+function sessionExpired() {
+  if (Date.now() - expiredAt < 6000) return;
+  expiredAt = Date.now();
+  try { localStorage.removeItem('alhawa'); } catch {}
+  session = null;
+  if (typeof leaveRoom === 'function' && curScreen === 'room') { try { leaveRoom(); } catch {} }
+  show('login');
+  toast('جلستك انتهت — ادخل باسمك تاني');
+}
 let busyToastAt = 0;
 function storageBusy() {
   if (Date.now() - busyToastAt < 9000) return;
@@ -46,6 +56,7 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (data.error === 'storage_busy' || res.status === 503) storageBusy();
+    if (res.status === 401 && session) sessionExpired();
     throw new Error(data.error || res.status);
   }
   noteOk();
