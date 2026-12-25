@@ -55,6 +55,8 @@ function render() {
   $('#tGifts').classList.toggle('on', !!settings.giftsDisabled);
   $('#tChat').classList.toggle('on', !!settings.chatLocked);
   $('#testViewers').value = (typeof settings.testViewers === 'number') ? settings.testViewers : '';
+  const dblLeft = settings.doubleUntil && settings.doubleUntil > Date.now() ? Math.ceil((settings.doubleUntil - Date.now()) / 60000) : 0;
+  $('#doubleState').textContent = dblLeft ? ('شغالة دلوقتي · باقي ' + dblLeft + ' دقيقة') : 'مقفولة';
 
   $('#rooms').innerHTML = rooms.length ? rooms.map(r => `<div class="li">
     <div class="grow"><div class="t1">${esc(r.title)}</div><div class="t2">${esc(r.hostName)} · ${r.viewers} مشاهد ${r.chatLocked ? '· الشات مقفول' : ''} ${r.giftsDisabled ? '· الهدايا مقفولة' : ''}</div></div>
@@ -89,13 +91,17 @@ $('#tGifts').onclick = () => $('#tGifts').classList.toggle('on');
 $('#tChat').onclick = () => $('#tChat').classList.toggle('on');
 $('#saveSite').onclick = async () => {
   const tv = $('#testViewers').value.trim();
-  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({
+  const dbl = $('#doubleMin').value.trim();
+  const body = {
     giftsDisabled: $('#tGifts').classList.contains('on'),
     chatLocked: $('#tChat').classList.contains('on'),
     testViewers: tv === '' ? null : Math.max(0, Number(tv) || 0)
-  }) });
+  };
+  if (dbl !== '') body.doubleMinutes = Math.max(1, Number(dbl) || 1);
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
   load();
 };
+$('#stopDouble').onclick = async () => { await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ doubleMinutes: null }) }); load(); };
 $('#saveGifts').onclick = async () => {
   const giftPrices = {};
   $$('[data-gprice]').forEach(i => giftPrices[i.dataset.gprice] = Math.max(1, Number(i.value) || 1));
