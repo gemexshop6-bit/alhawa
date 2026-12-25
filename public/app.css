@@ -274,3 +274,8 @@ input,.field input{min-height:24px}
 .msg.giftmsg{display:flex;align-items:center;gap:6px;background:rgba(255,92,0,.12);border:1px solid rgba(255,92,0,.34);border-radius:12px;padding:6px 10px}
 .msg.giftmsg .un{font-size:11.5px;font-weight:900;color:#FFC63D}
 .msg.giftmsg .tx{font-size:11.5px;font-weight:800;color:#F4E9DE;background:none;padding:0}
+
+/* the bottom bar must not let page content read through it */
+.nav{background:linear-gradient(180deg,rgba(10,7,5,.90) 0%,#0A0705 46%,#0A0705 100%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);
+  border-top:1px solid rgba(255,255,255,.06)}

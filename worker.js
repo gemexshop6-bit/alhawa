@@ -209,9 +209,14 @@ async function rateLimit(env, key, limit, windowSec) {
 }
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
+let _stCache = { at: 0, v: null };
 async function getSettings(env) {
+  const now = Date.now();
+  if (_stCache.v && now - _stCache.at < 5000) return _stCache.v;
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, tournamentPrizes: [500, 300, 200], tournamentOn: true, referralReward: 50, ...st };
+  const v = { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, promoPrice: 100, promoMinutes: 30, superChatMin: 10, clipDailyLimit: 1000, clipMaxMb: 20, tournamentPrizes: [500, 300, 200], tournamentOn: true, referralReward: 50, ...st };
+  _stCache = { at: now, v };
+  return v;
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -270,14 +275,28 @@ async function currentUser(env, req) {
 }
 
 async function roomList(env) {
-  const st = await getSettings(env);
+  /* every storage read is a D1 round trip, so read the settings and the index together and
+     then all rooms at once - a loop here cost one round trip per room on every home load */
+  const [st, ids0] = await Promise.all([getSettings(env), getJson(env, 'rooms').then(x => x || [])]);
   const testV = (typeof st.testViewers === 'number') ? st.testViewers : null;
-  const ids = (await getJson(env, 'rooms')) || [];
+  const ids = Array.isArray(ids0) ? ids0.slice(-50) : [];
+  const rows = await Promise.all(ids.map(id => getJson(env, 'r:' + id).catch(() => null)));
   const out = [];
-  for (const id of ids) {
-    const r = await getJson(env, 'r:' + id);
+  const keep = [];
+  rows.forEach((r, i) => {
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
+    if (!r || r.ended || !fresh) return;
+    keep.push(ids[i]);
+    out.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, promoUntil: (r.promoUntil && r.promoUntil > Date.now()) ? r.promoUntil : 0 });
+  });
+  /* prune the index so dead rooms stop costing a read on every home load */
+  if (keep.length !== ids.length) {
+    try {
+      const now = (await getJson(env, 'rooms')) || [];
+      const drop = new Set(ids.filter(id => !keep.includes(id)));
+      const merged = now.filter(id => !drop.has(id));
+      if (merged.length !== now.length) await putJson(env, 'rooms', merged);
+    } catch { /* a failed prune is not worth failing the home list for */ }
   }
   out.sort((a, b) => (b.promoUntil || 0) - (a.promoUntil || 0));
   return out;
@@ -299,9 +318,10 @@ async function searchAll(env, q, category) {
   let hosts = [];
   if (nq) {
     const idx = await env.KV.list({ prefix: 'u:', limit: 500 });
-    for (const k of idx.keys) {
+    const keys = idx.keys.slice(0, 500).map(k => k.name);
+    const users = await Promise.all(keys.map(k => getJson(env, k).catch(() => null)));
+    for (const u of users) {
       if (hosts.length >= 8) break;
-      const u = await getJson(env, k.name);
       if (!u || u.banned) continue;
       if (!norm(u.name).includes(nq)) continue;
       const liveRoom = rooms.find(r => r.hostId === u.id);
