@@ -161,7 +161,7 @@ function heroCard(r) {
   return `<div class="hero" data-room="${r.id}">
     <div style="position:absolute;inset:0;background:linear-gradient(150deg,#4A2A0A,#1C1410)"></div>
     <div class="scrim"></div>
-    <div class="top"><div class="live"><i></i>LIVE</div>
+    <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
     <div class="bot"><div class="title">${esc(r.title)}</div>
       <div class="who">${avin(r.hostName, 24)}<span>${esc(r.hostName)}</span><span class="cat">· ${esc(r.category || 'دردشة')}</span></div></div>
