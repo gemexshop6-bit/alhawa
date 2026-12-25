@@ -1747,6 +1747,17 @@ async function handleRequest(req, env, ctx) {
           const idx = await env.KV.get('n:' + du.name);
           if (idx === du.id) await env.KV.delete('n:' + du.name);
           await env.KV.delete('o:' + du.id);
+          /* the account's streams go with it, otherwise their cards linger on the home page */
+          try {
+            const ids = (await getJson(env, 'rooms')) || [];
+            const rows = await getJsonMany(env, ids.map(id => 'r:' + id));
+            const drop = [];
+            for (let i = 0; i < ids.length; i++) if (rows[i] && rows[i].hostId === du.id) drop.push(ids[i]);
+            if (drop.length) {
+              for (const rid of drop) { try { await env.KV.delete('r:' + rid); await env.KV.delete('g:' + rid); await env.KV.delete('m:' + rid); } catch {} }
+              await putJson(env, 'rooms', ids.filter(id => !drop.includes(id)));
+            }
+          } catch {}
           await audit(env, 'admin', 'user_delete', du.name, { id: du.id, coins: du.coins || 0 });
           return j({ ok: true, deleted: du.id });
         }
