@@ -37,3 +37,29 @@ self.addEventListener('fetch', e => {
     }).catch(() => hit))
   );
 });
+
+self.addEventListener('push', e => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch { data = {}; }
+  const title = data.title || 'على الهوا';
+  const body = data.body || 'فيه حاجة جديدة مستنياك';
+  e.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: '/assets/icon-192.png',
+    badge: '/assets/icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: data.tag || 'alhawa',
+    data: { url: data.url || '/' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if (c.url.includes(location.origin)) { await c.focus(); if (c.navigate) c.navigate(url); return; } }
+    await self.clients.openWindow(url);
+  })());
+});

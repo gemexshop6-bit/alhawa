@@ -137,7 +137,7 @@ function show(name, opts = {}) {
   if (name === 'profile') loadProfile();
   if (name === 'golive') startPreview();
   if (name === 'notif') loadNotif();
-  if (name === 'settings') $('#setName').textContent = session?.user?.name || '—';
+  if (name === 'settings') { $('#setName').textContent = session?.user?.name || '—'; pushState(); }
   if (name === 'earnings') loadEarnings();
   window.scrollTo(0, 0);
   const scr = $('#s-' + name); if (scr) scr.scrollTop = 0;
@@ -967,6 +967,47 @@ if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
   try { await api('/api/tournament/enter', { method: 'POST', body: JSON.stringify({ roomId: window.__liveRoomId }) }); toast('انت مشارك في مسابقة الأسبوع'); loadTournament(); }
   catch (e) { toast(e.message === 'tournament_off' ? 'المسابقة متوقفة دلوقتي' : 'مش قادر أشارك'); }
 };
+
+/* ---------- web push ---------- */
+function urlB64ToUint8(base64) {
+  const pad = '='.repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+async function pushState() {
+  const btn = $('#pushBtn'), note = $('#pushState');
+  if (!btn) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    btn.textContent = 'مش مدعوم'; note.textContent = 'المتصفح ده مش بيدعم إشعارات الموبايل';
+    return;
+  }
+  if (Notification.permission === 'denied') { btn.textContent = 'مقفول'; note.textContent = 'الإشعارات مقفولة من إعدادات المتصفح'; return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { btn.textContent = 'مفعّل'; note.textContent = 'هيوصلك إشعار لما مذيع بتتابعه يبدأ بث'; }
+    else { btn.textContent = 'فعّل'; note.textContent = 'اعرف أول ما مذيع بتتابعه يبدأ بث'; }
+  } catch { btn.textContent = 'فعّل'; }
+}
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return toast('المتصفح ده مش بيدعم إشعارات الموبايل');
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return toast('من غير موافقة الإشعارات مش هتوصلك');
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await api('/api/push/key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
+    await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub }) });
+    toast('الإشعارات اتفعلت');
+    pushState();
+  } catch (e) {
+    toast('مش قادر أفعل الإشعارات — جرّب تاني');
+  }
+}
+if ($('#pushRow')) $('#pushRow').onclick = enablePush;
 
 /* PWA: installable, and the shell opens even with no connection */
 if ('serviceWorker' in navigator) {

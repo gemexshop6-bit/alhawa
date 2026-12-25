@@ -379,6 +379,101 @@ async function searchAll(env, q, category) {
   return { rooms, hosts };
 }
 
+/* ---------- Web Push (VAPID, no libraries) ---------- */
+function b64u(buf) {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDec(str) {
+  const s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s.length % 4 ? '='.repeat(4 - (s.length % 4)) : '';
+  const bin = atob(s + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function vapidKeys(env) {
+  const saved = await getJson(env, 'vapid');
+  if (saved && saved.priv && saved.pub) return saved;
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const priv = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  const raw = await crypto.subtle.exportKey('raw', pair.publicKey);
+  const out = { priv, pub: b64u(raw), at: Date.now() };
+  await putJson(env, 'vapid', out);
+  return out;
+}
+async function vapidHeader(env, endpoint) {
+  const k = await vapidKeys(env);
+  const aud = new URL(endpoint).origin;
+  const enc = new TextEncoder();
+  const header = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const payload = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:push@alhawa.app' })));
+  const signing = header + '.' + payload;
+  const key = await crypto.subtle.importKey('jwk', k.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(signing));
+  return 'vapid t=' + signing + '.' + b64u(sig) + ', k=' + k.pub;
+}
+async function hkdf(salt, ikm, info, len) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, len * 8);
+  return new Uint8Array(bits);
+}
+/* RFC 8291 payload encryption for a push subscription */
+async function encryptPush(sub, text) {
+  const uaPub = b64uDec(sub.keys.p256dh);
+  const auth = b64uDec(sub.keys.auth);
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const info = new Uint8Array([...new TextEncoder().encode('WebPush: info\0'), ...uaPub, ...asPub]);
+  const ikm = await hkdf(auth, shared, info, 32);
+  const cek = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: nonce\0'), 12);
+  const plain = new TextEncoder().encode(text);
+  const padded = new Uint8Array(plain.length + 1);
+  padded.set(plain); padded[plain.length] = 2;
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, padded));
+  const head = new Uint8Array(16 + 4 + 1 + asPub.length);
+  head.set(salt, 0);
+  new DataView(head.buffer).setUint32(16, 4096, false);
+  head[20] = asPub.length;
+  head.set(asPub, 21);
+  const body = new Uint8Array(head.length + ct.length);
+  body.set(head, 0); body.set(ct, head.length);
+  return body;
+}
+async function sendPush(env, sub, text) {
+  try {
+    const auth = await vapidHeader(env, sub.endpoint);
+    let body = null;
+    try { body = await encryptPush(sub, text); } catch { body = null; }
+    const headers = { Authorization: auth, TTL: '120' };
+    if (body) headers['Content-Encoding'] = 'aes128gcm';
+    const res = await fetch(sub.endpoint, { method: 'POST', headers, body: body || undefined });
+    return res.status;
+  } catch { return 0; }
+}
+async function notifyFollowers(env, host, room) {
+  const fol = (await getJson(env, 'fol:' + host.id)) || [];
+  const ids = Array.isArray(fol) ? fol.slice(-500) : [];
+  if (!ids.length) return;
+  const subs = await getJsonMany(env, ids.map(id => 'ps:' + id));
+  const text = JSON.stringify({ title: host.name + ' بدأ بث دلوقتي', body: room.title || 'ادخل اتفرج', url: '/r/' + room.id, tag: 'live-' + room.id });
+  let sent = 0;
+  await Promise.all(subs.map(async (sub, i) => {
+    if (!sub || !sub.endpoint || !sub.keys) return;
+    const st = await sendPush(env, sub, text);
+    if (st >= 200 && st < 300) sent++;
+    else if (st === 404 || st === 410) { try { await env.KV.delete('ps:' + ids[i]); } catch {} }
+  }));
+  return sent;
+}
+
 /* ---- storage: KV-compatible layer on D1 ------------------------------------
    The free KV plan allows 1,000 writes/day, which a live app burns in hours.
    D1's free plan allows 100,000 writes/day, so every key/value goes there.
@@ -445,7 +540,7 @@ async function migrateOldKv(env, raw) {
   return { scanned, copied };
 }
 
-async function handleRequest(req, env) {
+async function handleRequest(req, env, ctx) {
   if (env.DB) { const rawKv = env.KV; env = { ...env, KV: dbKv(env), __RAW_KV: rawKv }; }
     const url = new URL(req.url);
     const p = url.pathname;
@@ -950,6 +1045,27 @@ async function handleRequest(req, env) {
       return j({ title });
     }
 
+    if (p === '/api/push/key') {
+      const k = await vapidKeys(env);
+      return j({ key: k.pub });
+    }
+    if (p === '/api/push/subscribe' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const sub = b.subscription || {};
+      if (!sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return j({ error: 'bad_subscription' }, 400);
+      if (String(sub.endpoint).length > 800) return j({ error: 'bad_subscription' }, 400);
+      await putJson(env, 'ps:' + u.id, { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: Date.now() });
+      return j({ ok: true });
+    }
+    if (p === '/api/push/unsubscribe' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      try { await env.KV.delete('ps:' + u.id); } catch {}
+      return j({ ok: true });
+    }
+
     if (p === '/api/follow' && req.method === 'GET') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
@@ -1110,6 +1226,7 @@ async function handleRequest(req, env) {
         }
       } catch {}
       await putJson(env, 'r:' + id, room);
+      try { const t = notifyFollowers(env, u, room).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(t); } catch {}
       const ids = (await getJson(env, 'rooms')) || [];
       ids.push(id);
       await putJson(env, 'rooms', ids.slice(-50));
@@ -1750,7 +1867,7 @@ async function handleRequest(req, env) {
 export default {
   async fetch(req, env, ctx) {
     try {
-      return await handleRequest(req, env);
+      return await handleRequest(req, env, ctx);
     } catch (e) {
       const msg = String((e && e.message) || e);
       const quota = /KV put\(\) limit exceeded|limit exceeded for the day|daily limit/i.test(msg);
