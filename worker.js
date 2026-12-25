@@ -100,6 +100,20 @@ async function earningsFor(env, userId) {
   };
 }
 
+
+function badgeFor(total) {
+  if (total >= 1000) return { id: 'star', name: 'نجم', tier: 3 };
+  if (total >= 300) return { id: 'gold', name: 'داعم ذهبي', tier: 2 };
+  if (total >= 50) return { id: 'supporter', name: 'داعم', tier: 1 };
+  return null;
+}
+async function giftHistory(env, userId) { return (await getJson(env, 'gh:' + userId)) || []; }
+async function userBadge(env, userId) {
+  const h = await giftHistory(env, userId);
+  const total = h.reduce((a, x) => a + (x.coins || 0), 0);
+  return { total, badge: badgeFor(total) };
+}
+
 async function audit(env, actor, action, target, meta) {
   const list = (await getJson(env, 'audit')) || [];
   list.push({ id: uid(6), at: Date.now(), actor, action, target, meta: meta || null });
@@ -410,6 +424,40 @@ export default {
       return j({ ok: true, request: w });
     }
 
+
+    if (p === '/api/follow' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await req.json().catch(() => ({}));
+      const target = clean(b.userId, 24);
+      if (!target || target === u.id) return j({ error: 'bad_target' }, 400);
+      const list = (await getJson(env, 'fol:' + target)) || [];
+      const next = b.follow === false ? list.filter(x => x !== u.id) : Array.from(new Set(list.concat([u.id])));
+      await putJson(env, 'fol:' + target, next.slice(-500));
+      return j({ ok: true, following: next.includes(u.id), followers: next.length });
+    }
+
+    if (p === '/api/notifications') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const list = (await getJson(env, 'ntf:' + u.id)) || [];
+      if (req.method === 'POST') {
+        list.forEach(n => n.read = true);
+        await putJson(env, 'ntf:' + u.id, list);
+        return j({ ok: true });
+      }
+      return j({ notifications: list.slice(-50).reverse(), unread: list.filter(n => !n.read).length });
+    }
+
+    if (p === '/api/me') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const b = await userBadge(env, u.id);
+      const followers = ((await getJson(env, 'fol:' + u.id)) || []).length;
+      const following = ((await getJson(env, 'fol:following:' + u.id)) || []);
+      return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer' }, badge: b.badge, givenCoins: b.total, followers });
+    }
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -453,6 +501,14 @@ export default {
       ids.push(id);
       await putJson(env, 'rooms', ids.slice(-50));
       await bumpDaily(env, u.id, { stream: 1 });
+      {
+        const followers = (await getJson(env, 'fol:' + u.id)) || [];
+        for (const fid of followers.slice(0, 200)) {
+          const list = (await getJson(env, 'ntf:' + fid)) || [];
+          list.push({ id: uid(6), at: Date.now(), type: 'live', hostId: u.id, hostName: u.name, roomId: id, title: room.title, read: false });
+          await putJson(env, 'ntf:' + fid, list.slice(-100));
+        }
+      }
       return j({ room: { id, title: room.title, hostName: room.hostName, viewers: 1, category: room.category } });
     }
 
@@ -495,7 +551,8 @@ export default {
         if (!text) return j({ error: 'empty' }, 400);
         if (!(await rateLimit(env, 'chat:' + u.id, 15, 60))) return j({ error: 'slow_down' }, 429);
         const msgs = (await getJson(env, 'm:' + roomId)) || [];
-        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now() };
+        const bdg = await userBadge(env, u.id);
+        const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null };
         msgs.push(msg);
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         return j({ message: msg });
@@ -521,6 +578,11 @@ export default {
       const dbl = st2.doubleUntil && st2.doubleUntil > Date.now();
       const ev = { id: uid(6), giftId: gift.id, name: gift.name, dur: gift.dur, price: gift.price, from: u.name, fromId: u.id, hostId: room.hostId, hostName: room.hostName, double: !!dbl, at: Date.now() };
       await bumpDaily(env, u.id, { gift: gift.price });
+      {
+        const gh = (await getJson(env, 'gh:' + u.id)) || [];
+        gh.push({ at: Date.now(), coins: gift.price, giftId: gift.id, roomId: room.id, hostId: room.hostId });
+        await putJson(env, 'gh:' + u.id, gh.slice(-1000));
+      }
       {
         const stl = await getSettings(env);
         const gross = Math.round(gift.price * stl.coinEgp * 100) / 100;

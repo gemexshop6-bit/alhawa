@@ -136,8 +136,24 @@ async function loadExplore() {
   $$('#exploreGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
 }
 
-function loadNotif() {
-  $('#notifList').innerHTML = emptyBox('i-bell', 'مفيش إشعارات لسه', 'لما حد تبعتله هدية أو يبدأ بث هتلاقي الخبر هنا');
+async function loadNotif() {
+  try {
+    const d = await api('/api/notifications');
+    if (!d.notifications.length) {
+      $('#notifList').innerHTML = emptyBox('i-bell', 'مفيش إشعارات لسه', 'تابع مذيع وهتعرف أول ما يبدأ بث');
+      return;
+    }
+    $('#notifList').innerHTML = d.notifications.map(n => `<div class="nitem" data-room="${n.roomId || ''}">
+      <div class="avwrap">${avin(n.hostName || '؟', 40)}</div>
+      <div class="body"><div class="l1"><b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}</div>
+      <div class="l2">${new Date(n.at).toLocaleString('ar-EG')}</div></div>
+      ${n.read ? '' : '<div class="unread" style="position:relative;top:0;left:0"></div>'}</div>`).join('');
+    $$('#notifList [data-room]').forEach(el => el.onclick = () => { if (el.dataset.room) enterRoom(el.dataset.room, false); });
+    api('/api/notifications', { method: 'POST', body: '{}' }).catch(() => {});
+    if ($('#bellDot')) $('#bellDot').style.display = d.unread ? 'block' : 'none';
+  } catch {
+    $('#notifList').innerHTML = emptyBox('i-bell', 'مش قادر أجيب الإشعارات', 'جرب تاني بعد شوية');
+  }
 }
 
 async function loadProfile() {
@@ -233,6 +249,26 @@ $('#railRound').onclick = async () => {
   catch { toast('مش قادر أبدأ الجولة'); }
 };
 
+
+let followingHost = false;
+async function renderFollowButton() {
+  const btn = $('#followBtn');
+  if (!btn) return;
+  if (isHost || !roomMeta) { btn.style.display = 'none'; return; }
+  btn.style.display = 'flex';
+  btn.textContent = followingHost ? 'متابع' : 'متابعة';
+  btn.classList.toggle('ok', followingHost);
+}
+async function toggleFollow() {
+  if (!roomMeta) return;
+  try {
+    const d = await api('/api/follow', { method: 'POST', body: JSON.stringify({ userId: roomMeta.hostId, follow: !followingHost }) });
+    followingHost = d.following;
+    renderFollowButton();
+    toast(followingHost ? 'بقيت متابع ' + roomMeta.hostName : 'شيلت المتابعة');
+  } catch { toast('مش قادر أعمل ده'); }
+}
+
 async function enterRoom(id, host) {
   roomId = id; isHost = host;
   const s = $('#s-room');
@@ -252,6 +288,7 @@ async function enterRoom(id, host) {
   $('#roomTitle').textContent = roomMeta?.title || 'بث';
   $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
   $('#roomViewers').textContent = '1';
+  renderFollowButton();
   loadChat(); chatTimer = setInterval(loadChat, 2500);
   renderSupporters([]);
   if (host) { $('#railRound').style.display = 'grid'; $('#railRoundLbl').style.display = 'block'; }
@@ -309,10 +346,14 @@ async function leaveRoom() {
 $('#roomEnd').onclick = () => { toast('تم إنهاء البث'); leaveRoom(); };
 $('#roomBack').onclick = leaveRoom;
 $('#watchClose').onclick = leaveRoom;
+$('#followBtn').onclick = toggleFollow;
 
 /* ---------- chat ---------- */
+const BADGE_ICON = { supporter: 'i-heart', gold: 'i-crown', star: 'i-star' };
 function msgHTML(m, small) {
-  const u = `<span class="u">${esc(m.name)}</span>`;
+  const badge = m.badge && BADGE_ICON[m.badge]
+    ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
+  const u = `<span class="u">${esc(m.name)}${badge}</span>`;
   return `<div class="msg" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }
 function openMsgMenu(el) {
