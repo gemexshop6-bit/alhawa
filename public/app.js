@@ -222,6 +222,7 @@ async function enterRoom(id, host) {
   $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
   $('#roomViewers').textContent = '1';
   loadChat(); chatTimer = setInterval(loadChat, 2500);
+  renderSupporters([]);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
 
   try {
@@ -349,6 +350,9 @@ async function pollGifts() {
   if (!roomId) return;
   try {
     const { gifts } = await api('/api/rooms/' + roomId + '/gifts');
+    const totals = {};
+    gifts.forEach(g => { totals[g.from] = (totals[g.from] || 0) + (g.price || 0); });
+    renderSupporters(Object.entries(totals).map(([name, coins]) => ({ name, coins })).sort((a, b) => b.coins - a.coins));
     if (!gifts.length) return;
     const newest = gifts[gifts.length - 1];
     if (newest.id !== lastGiftId) { const first = !lastGiftId; lastGiftId = newest.id; if (!first) playGift(newest); }
