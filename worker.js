@@ -1656,6 +1656,37 @@ async function handleRequest(req, env, ctx) {
     }
 
     /* ---------- admin ---------- */
+    if (p === '/api/admin/push-selftest' && req.method === 'POST') {
+      if (!(await isAdmin(env, req))) return j({ error: 'forbidden' }, 403);
+      /* encrypt a payload for a throwaway subscription, then decrypt it back: proves the crypto without a phone */
+      const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+      const uaPub = new Uint8Array(await crypto.subtle.exportKey('raw', ua.publicKey));
+      const auth = crypto.getRandomValues(new Uint8Array(16));
+      const sub = { endpoint: 'https://example.com/push', keys: { p256dh: b64u(uaPub), auth: b64u(auth) } };
+      const text = 'فحص التشفير ' + Date.now();
+      let body = null, err = null;
+      try { body = await encryptPush(sub, text); } catch (e) { err = String((e && e.message) || e); }
+      if (!body) return j({ ok: false, stage: 'encrypt', err });
+      try {
+        const salt = body.slice(0, 16);
+        const idlen = body[20];
+        const asPub = body.slice(21, 21 + idlen);
+        const ct = body.slice(21 + idlen);
+        const asKey = await crypto.subtle.importKey('raw', asPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+        const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: asKey }, ua.privateKey, 256));
+        const info = new Uint8Array([...new TextEncoder().encode('WebPush: info\0'), ...uaPub, ...asPub]);
+        const ikm = await hkdf(auth, shared, info, 32);
+        const cek = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: aes128gcm\0'), 16);
+        const nonce = await hkdf(salt, ikm, new TextEncoder().encode('Content-Encoding: nonce\0'), 12);
+        const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']);
+        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, aes, ct));
+        const cut = plain[plain.length - 1] === 2 ? plain.slice(0, -1) : plain;
+        const got = new TextDecoder().decode(cut);
+        const jwt = await vapidHeader(env, 'https://example.com/push');
+        return j({ ok: got === text, bytes: body.length, jwtOk: /^vapid t=.+, k=.+$/.test(jwt), same: got === text });
+      } catch (e) { return j({ ok: false, stage: 'decrypt', err: String((e && e.message) || e) }); }
+    }
+
     if (p.startsWith('/api/admin/')) {
       if (!(await isAdmin(env, req))) return j({ error: 'forbidden' }, 403);
       const st = await getSettings(env);
