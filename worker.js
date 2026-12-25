@@ -121,7 +121,7 @@ const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u00
 
 async function getSettings(env) {
   const st = (await getJson(env, 'settings')) || {};
-  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 60, coinEgp: 0.1, minWithdraw: 100, ...st };
+  return { giftsDisabled: false, chatLocked: false, testViewers: null, earningsSplit: 50, coinEgp: BASE_COIN_EGP, minWithdraw: 100, ...st };
 }
 async function giftsList(env) {
   const st = await getSettings(env);
@@ -147,11 +147,15 @@ async function isAdmin(env, req) {
 }
 
 const PACKAGES = [
-  { id: 'p100',  coins: 100,  egp: 10 },
-  { id: 'p550',  coins: 550,  egp: 50 },
-  { id: 'p1200', coins: 1200, egp: 100 },
-  { id: 'p3000', coins: 3000, egp: 200 }
+  { id: 'p100',   coins: 100,   egp: 15 },
+  { id: 'p550',   coins: 550,   egp: 75 },
+  { id: 'p1200',  coins: 1200,  egp: 150 },
+  { id: 'p3000',  coins: 3000,  egp: 350 },
+  { id: 'p7000',  coins: 7000,  egp: 750 },
+  { id: 'p15000', coins: 15000, egp: 1500 }
 ];
+// Base EGP value of one coin, derived from the entry package (100 coins = 15 EGP).
+const BASE_COIN_EGP = 0.15;
 const VODAFONE_NUMBER = '01000000000'; // placeholder until the user gives the real wallet number
 
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
