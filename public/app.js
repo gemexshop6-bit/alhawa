@@ -237,7 +237,7 @@ async function enterRoom(id, host) {
   const s = $('#s-room');
   s.classList.toggle('viewer', !host);
   $('#wpanel').style.display = host ? 'none' : 'block';
-  $$('#s-room .rail, #s-room .chat, #s-room .inputbar').forEach(el => el.style.display = host ? '' : 'none');
+  $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
   $('#watchGift').style.display = host ? 'none' : '';
