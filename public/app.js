@@ -358,13 +358,33 @@ async function pollGifts() {
     if (newest.id !== lastGiftId) { const first = !lastGiftId; lastGiftId = newest.id; if (!first) playGift(newest); }
   } catch {}
 }
+const FX_TIER = { rose: 1, heart: 1, teddy: 2, crown: 2, lion: 3, rocket: 3, pyramids: 4 };
 function playGift(ev) {
   if (!ev) return;
-  $('#fxArt').innerHTML = giftArt2(ev.giftId || ev.id, 150);
+  const id = ev.giftId || ev.id;
+  const tier = FX_TIER[id] || 1;
+  const fx = $('#fx');
+  fx.classList.remove('on'); void fx.offsetWidth;
+  fx.style.setProperty('--dur', Math.max(2.2, ev.dur || 3) + 's');
+  fx.dataset.tier = tier;
+  fx.dataset.kind = id;
+  $('#fxArt').innerHTML = giftArt2(id, tier >= 3 ? 190 : 160);
   $('#fxWho').textContent = (ev.from || '') + ' أرسل';
   $('#fxName').textContent = ev.name || '';
-  const fx = $('#fx'); fx.classList.remove('on'); void fx.offsetWidth; fx.classList.add('on');
-  clearTimeout(fx._t); fx._t = setTimeout(() => fx.classList.remove('on'), Math.max(2, ev.dur || 3) * 1000);
+  $('#fxPrice').textContent = ev.price ? (ev.price + ' كوين') : '';
+  const n = tier >= 3 ? 18 : (tier === 2 ? 12 : 8);
+  const p = $('#fxParticles');
+  p.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i');
+    el.style.left = (6 + Math.random() * 88) + '%';
+    el.style.animationDelay = (Math.random() * 0.9) + 's';
+    el.style.animationDuration = (1.4 + Math.random() * 1.6) + 's';
+    el.style.width = el.style.height = (4 + Math.random() * (tier >= 3 ? 9 : 5)) + 'px';
+    p.appendChild(el);
+  }
+  fx.classList.add('on');
+  clearTimeout(fx._t); fx._t = setTimeout(() => fx.classList.remove('on'), Math.max(2.4, ev.dur || 3) * 1000);
 }
 
 /* ---------- wallet ---------- */

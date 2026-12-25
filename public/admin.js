@@ -57,7 +57,9 @@ function render() {
   $('#testViewers').value = (typeof settings.testViewers === 'number') ? settings.testViewers : '';
 
   $('#rooms').innerHTML = rooms.length ? rooms.map(r => `<div class="li">
-    <div class="grow"><div class="t1">${esc(r.title)}</div><div class="t2">${esc(r.hostName)} · ${r.viewers} مشاهد</div></div>
+    <div class="grow"><div class="t1">${esc(r.title)}</div><div class="t2">${esc(r.hostName)} · ${r.viewers} مشاهد ${r.chatLocked ? '· الشات مقفول' : ''} ${r.giftsDisabled ? '· الهدايا مقفولة' : ''}</div></div>
+    <button class="b ${r.chatLocked ? 'ok' : ''}" data-lockchat="${r.id}" data-val="${r.chatLocked ? '0' : '1'}">${r.chatLocked ? 'فتح الشات' : 'قفل الشات'}</button>
+    <button class="b ${r.giftsDisabled ? 'ok' : ''}" data-lockgifts="${r.id}" data-val="${r.giftsDisabled ? '0' : '1'}">${r.giftsDisabled ? 'فتح الهدايا' : 'قفل الهدايا'}</button>
     <button class="b no" data-end="${r.id}">إنهاء البث</button>
   </div>`).join('') : '<div class="t2">مفيش بث شغال</div>';
 
@@ -77,6 +79,8 @@ function render() {
   $$('[data-warn]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); load(); });
   $$('[data-ban]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); load(); });
   $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
+  $$('[data-lockchat]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); load(); });
+  $$('[data-lockgifts]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); load(); });
   $$('[data-big]').forEach(img => img.onclick = () => { $('#bigShot').querySelector('img').src = img.src; $('#bigShot').style.display = 'grid'; });
 }
 
