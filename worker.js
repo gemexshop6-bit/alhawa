@@ -304,7 +304,8 @@ async function searchAll(env, q, category) {
       const u = await getJson(env, k.name);
       if (!u || u.banned) continue;
       if (!norm(u.name).includes(nq)) continue;
-      hosts.push({ id: u.id, name: u.name, coins: u.coins || 0, live: rooms.some(r => r.hostId === u.id) });
+      const liveRoom = rooms.find(r => r.hostId === u.id);
+      hosts.push({ id: u.id, name: u.name, coins: u.coins || 0, live: !!liveRoom, roomId: liveRoom ? liveRoom.id : null });
     }
   }
   return { rooms, hosts };

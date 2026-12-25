@@ -240,12 +240,36 @@ let exploreCat = 'الكل';
 let searchTimer = null;
 
 function hostRow(h) {
-  return `<div class="row-item" data-host="${h.id}" style="cursor:pointer">
+  const live = !!h.live;
+  return `<div class="row-item hrow" data-host="${h.id}" data-room="${esc(h.roomId || '')}" style="cursor:pointer">
     <div class="avwrap">${avin(h.name, 40)}</div>
-    <div class="tt"><div class="t1">${esc(h.name)}${h.live ? ' <span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;font-size:8px;padding:2px 6px">LIVE</span>' : ''}</div>
-    <div class="t2">@${esc(h.name)}</div></div>
-    <div class="pill" style="height:30px;font-size:11px"><svg style="width:12px;height:12px;stroke:#FFDC85;fill:none;stroke-width:2"><use href="#i-coin"/></svg>${h.coins}</div>
+    <div class="tt"><div class="t1">${esc(h.name)}${live ? ' <span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;font-size:8px;padding:2px 6px">LIVE</span>' : ''}</div>
+    <div class="t2">${live ? 'بيبث دلوقتي — اضغط تشوفه' : 'مش بيبث دلوقتي'}</div></div>
+    ${live
+      ? `<div class="pill" style="height:30px;font-size:11px"><svg style="width:12px;height:12px;stroke:#FFDC85;fill:none;stroke-width:2"><use href="#i-eye"/></svg>شوف</div>`
+      : `<button class="btn ghost hfol" data-fol="${h.id}" style="height:32px;padding:0 12px;font-size:11px;flex:0 0 auto">متابعة</button>`}
   </div>`;
+}
+function bindHostRows() {
+  $$('#hostResults .hrow').forEach(el => {
+    el.onclick = ev => {
+      if (ev.target.closest('[data-fol]')) return;
+      if (el.dataset.room) return enterRoom(el.dataset.room, false);
+      toast((el.querySelector('.t1').textContent || '').trim() + ' مش بيبث دلوقتي');
+    };
+  });
+  $$('#hostResults [data-fol]').forEach(b => {
+    b.onclick = async ev => {
+      ev.stopPropagation();
+      if (b.disabled) return;
+      b.disabled = true; const t0 = b.textContent; b.textContent = '...';
+      try {
+        await api('/api/follow', { method: 'POST', body: JSON.stringify({ userId: b.dataset.fol }) });
+        b.textContent = 'متابع';
+        toast('هتعرف أول ما يبدأ بث');
+      } catch { b.disabled = false; b.textContent = t0; toast('مش قادر أتابع دلوقتي — جرّب تاني'); }
+    };
+  });
 }
 
 async function loadExplore() {
@@ -257,6 +281,8 @@ async function loadExplore() {
     el.onclick = () => { exploreCat = (CATS[i][1] === exploreCat ? 'الكل' : CATS[i][1]); loadExplore(); };
   });
   const q = ($('#searchInput')?.value || '').trim();
+  const gridEl = $('#exploreGrid');
+  if (gridEl && gridEl.children.length) gridEl.style.opacity = '.5';
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (exploreCat && exploreCat !== 'الكل') params.set('category', exploreCat);
@@ -268,8 +294,10 @@ async function loadExplore() {
   if (hostBox) {
     hostBox.style.display = hosts.length ? 'block' : 'none';
     hostBox.innerHTML = hosts.length ? `<div class="secthead" style="margin:0 0 8px"><div class="h3">حسابات</div></div>${hosts.map(hostRow).join('')}` : '';
+    if (hosts.length) bindHostRows();
   }
   if ($('#exploreTitle')) $('#exploreTitle').textContent = q ? 'نتايج البحث' : (exploreCat && exploreCat !== 'الكل' ? 'بثوث ' + exploreCat : 'بثوث شغالة');
+  if (gridEl) gridEl.style.opacity = '';
   if (netFail) {
     $('#exploreGrid').innerHTML = netErrHtml('netRetryExplore');
     bindNetRetry('netRetryExplore', loadExplore);
