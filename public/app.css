@@ -307,3 +307,7 @@ input,.field input{min-height:24px}
 .hero-host{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .hero-host .hn{font-size:14.5px;font-weight:900;color:#fff}
 .hero-host .hc{font-size:11px;font-weight:800;color:#FFC63D}
+
+/* host tools sit on top of the video: give them a solid base so text never mixes with the chat behind */
+#hostStrip{padding-top:10px;background:linear-gradient(180deg,rgba(10,7,5,0) 0%,rgba(10,7,5,.92) 34%,#0A0705 100%)}
+#pinnedBar .pad,#pinnedBar{padding-left:10px;padding-right:10px}
