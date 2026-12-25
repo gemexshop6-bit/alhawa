@@ -1892,7 +1892,7 @@ async function loadWallet() {
       selectedPkg = el.dataset.pkg;
       $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
     });
-    $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
+    $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', !topupPaused && x.dataset.pkg === selectedPkg));
     loadMissions(); loadLeaders();
     $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="rows" style="margin-bottom:8px"><div class="row-item" style="border:none">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
