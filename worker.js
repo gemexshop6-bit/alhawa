@@ -653,7 +653,7 @@ export default {
       ids.push(id);
       await putJson(env, 'rooms', ids.slice(-50));
       await bumpDaily(env, u.id, { stream: 1 });
-      addXp(env, u.id, 5).catch(() => {});
+      await addXp(env, u.id, 5);
       {
         const followers = (await getJson(env, 'fol:' + u.id)) || [];
         for (const fid of followers.slice(0, 200)) {
@@ -713,7 +713,7 @@ export default {
         const msg = { id: uid(6), userId: u.id, name: u.name, text, at: Date.now(), badge: bdg.badge ? bdg.badge.id : null, title: u.title || '', level: lv.level };
         msgs.push(msg);
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
-        addXp(env, u.id, 1).catch(() => {});
+        await addXp(env, u.id, 1);
         return j({ message: msg });
       }
     }
