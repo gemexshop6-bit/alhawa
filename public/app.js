@@ -317,7 +317,7 @@ function renderRooms(rooms, recent) {
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
   if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = (rooms || []).length > 1 ? 'flex' : 'none';
   const live = rooms || [];
-  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live), roomCard);
+  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live.slice(1)), roomCard);
   paintSection('#recentHead', '#recentGrid', recent || [], recentCard);
   $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
   $$('#suggestGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
