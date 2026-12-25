@@ -245,4 +245,6 @@ $('#enter').onclick = async () => {
 };
 $('#refresh').onclick = load;
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter').click(); });
-if (key) load(); else showPanel(false);
+if (key) {
+  load().then(() => { if ($('#panel').classList.contains('hidden')) setTimeout(() => load(), 700); });
+} else showPanel(false);
