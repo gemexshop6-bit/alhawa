@@ -1616,6 +1616,7 @@ async function enterRoom(id, host) {
   if ($('#wpanel')) $('#wpanel').style.display = 'flex';
   $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
+  if ($('#promoteBtn')) $('#promoteBtn').style.display = host ? 'flex' : 'none';
   if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
   $('#watchGift').style.display = host ? 'none' : '';
@@ -1976,7 +1977,7 @@ async function loadChat() {
   try {
     const { messages } = await api('/api/rooms/' + roomId + '/messages');
     if (chatFailed) { chatFailed = false; $('#roomChat').innerHTML = ''; }
-    const last = messages.slice(-6);
+    const last = messages.slice(-8);
     const box = $('#roomChat');
     const wasBottom = chatAtBottom();
     const prevTop = box.scrollTop;
@@ -1984,7 +1985,7 @@ async function loadChat() {
     if (wasBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = prevTop;
     fitStageOverlap();
     $('#watchChat').innerHTML = last.length
-      ? last.slice(-5).map(m => msgHTML(m, false)).join('')
+      ? last.slice(-8).map(m => msgHTML(m, false)).join('')
       : `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:2px 0">لسه مفيش تعليقات</div>`;
     const wcBox = $('#watchChat');
     if (wcBox) wcBox.scrollTop = wcBox.scrollHeight;
