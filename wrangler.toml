@@ -1,3 +1,7 @@
 name = "alhawa"
 main = "worker.js"
 compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "01025ad591ee4d6094c210025ff3b732"

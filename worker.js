@@ -16,19 +16,33 @@ async function livekitToken(env, identity, name, room, isHost) {
   return data + '.' + b64url(sig);
 }
 
-const users = new Map(), tokens = new Map(), rooms = new Map();
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
 
-function me(req) {
+async function getJson(env, key) { return await env.KV.get(key, 'json'); }
+async function putJson(env, key, val, ttl) {
+  const opts = ttl ? { expirationTtl: ttl } : undefined;
+  await env.KV.put(key, JSON.stringify(val), opts);
+}
+
+async function currentUser(env, req) {
   const t = (req.headers.get('authorization')||'').replace('Bearer ','').trim();
-  const id = tokens.get(t); const u = id && users.get(id);
+  if (!t) return null;
+  const userId = await env.KV.get('t:' + t);
+  if (!userId) return null;
+  const u = await getJson(env, 'u:' + userId);
   return u && !u.banned ? u : null;
 }
-function push(room) {
-  const msg = JSON.stringify({ type:'viewers', roomId: room.id, count: room.viewers.size, ended: room.ended });
-  for (const ws of room.sockets) { try { ws.send(msg); } catch (e) {} }
+
+async function roomList(env) {
+  const ids = (await getJson(env, 'rooms')) || [];
+  const out = [];
+  for (const id of ids) {
+    const r = await getJson(env, 'r:' + id);
+    if (r && !r.ended) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: r.viewers || 0, category: r.category });
+  }
+  return out;
 }
 
 export default {
@@ -42,63 +56,56 @@ export default {
       const b = await req.json().catch(()=>({}));
       const name = String(b.name||'').trim().slice(0,24);
       if (name.length < 2) return j({ error:'name_required' }, 400);
-      let u = [...users.values()].find(x => x.name === name);
-      if (!u) { u = { id: uid(), name, coins: 100, banned: false }; users.set(u.id, u); }
+      let userId = await env.KV.get('n:' + name);
+      let u = userId ? await getJson(env, 'u:' + userId) : null;
+      if (!u) {
+        u = { id: uid(), name, coins: 100, banned: false };
+        userId = u.id;
+        await putJson(env, 'u:' + u.id, u);
+        await env.KV.put('n:' + name, u.id);
+      }
       if (u.banned) return j({ error:'banned' }, 403);
-      const t = uid(20); tokens.set(t, u.id);
+      const t = uid(20);
+      await env.KV.put('t:' + t, u.id, { expirationTtl: 604800 });
       return j({ token: t, user: pub(u) });
     }
 
-    if (p === '/api/rooms' && req.method === 'GET')
-      return j({ rooms: [...rooms.values()].filter(r=>!r.ended).map(r=>({ id:r.id, title:r.title, hostName:r.hostName, viewers:r.viewers.size, category:r.category })) });
+    if (p === '/api/rooms' && req.method === 'GET') return j({ rooms: await roomList(env) });
 
     if (p === '/api/rooms' && req.method === 'POST') {
-      const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
+      const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
       const b = await req.json().catch(()=>({}));
       const id = uid(6);
-      const room = { id, title: String(b.title||'').trim().slice(0,60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category:'عام', ended:false, viewers:new Set(), sockets:new Set() };
-      rooms.set(id, room);
-      return j({ room: { id, title: room.title, hostName: room.hostName, viewers: 0, category: room.category } });
+      const room = { id, title: String(b.title||'').trim().slice(0,60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category:'عام', ended:false, viewers: 1, createdAt: Date.now() };
+      await putJson(env, 'r:' + id, room);
+      const ids = (await getJson(env, 'rooms')) || [];
+      ids.push(id);
+      await putJson(env, 'rooms', ids.slice(-50));
+      return j({ room: { id, title: room.title, hostName: room.hostName, viewers: 1, category: room.category } });
     }
 
     const m = p.match(/^\/api\/rooms\/([a-z0-9]+)(\/end)?$/);
     if (m) {
-      const room = rooms.get(m[1]);
+      const room = await getJson(env, 'r:' + m[1]);
       if (!room) return j({ error:'not_found' }, 404);
       if (m[2] && req.method === 'POST') {
-        const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
+        const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
         if (room.hostId !== u.id) return j({ error:'not_host' }, 403);
-        room.ended = true; push(room); return j({ ok:true });
+        room.ended = true;
+        await putJson(env, 'r:' + room.id, room);
+        return j({ ok:true });
       }
-      return j({ room: { id:room.id, title:room.title, hostName:room.hostName, viewers:room.viewers.size, ended:room.ended, category:room.category } });
+      return j({ room: { id: room.id, title: room.title, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category } });
     }
 
     if (p === '/api/token') {
-      const u = me(req); if (!u) return j({ error:'unauthorized' }, 401);
-      const room = rooms.get(url.searchParams.get('room') || '');
+      const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + (url.searchParams.get('room') || ''));
       if (!room) return j({ error:'not_found' }, 404);
       if (room.ended) return j({ error:'ended' }, 410);
       if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
       const isHost = room.hostId === u.id;
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
-    }
-
-    if (p === '/ws') {
-      const room = rooms.get(url.searchParams.get('room') || '');
-      if (!room) return new Response('no room', { status: 404 });
-      const viewerId = tokens.get(url.searchParams.get('token') || '');
-      const pair = new WebSocketPair();
-      const client = pair[0], server = pair[1];
-      server.accept();
-      room.sockets.add(server);
-      if (viewerId) room.viewers.add(viewerId);
-      push(room);
-      server.addEventListener('close', () => {
-        room.sockets.delete(server);
-        if (viewerId) room.viewers.delete(viewerId);
-        push(room);
-      });
-      return new Response(null, { status: 101, webSocket: client });
     }
 
     return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
