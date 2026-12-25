@@ -1003,6 +1003,7 @@ if ($('#scSend')) $('#scSend').onclick = async () => {
 };
 
 let paywallRoom = null;
+let paywallShort = false;
 function openPaywall(room) {
   paywallRoom = room;
   const el = $('#paywall');
@@ -1012,14 +1013,23 @@ function openPaywall(room) {
   $('#pwHost').textContent = room.hostName + ' · دخول مدفوع';
   $('#pwPrice').textContent = room.entryPrice;
   $('#pwPay').textContent = 'ادخل البث بـ ' + room.entryPrice + ' كوين';
-  $('#pwNote').textContent = (session?.user?.coins ?? 0) >= room.entryPrice
-    ? 'الكوينز بتتخصم مرة واحدة وتفضل معاك للبث ده'
-    : 'رصيدك ' + (session?.user?.coins ?? 0) + ' كوين — محتاج تشحن الأول';
+  const short = (session?.user?.coins ?? 0) < room.entryPrice;
+  paywallShort = short;
+  $('#pwNote').textContent = short
+    ? 'رصيدك ' + (session?.user?.coins ?? 0) + ' كوين — ناقصك ' + (room.entryPrice - (session?.user?.coins ?? 0)) + ' كوين'
+    : 'الكوينز بتتخصم مرة واحدة وتفضل معاك للبث ده';
+  $('#pwPay').textContent = short ? 'مش كفاية — اشحن كوينز' : 'ادخل البث بـ ' + room.entryPrice + ' كوين';
   el.classList.add('on');
 }
 if ($('#paywall')) $('#paywall').onclick = e => { if (e.target.id === 'paywall') { e.currentTarget.classList.remove('on'); leaveRoom(); } };
 if ($('#pwPay')) $('#pwPay').onclick = async () => {
   if (!paywallRoom) return;
+  if (paywallShort) {
+    $('#paywall').classList.remove('on');
+    toast('رصيدك مش كفاية — اشحن كوينز الأول');
+    leaveRoom(); show('wallet');
+    return;
+  }
   const btn = $('#pwPay');
   btn.style.pointerEvents = 'none';
   try {

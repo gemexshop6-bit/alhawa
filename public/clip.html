@@ -30,18 +30,30 @@
   const id = new URLSearchParams(location.search).get('id') || '';
   const app = document.getElementById('app');
   function esc(s){return String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
-  (async () => {
-    if (!id) { app.innerHTML = '<div class="empty">مفيش كليب مطلوب</div>'; return; }
-    try {
-      const r = await fetch('/api/clips/' + encodeURIComponent(id));
-      if (!r.ok) throw 0;
-      const { clip } = await r.json();
-      document.title = clip.title + ' · على الهوا';
-      app.innerHTML = '<video src="/clip/' + encodeURIComponent(clip.id) + '" controls playsinline autoplay></video>'
-        + '<div class="t">' + esc(clip.title) + '</div>'
-        + '<div class="m">' + esc(clip.userName) + (clip.roomTitle ? ' · من بث: ' + esc(clip.roomTitle) : '') + '</div>';
-    } catch { app.innerHTML = '<div class="empty">الكليب مش موجود أو اتشال</div>'; }
-  })();
+  function errBox(msg, retry) {
+    app.innerHTML = '<div class="empty">' + msg + '</div>' +
+      (retry ? '<div class="cta" id="retry" style="cursor:pointer">جرّب تاني</div>' : '');
+    const b = document.getElementById('retry');
+    if (b) b.onclick = () => { app.innerHTML = '<div class="empty">بيحمّل…</div>'; load(); };
+  }
+  async function load() {
+    if (!id) { errBox('مفيش كليب مطلوب', false); return; }
+    let r;
+    try { r = await fetch('/api/clips/' + encodeURIComponent(id)); }
+    catch (e) { errBox('مش قادر أجيب الكليب — اتأكد من النت', true); return; }
+    if (r.status === 404) { errBox('الكليب مش موجود أو اتشال', false); return; }
+    if (!r.ok) { errBox('مش قادر أجيب الكليب — جرّب تاني', true); return; }
+    let clip;
+    try { clip = (await r.json()).clip; } catch (e) { errBox('مش قادر أقرا الكليب — جرّب تاني', true); return; }
+    if (!clip) { errBox('الكليب مش موجود أو اتشال', false); return; }
+    document.title = clip.title + ' · على الهوا';
+    app.innerHTML = '<video src="/clip/' + encodeURIComponent(clip.id) + '" controls playsinline autoplay></video>'
+      + '<div class="t">' + esc(clip.title) + '</div>'
+      + '<div class="m">' + esc(clip.userName) + (clip.roomTitle ? ' · من بث: ' + esc(clip.roomTitle) : '') + '</div>';
+    const v = app.querySelector('video');
+    if (v) v.addEventListener('error', () => errBox('الفيديو مش قادر يتحمّل — جرّب تاني', true));
+  }
+  load();
 </script>
 </body>
 </html>
