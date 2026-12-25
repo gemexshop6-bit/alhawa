@@ -1,0 +1,400 @@
+/* على الهوا — app logic */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+let session = JSON.parse(localStorage.getItem('alhawa') || 'null');
+let roomId = null, lk = null, isHost = false, roomMeta = null, hbTimer = null;
+let chatTimer = null, giftTimer = null, lastGiftId = null, giftCatalog = [], selectedGift = null;
+let selectedPkg = null, shotData = null, backTarget = 'home', curScreen = 'home';
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2800); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(session ? { authorization: 'Bearer ' + session.token } : {}), ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.status);
+  return data;
+}
+
+/* ---------- icons ---------- */
+function giftArt2(id, size) {
+  if (id === 'pyramids') {
+    return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" fill="none">
+      <path d="M24 6 45 40H3z" fill="#F0B24A"/><path d="M24 6 33 40H15z" fill="#FFD47A"/>
+      <path d="M24 6 45 40H24z" fill="#D9942F"/><path d="M3 40h42v3H3z" fill="#FFE0A3"/>
+      <circle cx="35" cy="14" r="3" fill="#FFF3D0"/></svg>`;
+  }
+  return (typeof giftArt === 'function') ? giftArt(id, size) : '';
+}
+const avin = (name, size) => `<div class="avin" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${esc((name || '؟').trim().charAt(0))}</div>`;
+
+/* ---------- navigation ---------- */
+function show(name, opts = {}) {
+  if (name !== 'room') { /* leaving room handled explicitly */ }
+  if (opts.back) backTarget = curScreen;
+  curScreen = name;
+  $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
+  if (name === 'home') loadRooms();
+  if (name === 'explore') loadExplore();
+  if (name === 'wallet') loadWallet();
+  if (name === 'profile') loadProfile();
+  if (name === 'golive') startPreview();
+  if (name === 'notif') loadNotif();
+  if (name === 'settings') $('#setName').textContent = session?.user?.name || '—';
+  window.scrollTo(0, 0);
+  const scr = $('#s-' + name); if (scr) scr.scrollTop = 0;
+}
+$$('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go, { back: true }));
+$$('[data-back]').forEach(b => b.onclick = () => show(backTarget || 'home'));
+
+/* ---------- auth ---------- */
+async function login() {
+  const name = $('#nameInput').value.trim();
+  if (name.length < 2) return toast('اكتب اسمك الأول');
+  try {
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ name }) });
+    session = d; localStorage.setItem('alhawa', JSON.stringify(d));
+    paintUser(); show('home');
+  } catch (e) { toast(e.message === 'banned' ? 'الحساب محظور' : 'حصل خطأ، جرب تاني'); }
+}
+$('#loginBtn').onclick = login;
+$('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+function paintUser() {
+  const u = session?.user; if (!u) return;
+  $('#coinCount').textContent = u.coins ?? 0;
+  $('#wBal').textContent = u.coins ?? 0;
+  $('#sheetCoins').textContent = u.coins ?? 0;
+  $('#profCoins').textContent = (u.coins ?? 0) + ' كوين';
+}
+function setCoins(n) { if (session) { session.user.coins = n; localStorage.setItem('alhawa', JSON.stringify(session)); paintUser(); } }
+
+function logout() {
+  localStorage.removeItem('alhawa'); session = null;
+  $('#nameInput').value = ''; show('login');
+}
+$('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
+
+/* ---------- home ---------- */
+function roomCard(r) {
+  return `<div class="vcard" data-room="${r.id}">
+    <div class="thumb" style="background:linear-gradient(150deg,#3A1F0C,#1C1410)">
+      <div class="tagline"><div class="live"><i></i>LIVE</div>
+      <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
+      <div style="position:absolute;inset:0;display:grid;place-items:center;opacity:.5">${avin(r.hostName, 46)}</div>
+    </div>
+    <div class="meta"><div class="vt">${esc(r.title)}</div>
+      <div class="vh">${avin(r.hostName, 22)}<span class="n">${esc(r.hostName)}</span></div></div>
+  </div>`;
+}
+function heroCard(r) {
+  return `<div class="hero" data-room="${r.id}">
+    <div style="position:absolute;inset:0;background:linear-gradient(150deg,#4A2A0A,#1C1410)"></div>
+    <div class="scrim"></div>
+    <div class="top"><div class="live"><i></i>LIVE</div>
+      <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
+    <div class="bot"><div class="title">${esc(r.title)}</div>
+      <div class="who">${avin(r.hostName, 24)}<span>${esc(r.hostName)}</span><span class="cat">· ${esc(r.category || 'دردشة')}</span></div></div>
+  </div>`;
+}
+const emptyBox = (icon, t, s2) => `<div class="empty"><div class="eic"><svg><use href="#${icon}"/></svg></div>
+  <div class="et">${t}</div><div class="es">${s2}</div></div>`;
+
+async function loadRooms() {
+  let rooms = [];
+  try { rooms = (await api('/api/rooms')).rooms; } catch {}
+  const hero = $('#heroWrap'), grid = $('#roomsGrid');
+  if (!rooms.length) {
+    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس تشوفك');
+    grid.innerHTML = '';
+    return;
+  }
+  hero.innerHTML = heroCard(rooms[0]);
+  grid.innerHTML = rooms.slice(1).map(roomCard).join('') || '';
+  $$('[data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+  if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(rooms[0].id, false);
+}
+
+async function loadExplore() {
+  const cats = [['i-play', 'ألعاب'], ['i-wave', 'موسيقى'], ['i-users', 'دردشة'], ['i-fire', 'طبخ'], ['i-star', 'ترفيه'], ['i-trend', 'رياضة']];
+  $('#catGrid').innerHTML = cats.map(([ic, n]) => `<div class="vcard" style="padding:14px 10px;text-align:center">
+    <div style="width:40px;height:40px;border-radius:13px;margin:0 auto;display:grid;place-items:center;background:rgba(255,92,0,.14);border:1px solid rgba(255,92,0,.28)">
+    <svg class="ic" style="width:19px;height:19px;stroke:#FFB320"><use href="#${ic}"/></svg></div>
+    <div style="font-size:12px;font-weight:900;margin-top:8px">${n}</div></div>`).join('');
+  let rooms = [];
+  try { rooms = (await api('/api/rooms')).rooms; } catch {}
+  $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('') : emptyBox('i-compass', 'مفيش بث في الأقسام دي', 'لسه محدش بث هنا — تقدر تبدأ انت');
+  $$('#exploreGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+}
+
+function loadNotif() {
+  $('#notifList').innerHTML = emptyBox('i-bell', 'مفيش إشعارات لسه', 'لما حد تبعتله هدية أو يبدأ بث هتلاقي الخبر هنا');
+}
+
+async function loadProfile() {
+  const u = session?.user; if (!u) return;
+  $('#profName').textContent = u.name;
+  $('#profTag').textContent = '@' + u.name;
+  $('#profAv').textContent = u.name.trim().charAt(0);
+  $('#statCoins').textContent = u.coins ?? 0;
+  let rooms = [];
+  try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostName === u.name); } catch {}
+  $('#statStreams').textContent = rooms.length;
+  $('#profStreams').innerHTML = rooms.length ? `<div class="grid">${rooms.map(roomCard).join('')}</div>`
+    : emptyBox('i-play', 'لسه مبثتش حاجة', 'ابدأ بثك الأول وهتلاقيه هنا');
+  $$('#profStreams [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+}
+
+/* ---------- go live ---------- */
+let previewStream = null;
+async function startPreview() {
+  if (previewStream) return;
+  try {
+    previewStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+    const v = $('#previewVideo'); v.srcObject = previewStream; v.play().catch(() => {});
+  } catch (e) { toast('مفيش كاميرا متاحة'); }
+}
+$('#titleInput').addEventListener('input', e => $('#titleCount').textContent = e.target.value.length);
+$$('#catChips .chip').forEach(c => c.onclick = () => { $$('#catChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); });
+$('#camToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; $('#camToggle').classList.toggle('off', !t.enabled); } };
+$('#micToggle').onclick = () => { if (!previewStream) return; const t = previewStream.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('#micToggle').classList.toggle('off', !t.enabled); } };
+
+$('#startBtn').onclick = async () => {
+  const title = $('#titleInput').value.trim() || ('بث ' + (session?.user?.name || ''));
+  const category = ($('#catChips .chip.on') || {}).dataset?.cat || 'دردشة';
+  try {
+    const { room } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({ title, category }) });
+    if (previewStream) { previewStream.getTracks().forEach(t => t.stop()); previewStream = null; }
+    enterRoom(room.id, true);
+  } catch (e) { toast('مش قادر أفتح البث'); }
+};
+
+/* ---------- room ---------- */
+function attachTrack(track) {
+  try {
+    const mt = track.mediaStreamTrack; if (!mt) return;
+    if (track.kind === 'video') {
+      const v = $('#stageVideo'); v.muted = true;
+      v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.autoplay = true;
+      const st = v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream();
+      st.getVideoTracks().forEach(t => st.removeTrack(t));
+      st.addTrack(mt); v.srcObject = st;
+      const p = v.play(); if (p && p.catch) p.catch(() => {});
+    } else if (track.kind === 'audio') {
+      const a = $('#remoteAudio'); a.srcObject = new MediaStream([mt]);
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+    }
+  } catch (e) { console.error('attach', e); }
+}
+function startHeartbeat() {
+  if (hbTimer) clearInterval(hbTimer);
+  const ping = async () => { if (!roomId) return; try { await api('/api/rooms/' + roomId + '/heartbeat', { method: 'POST', body: JSON.stringify({ viewers: lk ? lk.numParticipants : 1 }) }); } catch {} };
+  ping(); hbTimer = setInterval(ping, 20000);
+}
+function elapsed(from) {
+  const m = Math.max(0, Math.floor((Date.now() - from) / 60000));
+  return m < 1 ? 'بث من ثواني' : 'بث من ' + m + ' دقيقة';
+}
+
+async function enterRoom(id, host) {
+  roomId = id; isHost = host;
+  const s = $('#s-room');
+  s.classList.toggle('viewer', !host);
+  $('#wpanel').style.display = host ? 'none' : 'block';
+  $$('#s-room .rail, #s-room .chat, #s-room .inputbar').forEach(el => el.style.display = host ? '' : 'none');
+  $('#roomEnd').style.display = host ? '' : 'none';
+  $('#roomBack').style.display = host ? '' : 'none';
+  show('room');
+  const info = await api('/api/rooms/' + id).catch(() => null);
+  roomMeta = info?.room || null;
+  const hostName = roomMeta?.hostName || 'بث';
+  $('#roomHostName').textContent = hostName;
+  $('#roomHostAv').textContent = hostName.trim().charAt(0);
+  $('#roomTitle').textContent = roomMeta?.title || 'بث';
+  $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
+  $('#roomViewers').textContent = '1';
+  loadChat(); chatTimer = setInterval(loadChat, 2500);
+  loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
+
+  try {
+    const cfg = await api('/api/config');
+    if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return; }
+    const { token, url } = await api('/api/token?room=' + id);
+    const LK = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs');
+    lk = new LK.Room({ adaptiveStream: false, dynacast: false });
+    lk.on(LK.RoomEvent.TrackSubscribed, t => attachTrack(t));
+    lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (pub.track) attachTrack(pub.track); });
+    lk.on(LK.RoomEvent.Disconnected, () => { if (!isHost) { toast('انقطع الاتصال'); leaveRoom(); } });
+    const count = () => { $('#roomViewers').textContent = lk ? lk.numParticipants : 0; };
+    lk.on(LK.RoomEvent.ParticipantConnected, count);
+    lk.on(LK.RoomEvent.ParticipantDisconnected, count);
+    setInterval(count, 2500);
+    await lk.connect(url, token);
+    count();
+    if (host) {
+      await lk.localParticipant.enableCameraAndMicrophone();
+      lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
+    }
+    startHeartbeat();
+  } catch (err) {
+    console.error('livekit', err);
+    toast('الفيديو مش اشتغل: ' + (err?.message || err));
+  }
+}
+
+async function leaveRoom() {
+  const wasHost = isHost, rid = roomId;
+  if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+  try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
+  try { await lk?.disconnect(); } catch {}
+  lk = null; roomId = null;
+  if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
+  if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
+  lastGiftId = null;
+  const v = $('#stageVideo'); if (v) v.srcObject = null;
+  $('#roomChat').innerHTML = ''; $('#watchChat').innerHTML = '';
+  $('#giftSheet').classList.remove('on');
+  show('home');
+}
+$('#roomEnd').onclick = () => { toast('تم إنهاء البث'); leaveRoom(); };
+$('#roomBack').onclick = leaveRoom;
+$('#watchClose').onclick = leaveRoom;
+
+/* ---------- chat ---------- */
+function msgHTML(m, small) {
+  const u = `<span class="u">${esc(m.name)}</span>`;
+  return `<div class="msg"${small ? ' style="font-size:12px"' : ''}>${u}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
+}
+async function loadChat() {
+  if (!roomId) return;
+  try {
+    const { messages } = await api('/api/rooms/' + roomId + '/messages');
+    const last = messages.slice(-6);
+    $('#roomChat').innerHTML = last.map(m => msgHTML(m, false)).join('');
+    $('#watchChat').innerHTML = last.slice(-3).map(m => msgHTML(m, true)).join('');
+  } catch {}
+}
+async function sendChat() {
+  const el = isHost ? $('#roomInput') : $('#watchInput');
+  const text = (el.value || '').trim(); if (!text || !roomId) return;
+  el.value = '';
+  try { await api('/api/rooms/' + roomId + '/messages', { method: 'POST', body: JSON.stringify({ text }) }); await loadChat(); }
+  catch (e) { toast(e.message === 'chat_locked' ? 'الشات مقفول في البث ده' : 'مش قادر أبعت'); }
+}
+$('#roomSend').onclick = sendChat;
+$('#watchSend').onclick = () => { const v = prompt('اكتب تعليقك'); if (v && v.trim()) { $('#watchInput').value = v; sendChat(); } };
+$('#roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+
+/* ---------- gifts ---------- */
+async function loadGiftCatalog() {
+  try {
+    const d = await api('/api/gifts'); giftCatalog = d.gifts;
+    $('#giftGrid').innerHTML = giftCatalog.map(g => `<div class="gitem" data-gift="${g.id}">
+      <div>${giftArt2(g.id, 34)}</div><div class="gn">${esc(g.name)}</div>
+      <div class="gp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#FFDC85" stroke-width="2"/></svg>${g.price}</div></div>`).join('');
+    $$('#giftGrid .gitem').forEach(el => el.onclick = () => selectGift(el.dataset.gift));
+    const quick = giftCatalog.slice(0, 3);
+    $('#quickGifts').innerHTML = quick.map(g => `<div class="qgift" data-gift="${g.id}">
+      <div>${giftArt2(g.id, 26)}</div><div style="font-size:11px;font-weight:900">${esc(g.name)}</div>
+      <div class="p"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#FFDC85" stroke-width="2"/></svg>${g.price}</div></div>`).join('');
+    $$('#quickGifts .qgift').forEach(el => el.onclick = () => { selectGift(el.dataset.gift); sendSelectedGift(); });
+  } catch {}
+}
+function selectGift(id) {
+  selectedGift = id;
+  $$('#giftGrid .gitem').forEach(el => el.classList.toggle('on', el.dataset.gift === id));
+  const g = giftCatalog.find(x => x.id === id);
+  if (g) $('#sendGiftBtn').textContent = `ابعت ${g.name} · ${g.price} كوين`;
+}
+$('#railGift').onclick = () => { $('#giftSheet').classList.toggle('on'); if (!$('#giftGrid').children.length) loadGiftCatalog(); };
+$('#watchGift').onclick = () => $('#giftSheet').classList.toggle('on');
+$('#sendGiftBtn').onclick = () => sendSelectedGift();
+
+async function sendSelectedGift() {
+  if (!selectedGift || !roomId) return toast('اختار هدية الأول');
+  try {
+    const d = await api('/api/rooms/' + roomId + '/gift', { method: 'POST', body: JSON.stringify({ giftId: selectedGift }) });
+    setCoins(d.coins); $('#giftSheet').classList.remove('on');
+    playGift(d.event);
+  } catch (e) {
+    if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية — اشحن كوينز من المحفظة');
+    else if (e.message === 'gifts_disabled') toast('الهدايا مقفولة في البث ده');
+    else toast('مش قادر أبعت الهدية');
+  }
+}
+async function pollGifts() {
+  if (!roomId) return;
+  try {
+    const { gifts } = await api('/api/rooms/' + roomId + '/gifts');
+    if (!gifts.length) return;
+    const newest = gifts[gifts.length - 1];
+    if (newest.id !== lastGiftId) { const first = !lastGiftId; lastGiftId = newest.id; if (!first) playGift(newest); }
+  } catch {}
+}
+function playGift(ev) {
+  if (!ev) return;
+  $('#fxArt').innerHTML = giftArt2(ev.giftId || ev.id, 150);
+  $('#fxWho').textContent = (ev.from || '') + ' أرسل';
+  $('#fxName').textContent = ev.name || '';
+  const fx = $('#fx'); fx.classList.remove('on'); void fx.offsetWidth; fx.classList.add('on');
+  clearTimeout(fx._t); fx._t = setTimeout(() => fx.classList.remove('on'), Math.max(2, ev.dur || 3) * 1000);
+}
+
+/* ---------- wallet ---------- */
+async function loadWallet() {
+  try {
+    const [w, pk] = await Promise.all([api('/api/wallet'), api('/api/packages')]);
+    $('#wBal').textContent = w.coins; setCoins(w.coins);
+    $('#vfNumber').textContent = pk.vodafone;
+    selectedPkg = pk.packages[1] ? pk.packages[1].id : pk.packages[0].id;
+    $('#pkgGrid').innerHTML = pk.packages.map(p => `<div class="pkg" data-pkg="${p.id}">
+      <div class="pc"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><use href="#i-coin"/></svg>${p.coins}</div>
+      <div class="pp">${p.egp} جنيه</div></div>`).join('');
+    $$('#pkgGrid .pkg').forEach(el => el.onclick = () => {
+      selectedPkg = el.dataset.pkg;
+      $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
+    });
+    $$('#pkgGrid .pkg').forEach(x => x.classList.toggle('on', x.dataset.pkg === selectedPkg));
+    $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="rows" style="margin-bottom:8px"><div class="row-item" style="border:none">
+      <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
+      <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${new Date(o.at).toLocaleString('ar-EG')}</div></div>
+      <div class="val" style="color:${o.status === 'approved' ? '#7EE2B8' : o.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div>
+    </div></div>`).join('') : emptyBox('i-wallet', 'مفيش طلبات شحن لسه', 'اختار حزمة وارفع صورة التحويل');
+  } catch { toast('مش قادر أفتح المحفظة'); }
+}
+$('#uploadBox').onclick = () => $('#shotInput').click();
+$('#shotInput').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 900, sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      shotData = c.toDataURL('image/jpeg', 0.7);
+      const p = $('#shotPreview'); p.src = shotData; p.style.display = 'block';
+      $('#uploadTitle').textContent = 'تم اختيار الصورة';
+      $('#uploadSub').textContent = 'اضغط لتغييرها';
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+};
+$('#topupBtn').onclick = async () => {
+  const sender = $('#senderInput').value.trim();
+  if (sender.length < 6) return toast('اكتب الرقم اللي حوّلت منه');
+  if (!shotData) return toast('ارفع صورة التحويل');
+  try {
+    await api('/api/topup', { method: 'POST', body: JSON.stringify({ packageId: selectedPkg, sender, shot: shotData }) });
+    toast('تم إرسال الطلب — هيتراجع ويتضاف الرصيد');
+    $('#senderInput').value = ''; shotData = null;
+    $('#shotPreview').style.display = 'none'; $('#shotPreview').src = '';
+    $('#uploadTitle').textContent = 'ارفع صورة التحويل'; $('#uploadSub').textContent = 'من معرض الصور · صورة واحدة';
+    loadWallet();
+  } catch { toast('مش قادر أبعت الطلب'); }
+};
+
+/* ---------- boot ---------- */
+if (session) { paintUser(); show('home'); } else { show('login'); }
+window.addEventListener('beforeunload', () => { if (isHost && roomId) navigator.sendBeacon('/api/rooms/' + roomId + '/end'); });

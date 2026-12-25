@@ -1,4 +1,3 @@
-import { HTML } from './worker_html.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -90,7 +89,8 @@ export default {
       const sender = String(b.sender || '').trim().slice(0, 20);
       if (sender.length < 6) return j({ error: 'sender_required' }, 400);
       const orders = (await getJson(env, 'o:' + u.id)) || [];
-      const order = { id: uid(8), userId: u.id, userName: u.name, packageId: pkg.id, coins: pkg.coins, egp: pkg.egp, sender, status: 'pending', at: Date.now() };
+      const shot = typeof b.shot === 'string' && b.shot.startsWith('data:image/') && b.shot.length < 1200000 ? b.shot : null;
+      const order = { id: uid(8), userId: u.id, userName: u.name, packageId: pkg.id, coins: pkg.coins, egp: pkg.egp, sender, shot, status: 'pending', at: Date.now() };
       orders.push(order);
       await putJson(env, 'o:' + u.id, orders.slice(-40));
       const all = (await getJson(env, 'orders')) || [];
@@ -136,7 +136,7 @@ export default {
       const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
       const b = await req.json().catch(()=>({}));
       const id = uid(6);
-      const room = { id, title: String(b.title||'').trim().slice(0,60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category:'عام', ended:false, viewers: 1, createdAt: Date.now() };
+      const room = { id, title: String(b.title||'').trim().slice(0,60) || ('بث ' + u.name), hostId: u.id, hostName: u.name, category: String(b.category||'دردشة').slice(0,12), ended:false, viewers: 1, lastSeen: Date.now(), createdAt: Date.now() };
       await putJson(env, 'r:' + id, room);
       const ids = (await getJson(env, 'rooms')) || [];
       ids.push(id);
@@ -218,6 +218,7 @@ export default {
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
     }
 
-    return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (env.ASSETS) return env.ASSETS.fetch(req);
+    return new Response('not found', { status: 404 });
   }
 };
