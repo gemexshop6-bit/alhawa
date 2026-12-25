@@ -1559,7 +1559,17 @@ async function handleRequest(req, env) {
       return j({ error: 'unknown_admin_route' }, 404);
     }
 
-    if (env.ASSETS) return env.ASSETS.fetch(req);
+    if (env.ASSETS) {
+      const res = await env.ASSETS.fetch(req);
+      const ct = res.headers.get('content-type') || '';
+      if (/text\/html|javascript|text\/css/.test(ct)) {
+        // always revalidate: a cached page must never keep an old build alive after a deploy
+        const out = new Response(res.body, res);
+        out.headers.set('cache-control', 'no-cache');
+        return out;
+      }
+      return res;
+    }
     return new Response('not found', { status: 404 });
 }
 
