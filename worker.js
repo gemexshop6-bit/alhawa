@@ -962,7 +962,16 @@ async function handleRequest(req, env) {
         const res = await searchAll(env, q, cat);
         return j({ rooms: res.rooms, hosts: res.hosts, categories: CAT_LIST });
       }
-      return j({ rooms: await roomList(env), categories: CAT_LIST });
+      // edge cache: the home list changes slowly, and a warm edge copy makes the first paint instant on weak networks
+      const cache = caches.default;
+      const ckey = new Request(new URL('/api/rooms', url.origin).toString(), { method: 'GET' });
+      const hit = await cache.match(ckey);
+      if (hit) return hit;
+      const body = j({ rooms: await roomList(env), categories: CAT_LIST });
+      const out = new Response(body.body, body);
+      out.headers.set('Cache-Control', 'public, max-age=5, stale-while-revalidate=25');
+      cache.put(ckey, out.clone()).catch(() => {});
+      return out;
     }
 
     const hbm = p.match(/^\/api\/rooms\/([a-z0-9]+)\/heartbeat$/);
