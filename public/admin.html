@@ -1,0 +1,108 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الإدارة · على الهوا</title>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/app.css">
+<style>
+  html,body{height:auto;overflow:auto}
+  #app{height:auto;min-height:100dvh;padding:16px 14px 40px}
+  .scr{position:static;display:block;padding:0}
+  .adm{max-width:760px;margin:0 auto}
+  .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  .box h3{font-size:14px;font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+  .box h3 svg{width:17px;height:17px;stroke:#FFB320;fill:none;stroke-width:2}
+  .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .kv .c{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+  .kv .n{font-size:20px;font-weight:900;color:#FFDC85}
+  .kv .l{font-size:10.5px;font-weight:800;color:var(--dim2);margin-top:2px}
+  .li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06);flex-wrap:wrap}
+  .li:last-child{border-bottom:none}
+  .li .grow{flex:1;min-width:120px}
+  .li .t1{font-size:12.5px;font-weight:900}
+  .li .t2{font-size:10.5px;font-weight:700;color:var(--dim2);margin-top:2px}
+  input.num{width:86px;height:36px;border-radius:11px;background:rgba(255,255,255,.07);border:1px solid var(--line2);
+    color:#fff;font-family:inherit;font-weight:800;font-size:12.5px;padding:0 10px;outline:none}
+  .b{height:34px;padding:0 12px;border-radius:11px;border:1px solid var(--line2);background:rgba(255,255,255,.07);
+    color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer}
+  .b.ok{background:linear-gradient(118deg,#12A05B,#37D08A);border:none}
+  .b.no{background:rgba(255,45,85,.85);border:none}
+  .b.warn{background:rgba(255,179,32,.9);border:none;color:#1a1208}
+  .shot{width:56px;height:56px;border-radius:12px;object-fit:cover;border:1px solid var(--line2);cursor:pointer}
+  .tag2{font-size:10px;font-weight:900;padding:3px 8px;border-radius:8px;background:rgba(255,198,61,.16);color:#FFDC85}
+  .tag2.app{background:rgba(55,208,138,.18);color:#7EE2B8}
+  .tag2.rej{background:rgba(255,45,85,.18);color:#FF9DB0}
+  .sw{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:12.5px;font-weight:800}
+  #bigShot{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;z-index:99;padding:20px}
+  #bigShot img{max-width:100%;max-height:90vh;border-radius:12px}
+</style>
+</head>
+<body>
+<div id="app"><div class="adm">
+  <div class="h">
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v9.5"/><circle cx="12" cy="17" r="3.2"/><path d="M6.6 7.6a7.6 7.6 0 0 0 0 8.8M17.4 7.6a7.6 7.6 0 0 1 0 8.8"/></svg></div>
+      <div><div class="bname">على <span>الهوا</span></div><div class="btag">لوحة الإدارة</div></div></div>
+    <button class="b" id="refresh">تحديث</button>
+  </div>
+
+  <div class="box" id="loginBox">
+    <h3><svg><use href="#i-lock"/></svg>دخول الإدارة</h3>
+    <div class="field" style="margin-bottom:10px"><input id="pass" type="password" placeholder="كلمة سر الإدارة"></div>
+    <button class="b ok" id="enter" style="width:100%;height:40px">دخول</button>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="box">
+      <h3><svg><use href="#i-trend"/></svg>أرقام الموقع</h3>
+      <div class="kv">
+        <div class="c"><div class="n" id="kUsers">0</div><div class="l">مستخدم</div></div>
+        <div class="c"><div class="n" id="kRooms">0</div><div class="l">بث شغال</div></div>
+        <div class="c"><div class="n" id="kOrders">0</div><div class="l">طلب شحن</div></div>
+        <div class="c"><div class="n" id="kCoins">0</div><div class="l">كوينز متداولة</div></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-wallet"/></svg>طلبات الشحن</h3>
+      <div id="orders"></div>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-users"/></svg>المستخدمين</h3>
+      <div id="users"></div>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-shield"/></svg>تحكم الموقع</h3>
+      <div class="sw"><span>قفل الهدايا في الموقع كله</span><div class="toggle" id="tGifts"><i></i></div></div>
+      <div class="sw"><span>قفل الشات في الموقع كله</span><div class="toggle" id="tChat"><i></i></div></div>
+      <div class="sw"><span>عدد مشاهدين تجريبي (اختبار)</span><input class="num" id="testViewers" placeholder="مثال 120"></div>
+      <button class="b ok" id="saveSite" style="width:100%;height:38px;margin-top:8px">حفظ التحكم</button>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-cam"/></svg>البثوث الشغالة</h3>
+      <div id="rooms"></div>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-gift"/></svg>أسعار الهدايا</h3>
+      <div id="giftPrices"></div>
+      <button class="b ok" id="saveGifts" style="width:100%;height:38px;margin-top:8px">حفظ أسعار الهدايا</button>
+    </div>
+
+    <div class="box">
+      <h3><svg><use href="#i-coin"/></svg>حِزم الكوينز</h3>
+      <div id="pkgPrices"></div>
+      <button class="b ok" id="savePkgs" style="width:100%;height:38px;margin-top:8px">حفظ الحِزم</button>
+    </div>
+  </div>
+</div></div>
+<div id="bigShot"><img alt=""></div>
+<script src="/assets/sprite.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

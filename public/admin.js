@@ -1,0 +1,114 @@
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+let key = localStorage.getItem('alhawa_admin') || '';
+let data = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', 'x-admin-key': key, ...(opts.headers || {}) } });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || res.status);
+  return d;
+}
+
+function showPanel(on) {
+  $('#panel').classList.toggle('hidden', !on);
+  $('#loginBox').classList.toggle('hidden', on);
+}
+
+async function load() {
+  try {
+    data = await api('/api/admin/overview');
+    showPanel(true);
+    render();
+  } catch (e) {
+    showPanel(false);
+    if (key) { $('#pass').value = ''; }
+  }
+}
+
+function render() {
+  const { users, rooms, orders, settings, gifts, packages } = data;
+  $('#kUsers').textContent = users.length;
+  $('#kRooms').textContent = rooms.length;
+  $('#kOrders').textContent = orders.filter(o => o.status === 'pending').length;
+  $('#kCoins').textContent = users.reduce((a, u) => a + (u.coins || 0), 0);
+
+  $('#orders').innerHTML = orders.length ? orders.map(o => `<div class="li">
+    ${o.shot ? `<img class="shot" src="${o.shot}" data-big="${o.id}">` : `<div class="shot" style="display:grid;place-items:center;background:rgba(255,255,255,.05);font-size:9px;color:#8E7F74">مفيش صورة</div>`}
+    <div class="grow"><div class="t1">${esc(o.userName || '')} · ${o.coins} كوين · ${o.egp} ج.م</div>
+      <div class="t2">من ${esc(o.sender || '')} · ${new Date(o.at).toLocaleString('ar-EG')}</div></div>
+    <div class="tag2 ${o.status === 'approved' ? 'app' : o.status === 'rejected' ? 'rej' : ''}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'مستني'}</div>
+    ${o.status === 'pending' ? `<button class="b ok" data-approve="${o.id}" data-user="${o.userId}">قبول</button>
+    <button class="b no" data-reject="${o.id}" data-user="${o.userId}">رفض</button>` : ''}
+  </div>`).join('') : '<div class="t2">مفيش طلبات</div>';
+
+  $('#users').innerHTML = users.map(u => `<div class="li">
+    <div class="grow"><div class="t1">${esc(u.name)} ${u.banned ? '<span class="tag2 rej">محظور</span>' : ''} ${u.warns ? `<span class="tag2">إنذار ${u.warns}</span>` : ''}</div>
+      <div class="t2">${esc(u.id)}</div></div>
+    <input class="num" type="number" value="${u.coins}" data-coins="${u.id}">
+    <button class="b" data-savecoins="${u.id}">حفظ</button>
+    <button class="b warn" data-warn="${u.id}">إنذار</button>
+    <button class="b ${u.banned ? 'ok' : 'no'}" data-ban="${u.id}" data-val="${u.banned ? '0' : '1'}">${u.banned ? 'فك الحظر' : 'حظر'}</button>
+  </div>`).join('');
+
+  $('#tGifts').classList.toggle('on', !!settings.giftsDisabled);
+  $('#tChat').classList.toggle('on', !!settings.chatLocked);
+  $('#testViewers').value = (typeof settings.testViewers === 'number') ? settings.testViewers : '';
+
+  $('#rooms').innerHTML = rooms.length ? rooms.map(r => `<div class="li">
+    <div class="grow"><div class="t1">${esc(r.title)}</div><div class="t2">${esc(r.hostName)} · ${r.viewers} مشاهد</div></div>
+    <button class="b no" data-end="${r.id}">إنهاء البث</button>
+  </div>`).join('') : '<div class="t2">مفيش بث شغال</div>';
+
+  $('#giftPrices').innerHTML = gifts.map(g => `<div class="li"><div class="grow"><div class="t1">${esc(g.name)}</div><div class="t2">${esc(g.id)}</div></div>
+    <input class="num" type="number" value="${g.price}" data-gprice="${g.id}"><span class="t2">كوين</span></div>`).join('');
+
+  $('#pkgPrices').innerHTML = packages.map(p => `<div class="li"><div class="grow"><div class="t1">${p.coins} كوين</div><div class="t2">${esc(p.id)}</div></div>
+    <input class="num" type="number" value="${p.coins}" data-pcoins="${p.id}">
+    <input class="num" type="number" value="${p.egp}" data-pegp="${p.id}"><span class="t2">جنيه</span></div>`).join('');
+
+  $$('[data-approve]').forEach(b => b.onclick = async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.approve, userId: b.dataset.user, action: 'approve' }) }); load(); });
+  $$('[data-reject]').forEach(b => b.onclick = async () => { await api('/api/admin/order', { method: 'POST', body: JSON.stringify({ orderId: b.dataset.reject, userId: b.dataset.user, action: 'reject' }) }); load(); });
+  $$('[data-savecoins]').forEach(b => b.onclick = async () => {
+    const v = Number(document.querySelector(`[data-coins="${b.dataset.savecoins}"]`).value);
+    await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.savecoins, coins: v }) }); load();
+  });
+  $$('[data-warn]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.warn, warn: true }) }); load(); });
+  $$('[data-ban]').forEach(b => b.onclick = async () => { await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ id: b.dataset.ban, banned: b.dataset.val === '1' }) }); load(); });
+  $$('[data-end]').forEach(b => b.onclick = async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); load(); });
+  $$('[data-big]').forEach(img => img.onclick = () => { $('#bigShot').querySelector('img').src = img.src; $('#bigShot').style.display = 'grid'; });
+}
+
+$('#bigShot').onclick = () => $('#bigShot').style.display = 'none';
+$('#tGifts').onclick = () => $('#tGifts').classList.toggle('on');
+$('#tChat').onclick = () => $('#tChat').classList.toggle('on');
+$('#saveSite').onclick = async () => {
+  const tv = $('#testViewers').value.trim();
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({
+    giftsDisabled: $('#tGifts').classList.contains('on'),
+    chatLocked: $('#tChat').classList.contains('on'),
+    testViewers: tv === '' ? null : Math.max(0, Number(tv) || 0)
+  }) });
+  load();
+};
+$('#saveGifts').onclick = async () => {
+  const giftPrices = {};
+  $$('[data-gprice]').forEach(i => giftPrices[i.dataset.gprice] = Math.max(1, Number(i.value) || 1));
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ giftPrices }) }); load();
+};
+$('#savePkgs').onclick = async () => {
+  const packages = {};
+  $$('[data-pcoins]').forEach(i => { packages[i.dataset.pcoins] = { ...(packages[i.dataset.pcoins] || {}), coins: Math.max(1, Number(i.value) || 1) }; });
+  $$('[data-pegp]').forEach(i => { packages[i.dataset.pegp] = { ...(packages[i.dataset.pegp] || {}), egp: Math.max(1, Number(i.value) || 1) }; });
+  await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ packages }) }); load();
+};
+$('#enter').onclick = async () => {
+  key = $('#pass').value.trim();
+  localStorage.setItem('alhawa_admin', key);
+  await load();
+  if ($('#panel').classList.contains('hidden')) { $('#pass').value = ''; localStorage.removeItem('alhawa_admin'); alert('كلمة السر غلط'); }
+};
+$('#refresh').onclick = load;
+$('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter').click(); });
+if (key) load(); else showPanel(false);

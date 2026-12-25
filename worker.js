@@ -26,6 +26,32 @@ const GIFTS = [
   { id: 'pyramids', name: 'الأهرامات', price: 1000, dur: 6, emoji: '🔺' }
 ];
 
+async function getSettings(env) {
+  return (await getJson(env, 'settings')) || { giftsDisabled: false, chatLocked: false, testViewers: null };
+}
+async function giftsList(env) {
+  const st = await getSettings(env);
+  const op = st.giftPrices || {};
+  return GIFTS.map(g => ({ ...g, price: typeof op[g.id] === 'number' ? op[g.id] : g.price }));
+}
+async function packagesList(env) {
+  const st = await getSettings(env);
+  const op = st.packages || {};
+  return PACKAGES.map(p => op[p.id] ? { ...p, ...op[p.id] } : { ...p });
+}
+async function sha256hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function isAdmin(env, req) {
+  const k = req.headers.get('x-admin-key') || '';
+  if (!k) return false;
+  if (env.ADMIN_PASS && k === env.ADMIN_PASS) return true;
+  const stored = await env.KV.get('adminKey');
+  if (!stored) return false;
+  return (await sha256hex(k)) === stored;
+}
+
 const PACKAGES = [
   { id: 'p100',  coins: 100,  egp: 10 },
   { id: 'p550',  coins: 550,  egp: 50 },
@@ -54,12 +80,14 @@ async function currentUser(env, req) {
 }
 
 async function roomList(env) {
+  const st = await getSettings(env);
+  const testV = (typeof st.testViewers === 'number') ? st.testViewers : null;
   const ids = (await getJson(env, 'rooms')) || [];
   const out = [];
   for (const id of ids) {
     const r = await getJson(env, 'r:' + id);
     const fresh = r && r.lastSeen && (Date.now() - r.lastSeen < 90000);
-    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: r.viewers || 0, category: r.category });
+    if (r && !r.ended && fresh) out.push({ id: r.id, title: r.title, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category });
   }
   return out;
 }
@@ -69,9 +97,9 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
 
-    if (p === '/api/gifts') return j({ gifts: GIFTS.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, emoji: g.emoji, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) });
+    if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
 
-    if (p === '/api/packages') return j({ packages: PACKAGES, vodafone: VODAFONE_NUMBER });
+    if (p === '/api/packages') return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER });
 
     if (p === '/api/wallet') {
       const u = await currentUser(env, req);
@@ -84,7 +112,7 @@ export default {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
       const b = await req.json().catch(() => ({}));
-      const pkg = PACKAGES.find(x => x.id === b.packageId);
+      const pkg = (await packagesList(env)).find(x => x.id === b.packageId);
       if (!pkg) return j({ error: 'unknown_package' }, 400);
       const sender = String(b.sender || '').trim().slice(0, 20);
       if (sender.length < 6) return j({ error: 'sender_required' }, 400);
@@ -170,7 +198,9 @@ export default {
       if (req.method === 'POST') {
         const u = await currentUser(env, req);
         if (!u) return j({ error: 'unauthorized' }, 401);
-        if (room.chatLocked) return j({ error: 'chat_locked' }, 423);
+        const st = await getSettings(env);
+        if (st.chatLocked || room.chatLocked) return j({ error: 'chat_locked' }, 423);
+        if (u.banned) return j({ error: 'banned' }, 403);
         const b = await req.json().catch(() => ({}));
         const text = String(b.text || '').trim().slice(0, 200);
         if (!text) return j({ error: 'empty' }, 400);
@@ -188,9 +218,10 @@ export default {
       if (!u) return j({ error: 'unauthorized' }, 401);
       const room = await getJson(env, 'r:' + giftSend[1]);
       if (!room) return j({ error: 'not_found' }, 404);
-      if (room.giftsDisabled) return j({ error: 'gifts_disabled' }, 423);
+      const st2 = await getSettings(env);
+      if (st2.giftsDisabled || room.giftsDisabled) return j({ error: 'gifts_disabled' }, 423);
       const b = await req.json().catch(() => ({}));
-      const gift = GIFTS.find(g => g.id === b.giftId);
+      const gift = (await giftsList(env)).find(g => g.id === b.giftId);
       if (!gift) return j({ error: 'unknown_gift' }, 400);
       if ((u.coins || 0) < gift.price) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
       u.coins = (u.coins || 0) - gift.price;
@@ -216,6 +247,85 @@ export default {
       if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
       const isHost = room.hostId === u.id;
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
+    }
+
+
+    if (p === '/api/admin/bootstrap' && req.method === 'POST') {
+      const existing = await env.KV.get('adminKey');
+      if (existing) return j({ error: 'already_set' }, 409);
+      const b = await req.json().catch(() => ({}));
+      const k = String(b.key || '');
+      if (k.length < 16) return j({ error: 'too_short' }, 400);
+      await env.KV.put('adminKey', await sha256hex(k));
+      return j({ ok: true });
+    }
+
+    /* ---------- admin ---------- */
+    if (p.startsWith('/api/admin/')) {
+      if (!(await isAdmin(env, req))) return j({ error: 'forbidden' }, 403);
+      const st = await getSettings(env);
+      const usersIdx = await env.KV.list({ prefix: 'u:', limit: 500 });
+      const loadUsers = async () => {
+        const out = [];
+        for (const k of usersIdx.keys) { const u = await getJson(env, k.name); if (u) out.push({ id: u.id, name: u.name, coins: u.coins || 0, banned: !!u.banned, warns: u.warns || 0, createdAt: u.createdAt || null }); }
+        return out;
+      };
+      if (p === '/api/admin/overview') {
+        const rooms = await roomList(env);
+        const users = await loadUsers();
+        const orderIds = (await getJson(env, 'orders')) || [];
+        const orders = [];
+        for (const oid of orderIds) {
+          for (const k of usersIdx.keys) {
+            const list = (await getJson(env, 'o:' + k.name.slice(2))) || [];
+            const found = list.find(o => o.id === oid); if (found) { orders.push(found); break; }
+          }
+        }
+        return j({ users, rooms, orders: orders.slice(-100).reverse(), settings: st, gifts: await giftsList(env), packages: await packagesList(env) });
+      }
+      if (p === '/api/admin/user' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const u = await getJson(env, 'u:' + b.id); if (!u) return j({ error: 'not_found' }, 404);
+        if (typeof b.coins === 'number') u.coins = Math.max(0, Math.floor(b.coins));
+        if (typeof b.banned === 'boolean') u.banned = b.banned;
+        if (b.warn) { u.warns = (u.warns || 0) + 1; u.lastWarn = Date.now(); }
+        await putJson(env, 'u:' + u.id, u);
+        return j({ ok: true, user: { id: u.id, name: u.name, coins: u.coins, banned: !!u.banned, warns: u.warns || 0 } });
+      }
+      if (p === '/api/admin/order' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const u = await getJson(env, 'u:' + b.userId); if (!u) return j({ error: 'not_found' }, 404);
+        const list = (await getJson(env, 'o:' + u.id)) || [];
+        const o = list.find(x => x.id === b.orderId); if (!o) return j({ error: 'not_found' }, 404);
+        if (o.status !== 'pending') return j({ error: 'already' }, 409);
+        if (b.action === 'approve') { o.status = 'approved'; u.coins = (u.coins || 0) + o.coins; await putJson(env, 'u:' + u.id, u); }
+        else if (b.action === 'reject') { o.status = 'rejected'; }
+        else return j({ error: 'bad_action' }, 400);
+        o.decidedAt = Date.now();
+        await putJson(env, 'o:' + u.id, list);
+        return j({ ok: true, order: o, coins: u.coins });
+      }
+      if (p === '/api/admin/settings' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const next = { ...st };
+        if (typeof b.giftsDisabled === 'boolean') next.giftsDisabled = b.giftsDisabled;
+        if (typeof b.chatLocked === 'boolean') next.chatLocked = b.chatLocked;
+        if (b.testViewers === null || typeof b.testViewers === 'number') next.testViewers = b.testViewers;
+        if (b.giftPrices && typeof b.giftPrices === 'object') next.giftPrices = { ...(st.giftPrices || {}), ...b.giftPrices };
+        if (b.packages && typeof b.packages === 'object') next.packages = { ...(st.packages || {}), ...b.packages };
+        await putJson(env, 'settings', next);
+        return j({ ok: true, settings: next });
+      }
+      if (p === '/api/admin/room' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const r = await getJson(env, 'r:' + b.id); if (!r) return j({ error: 'not_found' }, 404);
+        if (b.action === 'end') r.ended = true;
+        if (b.action === 'lockChat') r.chatLocked = !!b.value;
+        if (b.action === 'lockGifts') r.giftsDisabled = !!b.value;
+        await putJson(env, 'r:' + r.id, r);
+        return j({ ok: true });
+      }
+      return j({ error: 'unknown_admin_route' }, 404);
     }
 
     if (env.ASSETS) return env.ASSETS.fetch(req);
