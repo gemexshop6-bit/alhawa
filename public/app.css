@@ -314,5 +314,5 @@ input,.field input{min-height:24px}
 #pinnedBar .pad,#pinnedBar{padding-left:10px;padding-right:10px}
 
 /* rail: icons only, words come from the tooltip / on tap */
-.rail .lbl{display:none}
-#railLikes{display:block;font-size:10px;font-weight:900;color:#F2E8DF;margin-top:-3px;text-shadow:0 1px 4px #000}
+.rail .lbl{display:none!important}
+#railLikes{display:block!important;font-size:10px;font-weight:900;color:#F2E8DF;margin-top:-3px;text-shadow:0 1px 4px #000}
