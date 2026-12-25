@@ -970,7 +970,7 @@ async function handleRequest(req, env) {
       const body = j({ rooms: await roomList(env), categories: CAT_LIST });
       const out = new Response(body.body, body);
       out.headers.set('Cache-Control', 'public, max-age=5, stale-while-revalidate=25');
-      cache.put(ckey, out.clone()).catch(() => {});
+      try { await cache.put(ckey, out.clone()); } catch {}
       return out;
     }
 
