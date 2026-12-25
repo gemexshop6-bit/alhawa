@@ -16,6 +16,17 @@ async function livekitToken(env, identity, name, room, isHost) {
   return data + '.' + b64url(sig);
 }
 
+
+const GIFTS = [
+  { id: 'rose',     name: 'وردة',     price: 1,    dur: 3, emoji: '🌹' },
+  { id: 'heart',    name: 'قلب',      price: 5,    dur: 3, emoji: '❤️' },
+  { id: 'teddy',    name: 'دبدوب',    price: 10,   dur: 4, emoji: '🧸' },
+  { id: 'crown',    name: 'تاج',      price: 50,   dur: 4, emoji: '👑' },
+  { id: 'lion',     name: 'أسد',      price: 100,  dur: 5, emoji: '🦁' },
+  { id: 'rocket',   name: 'صاروخ',    price: 200,  dur: 5, emoji: '🚀' },
+  { id: 'pyramids', name: 'الأهرامات', price: 1000, dur: 6, emoji: '🔺' }
+];
+
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned });
@@ -49,6 +60,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
+
+    if (p === '/api/gifts') return j({ gifts: GIFTS.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, emoji: g.emoji, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) });
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
@@ -120,6 +133,32 @@ export default {
         await putJson(env, 'm:' + roomId, msgs.slice(-60), 86400);
         return j({ message: msg });
       }
+    }
+
+    const giftSend = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gift$/);
+    if (giftSend && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const room = await getJson(env, 'r:' + giftSend[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      if (room.giftsDisabled) return j({ error: 'gifts_disabled' }, 423);
+      const b = await req.json().catch(() => ({}));
+      const gift = GIFTS.find(g => g.id === b.giftId);
+      if (!gift) return j({ error: 'unknown_gift' }, 400);
+      if ((u.coins || 0) < gift.price) return j({ error: 'not_enough_coins', coins: u.coins || 0 }, 402);
+      u.coins = (u.coins || 0) - gift.price;
+      await putJson(env, 'u:' + u.id, u);
+      const events = (await getJson(env, 'g:' + room.id)) || [];
+      const ev = { id: uid(6), giftId: gift.id, name: gift.name, emoji: gift.emoji, dur: gift.dur, from: u.name, at: Date.now() };
+      events.push(ev);
+      await putJson(env, 'g:' + room.id, events.slice(-40), 86400);
+      return j({ ok: true, coins: u.coins, event: ev });
+    }
+
+    const giftList = p.match(/^\/api\/rooms\/([a-z0-9]+)\/gifts$/);
+    if (giftList && req.method === 'GET') {
+      const events = (await getJson(env, 'g:' + giftList[1])) || [];
+      return j({ gifts: events.slice(-20) });
     }
 
     if (p === '/api/token') {

@@ -58,6 +58,18 @@ input:focus{border-color:rgba(255,90,0,.6);box-shadow:0 0 0 3px rgba(255,90,0,.1
 #chatbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px;z-index:3;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent)}
 #chatbar input{flex:1;padding:11px 14px;border-radius:12px;font-size:14px}
 #chatbar button{width:46px;border-radius:12px;border:0;background:var(--grad);color:#fff;font-weight:900;font-size:16px}
+#giftbar{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;gap:8px;overflow-x:auto;padding:8px 10px;background:rgba(10,6,4,.92);border-top:1px solid rgba(255,255,255,.08)}
+#giftbar .g{flex:0 0 auto;width:62px;padding:6px 0;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+#giftbar .g .e{font-size:22px;line-height:1}
+#giftbar .g .n{font-size:10.5px;font-weight:800;color:#FFF3E6}
+#giftbar .g .p{font-size:10px;font-weight:900;color:var(--amber)}
+#giftfx{position:fixed;inset:0;z-index:60;display:none;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,140,0,.35),rgba(0,0,0,.86) 65%)}
+#giftfx.on{display:grid;animation:fxin .35s ease-out}
+#giftfx .big{font-size:120px;filter:drop-shadow(0 0 40px rgba(255,170,40,.9));animation:pop 1.2s ease-out}
+#giftfx .who{font-size:22px;font-weight:900;color:#fff;text-shadow:0 2px 18px #000;margin-top:10px}
+#giftfx .gn{font-size:40px;font-weight:900;background:linear-gradient(180deg,#FFF7E6,#FFC24A 60%,#E07A00);-webkit-background-clip:text;background-clip:text;color:transparent;margin-top:6px}
+@keyframes fxin{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(.4) rotate(-12deg)}60%{transform:scale(1.15) rotate(4deg)}100%{transform:scale(1) rotate(0)}}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(120%);background:#2A1408;border:1px solid rgba(255,90,0,.45);color:#FFF3E6;padding:11px 18px;border-radius:14px;font-weight:800;font-size:13.5px;transition:.25s;z-index:99}
 #toast.on{transform:translateX(-50%) translateY(0)}
 </style>
@@ -105,12 +117,14 @@ input:focus{border-color:rgba(255,90,0,.6);box-shadow:0 0 0 3px rgba(255,90,0,.1
       <button class="btn ghost" id="leaveBtn" style="flex:1">خروج</button>
       <button class="btn danger hidden" id="endBtn" style="flex:1">إنهاء البث</button>
     </div>
+    <div id="giftbar"></div>
     <div id="chatbar">
       <input id="chatInput" placeholder="اكتب تعليقك..." maxlength="200" autocomplete="off">
       <button id="chatSend">➤</button>
     </div>
   </div>
 </div>
+<div id="giftfx"><div style="text-align:center"><div class="big" id="fxEmoji">🌹</div><div class="who" id="fxWho"></div><div class="gn" id="fxName"></div></div></div>
 <div id="toast"></div>
 
 <script type="module">
@@ -175,6 +189,9 @@ async function enterRoom(id, host) {
 
   loadChat();
   chatTimer = setInterval(loadChat, 2500);
+  loadGifts();
+  pollGifts();
+  giftTimer = setInterval(pollGifts, 2000);
 
   // real video via LiveKit
   const cfg = await api('/api/config');
@@ -211,7 +228,57 @@ async function enterRoom(id, host) {
   }
 }
 
-let chatTimer = null, lastMsgId = null;
+let chatTimer = null, lastMsgId = null, giftTimer = null, lastGiftId = null, giftCatalog = [];
+
+async function loadGifts() {
+  try {
+    const d = await api('/api/gifts');
+    giftCatalog = d.gifts;
+    $('#giftbar').innerHTML = giftCatalog.map(g => `<div class="g" data-id="${g.id}"><div class="e">${g.emoji}</div><div class="n">${esc(g.name)}</div><div class="p">${g.price}</div></div>`).join('');
+    $('#giftbar').querySelectorAll('.g').forEach(el => el.onclick = () => sendGift(el.dataset.id));
+  } catch {}
+}
+
+async function sendGift(giftId) {
+  if (!roomId) return;
+  try {
+    const d = await api('/api/rooms/' + roomId + '/gift', { method: 'POST', body: JSON.stringify({ giftId }) });
+    session.user.coins = d.coins;
+    localStorage.setItem('alhawa', JSON.stringify(session));
+    $('#coinCount').textContent = d.coins;
+    playGift(d.event);
+  } catch (e) {
+    if (e.message === 'not_enough_coins') toast('رصيدك مش كفاية');
+    else if (e.message === 'gifts_disabled') toast('الهدايا مقفولة في البث ده');
+    else toast('مش قادر أبعت الهدية');
+  }
+}
+
+function playGift(ev) {
+  const fx = $('#giftfx');
+  $('#fxEmoji').textContent = ev.emoji || '🎁';
+  $('#fxWho').textContent = ev.from + ' أرسل';
+  $('#fxName').textContent = ev.name;
+  fx.classList.remove('on');
+  void fx.offsetWidth;
+  fx.classList.add('on');
+  clearTimeout(fx._t);
+  fx._t = setTimeout(() => fx.classList.remove('on'), Math.max(2, ev.dur || 3) * 1000);
+}
+
+async function pollGifts() {
+  if (!roomId) return;
+  try {
+    const { gifts } = await api('/api/rooms/' + roomId + '/gifts');
+    if (!gifts.length) return;
+    const newest = gifts[gifts.length - 1];
+    if (newest.id !== lastGiftId) {
+      const first = !lastGiftId;
+      lastGiftId = newest.id;
+      if (!first) playGift(newest);
+    }
+  } catch {}
+}
 async function loadChat() {
   if (!roomId) return;
   try {
@@ -240,6 +307,8 @@ async function leave() {
   try { await lk?.disconnect(); } catch {}
   lk = null; ws = null; roomId = null;
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
+  if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
+  lastGiftId = null;
   $('#chat').innerHTML = '';
   $('#room').style.display = 'none';
   $('#remoteVideo').srcObject = null;
