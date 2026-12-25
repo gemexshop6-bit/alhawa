@@ -455,6 +455,35 @@ $('#startBtn').onclick = async () => {
 
 /* ---------- room ---------- */
 let videoAttached = false, vidFallbackOn = false;
+/* keep the centre stage state (avatar + message + button) clear of the chat / viewer panel */
+function stageBandHeight() {
+  const s = $('#s-room');
+  if (!s || !s.classList.contains('on')) return 0;
+  let top = null;
+  const chat = $('#roomChat');
+  if (chat && chat.offsetParent && chat.offsetHeight > 0) top = chat.getBoundingClientRect().top;
+  const wp = $('#wpanel');
+  if (wp && wp.offsetParent && wp.style.display !== 'none') {
+    const t = wp.getBoundingClientRect().top;
+    top = top === null ? t : Math.min(top, t);
+  }
+  if (top === null) return 0;
+  return Math.max(0, Math.round(window.innerHeight - top));
+}
+function fitStageOverlap() {
+  const fb = $('#vidFallback');
+  if (!fb) return;
+  let band = stageBandHeight();
+  const room = window.innerHeight || 700;
+  if (band) band = Math.min(band, Math.max(0, room - 250));
+  const px = band ? band + 'px' : '24px';
+  fb.style.paddingBottom = px;
+  const nc = $('#stageNoCam');
+  if (nc) nc.style.paddingBottom = px;
+}
+window.addEventListener('resize', () => { if (curScreen === 'room') fitStageOverlap(); });
+window.addEventListener('orientationchange', () => setTimeout(fitStageOverlap, 250));
+
 function showVidFallback(on, msg, retry) {
   const f = $('#vidFallback');
   if (!f) return;
@@ -466,6 +495,7 @@ function showVidFallback(on, msg, retry) {
     if ($('#noCamBanner')) $('#noCamBanner').style.display = 'none';
     vidFallbackOn = true;
     f.style.display = 'flex';
+    fitStageOverlap();
   } else { vidFallbackOn = false; f.style.display = 'none'; }
 }
 if ($('#vfRetry')) $('#vfRetry').onclick = async () => {
@@ -1127,6 +1157,7 @@ async function enterRoom(id, host) {
   $('#roomTitle').textContent = roomMeta?.title || 'بث';
   $('#roomElapsed').textContent = host ? 'انت بتبث دلوقتي' : 'بتتفرج دلوقتي';
   $('#roomViewers').textContent = '1';
+  fitStageOverlap();
   if ($('#screenTag')) $('#screenTag').style.display = (!host && roomMeta && roomMeta.mode === 'screen') ? 'flex' : 'none';
   if ($('#railLikes')) $('#railLikes').textContent = (roomMeta && roomMeta.likes) || 0;
   renderFollowButton();
@@ -1382,6 +1413,7 @@ async function loadChat() {
     const prevTop = box.scrollTop;
     box.innerHTML = last.length ? last.map(m => msgHTML(m, false)).join('') : chatEmptyHTML();
     if (wasBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = prevTop;
+    fitStageOverlap();
     $('#watchChat').innerHTML = last.length
       ? last.slice(-3).map(m => msgHTML(m, true)).join('')
       : `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:2px 0">لسه مفيش تعليقات</div>`;
