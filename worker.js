@@ -1478,13 +1478,8 @@ async function handleRequest(req, env) {
       const raw = String(b.data || '');
       const b64 = raw.replace(/^data:image\/[a-z]+;base64,/, '');
       if (!b64 || b64.length > 1400000) return j({ error: 'bad_image' }, 400);
-      let bytes;
-      try {
-        const bin = atob(b64);
-        bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      } catch { return j({ error: 'bad_image' }, 400); }
-      await env.KV.put('sh:' + room.id, bytes.buffer);
+      try { atob(b64.slice(0, 16)); } catch { return j({ error: 'bad_image' }, 400); }
+      await env.KV.put('sh:' + room.id, b64);
       return j({ ok: true, url: '/share/' + room.id + '.jpg' });
     }
 
@@ -1670,10 +1665,13 @@ async function handleRequest(req, env) {
     const shareImg = p.match(/^\/share\/([a-z0-9]+)\.(?:png|jpg)$/);
     if (shareImg && req.method === 'GET') {
       try {
-        const blob = await env.KV.get('sh:' + shareImg[1]);
-        if (blob) {
-          const body = blob instanceof ArrayBuffer ? blob : (blob.buffer ? blob.buffer : blob);
-          return new Response(body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+        /* stored as base64 text: the storage layer is text-first, so binary goes in encoded */
+        const b64 = await env.KV.get('sh:' + shareImg[1]);
+        if (typeof b64 === 'string' && b64.length > 100) {
+          const bin = atob(b64);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return new Response(out, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
         }
       } catch {}
       return Response.redirect(new URL('/assets/share-default.png', url.origin).toString(), 302);
