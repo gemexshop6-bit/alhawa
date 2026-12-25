@@ -1064,7 +1064,8 @@ async function srStart() {
     if (!srChunks.length) return toast('التسجيل طلع فاضي');
     srBlob = new Blob(srChunks, { type: mime || 'video/webm' });
     const mb = srBlob.size / (1024 * 1024);
-    if ($('#recInfo')) $('#recInfo').textContent = 'التسجيل جاهز — ' + mb.toFixed(1) + ' ميجا (' + srExt + ')';
+    const sizeTxt = mb >= 1 ? mb.toFixed(1) + ' ميجا' : Math.max(1, Math.round(srBlob.size / 1024)) + ' كيلو';
+    if ($('#recInfo')) $('#recInfo').textContent = 'التسجيل جاهز — ' + sizeTxt + ' (' + srExt + ')';
     $('#recSheet').classList.add('on');
   };
   try { srRecorder.start(2000); } catch { return toast('مش قادر أبدأ التسجيل'); }
