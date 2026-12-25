@@ -335,6 +335,7 @@ async function loadProfile() {
   } catch {}
   $('#profAv').textContent = u.name.trim().charAt(0);
   $('#statCoins').textContent = u.coins ?? 0;
+  loadTeam();
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
@@ -496,6 +497,62 @@ async function toggleFollow() {
     toast(followingHost ? 'بقيت متابع ' + roomMeta.hostName : 'شيلت المتابعة');
   } catch { toast('مش قادر أعمل ده'); }
 }
+
+async function loadTeam() {
+  try {
+    const d = await api('/api/teams/mine');
+    const t = d.team;
+    if ($('#teamSub')) $('#teamSub').textContent = t ? (t.name + ' · ' + t.members.length + ' عضو') : 'اعمل فريق أو انضم بكود';
+    if (!$('#teamBody')) return;
+    if (!t) {
+      if ($('#teamRank')) $('#teamRank').textContent = '';
+      $('#teamBody').innerHTML = `<div class="field"><svg class="ic" style="width:18px;height:18px;stroke:#A89689"><use href="#i-users"/></svg>
+        <input id="teamName" placeholder="اسم الفريق" maxlength="24"></div>
+        <div class="cta" id="teamCreate" style="margin-top:10px;height:46px">أنشئ فريق</div>
+        <div style="height:1px;background:var(--line);margin:16px 0"></div>
+        <div class="sub" style="font-size:11.5px;margin-bottom:6px">عندك كود فريق؟</div>
+        <div class="field"><svg class="ic" style="width:18px;height:18px;stroke:#A89689"><use href="#i-spark"/></svg>
+          <input id="teamCode" placeholder="كود الفريق (6 حروف)" maxlength="6" style="text-transform:uppercase"></div>
+        <div class="cta" id="teamJoin" style="margin-top:10px;height:46px">انضم للفريق</div>`;
+      $('#teamCreate').onclick = async () => {
+        const name = ($('#teamName').value || '').trim();
+        if (name.length < 2) return toast('اكتب اسم فريق');
+        try { await api('/api/teams', { method: 'POST', body: JSON.stringify({ name }) }); toast('الفريق اتعمل'); loadTeam(); }
+        catch (e) { toast(e.message === 'already_in_team' ? 'انت في فريق بالفعل' : 'مش قادر أعمل فريق'); }
+      };
+      $('#teamJoin').onclick = async () => {
+        const code = ($('#teamCode').value || '').trim().toUpperCase();
+        if (code.length < 4) return toast('اكتب كود الفريق');
+        try { await api('/api/teams/join', { method: 'POST', body: JSON.stringify({ code }) }); toast('انضميت للفريق'); loadTeam(); }
+        catch (e) { toast(e.message === 'bad_code' ? 'الكود غلط' : e.message === 'already_in_team' ? 'انت في فريق بالفعل' : 'مش قادر أنضم'); }
+      };
+      return;
+    }
+    if ($('#teamRank')) $('#teamRank').textContent = d.rank ? ('المركز ' + d.rank + ' من ' + d.count) : '';
+    $('#teamBody').innerHTML = `<div class="card" style="text-align:center;padding:14px">
+      <div style="font-size:16px;font-weight:900">${esc(t.name)}</div>
+      <div class="sub" style="margin-top:4px;font-size:11.5px">${t.coins || 0} كوين من هدايا الأعضاء</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:10px">
+        <div class="pill" style="height:32px;border-radius:11px;gap:6px">كود: <b dir="ltr">${esc(t.code)}</b></div>
+      </div></div>
+      <div class="secthead" style="margin-top:12px"><div class="h3">الأعضاء (${t.members.length})</div></div>
+      <div class="rows">${t.members.map(m => `<div class="row-item"><div class="avwrap">${avin(m.name, 34)}</div>
+        <div class="tt"><div class="t1">${esc(m.name)}${m.id === t.ownerId ? ' <span class="utitle">قائد</span>' : ''}</div></div>
+        <div class="val" style="font-size:11px">Lv ${levelFromXp(m.xp)}</div></div>`).join('')}</div>
+      <div class="cta" id="teamLeave" style="margin-top:12px;height:44px;background:rgba(255,255,255,.08);color:#FFB3B3">اسيب الفريق</div>`;
+    $('#teamLeave').onclick = async () => {
+      try { await api('/api/teams/leave', { method: 'POST', body: '{}' }); toast('سيبت الفريق'); loadTeam(); } catch { toast('مش قادر أسيب الفريق'); }
+    };
+  } catch {}
+}
+function levelFromXp(xp) {
+  const steps = [0, 50, 150, 350, 700, 1200, 2000, 3200, 5000, 7500, 11000, 16000, 23000, 32000, 45000];
+  let lv = 1;
+  for (let i = 0; i < steps.length; i++) if ((xp || 0) >= steps[i]) lv = i + 1;
+  return lv;
+}
+if ($('#teamSheet')) $('#teamSheet').onclick = e => { if (e.target.id === 'teamSheet') e.currentTarget.classList.remove('on'); };
+if ($('#teamRow')) $('#teamRow').onclick = () => { $('#teamSheet').classList.add('on'); loadTeam(); };
 
 let promoConfig = { price: 100, minutes: 30 };
 let scAmount = 10;

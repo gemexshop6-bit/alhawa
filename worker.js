@@ -390,6 +390,73 @@ export default {
       return j({ ok: true, reward: m.reward, coins: u.coins });
     }
 
+    if (p === '/api/teams/mine') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (!u.teamId) return j({ team: null });
+      const t = await getJson(env, 'tm:' + u.teamId);
+      if (!t) return j({ team: null });
+      const users = await allUsers(env);
+      const members = users.filter(x => x.teamId === t.id).map(x => ({ id: x.id, name: x.name, xp: x.xp || 0 }));
+      const all = (await getJson(env, 'teams')) || [];
+      const board = [];
+      for (const id of all) { const tt = await getJson(env, 'tm:' + id); if (tt) board.push(tt); }
+      board.sort((a, b) => (b.coins || 0) - (a.coins || 0));
+      const rank = board.findIndex(x => x.id === t.id) + 1;
+      return j({ team: { ...t, members }, rank, count: board.length });
+    }
+
+    if (p === '/api/teams/leaderboard') {
+      const all = (await getJson(env, 'teams')) || [];
+      const board = [];
+      for (const id of all) { const tt = await getJson(env, 'tm:' + id); if (tt) board.push({ id: tt.id, name: tt.name, coins: tt.coins || 0, owner: tt.ownerName }); }
+      board.sort((a, b) => b.coins - a.coins);
+      return j({ teams: board.slice(0, 10) });
+    }
+
+    if (p === '/api/teams' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (u.teamId) return j({ error: 'already_in_team' }, 409);
+      const b = await req.json().catch(() => ({}));
+      const name = clean(b.name, 24);
+      if (!name || name.length < 2) return j({ error: 'bad_name' }, 400);
+      if (!(await rateLimit(env, 'team:' + u.id, 5, 600))) return j({ error: 'slow_down' }, 429);
+      const code = uid(6).toUpperCase().slice(0, 6);
+      const t = { id: uid(6), name, code, ownerId: u.id, ownerName: u.name, coins: 0, createdAt: Date.now() };
+      await putJson(env, 'tm:' + t.id, t);
+      const all = (await getJson(env, 'teams')) || [];
+      all.push(t.id);
+      await putJson(env, 'teams', all.slice(-500));
+      await putJson(env, 'tcode:' + code, t.id);
+      u.teamId = t.id;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ team: { ...t, members: [{ id: u.id, name: u.name, xp: u.xp || 0 }] } });
+    }
+
+    if (p === '/api/teams/join' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      if (u.teamId) return j({ error: 'already_in_team' }, 409);
+      const b = await req.json().catch(() => ({}));
+      const code = String(b.code || '').trim().toUpperCase().slice(0, 6);
+      const tid = await env.KV.get('tcode:' + code);
+      if (!tid) return j({ error: 'bad_code' }, 404);
+      const t = await getJson(env, 'tm:' + tid);
+      if (!t) return j({ error: 'bad_code' }, 404);
+      u.teamId = t.id;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true, team: t });
+    }
+
+    if (p === '/api/teams/leave' && req.method === 'POST') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      u.teamId = null;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true });
+    }
+
     if (p === '/api/levels') {
       const users = await allUsers(env);
       const rows = users.map(u => { const l = levelFor(u.xp || 0); return { name: u.name, level: l.level, xp: l.xp }; })
@@ -934,6 +1001,12 @@ export default {
       if (!freeOk) {
         await bumpDaily(env, u.id, { gift: gift.price });
         await addXp(env, u.id, Math.max(1, Math.floor(gift.price / 10)));
+        if (u.teamId) {
+          try {
+            const tm = await getJson(env, 'tm:' + u.teamId);
+            if (tm) { tm.coins = (tm.coins || 0) + gift.price; await putJson(env, 'tm:' + u.teamId, tm); }
+          } catch {}
+        }
         const mk = monthKey();
         const mCoins = (u.mStat && u.mStat.m === mk) ? (u.mStat.coins || 0) : 0;
         u.mStat = { m: mk, coins: mCoins + gift.price };
