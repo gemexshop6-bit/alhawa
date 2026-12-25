@@ -103,6 +103,7 @@ function show(name, opts = {}) {
   if (name === 'home') loadRooms();
   if (name === 'explore') loadExplore();
   if (name === 'clips') loadClips();
+  if (name === 'tournament') loadTournament();
   if (name === 'wallet') loadWallet();
   if (name === 'profile') loadProfile();
   if (name === 'golive') startPreview();
@@ -555,6 +556,31 @@ function levelFromXp(xp) {
 if ($('#teamSheet')) $('#teamSheet').onclick = e => { if (e.target.id === 'teamSheet') e.currentTarget.classList.remove('on'); };
 if ($('#teamRow')) $('#teamRow').onclick = () => { $('#teamSheet').classList.add('on'); loadTeam(); };
 
+/* ---------- weekly tournament ---------- */
+async function loadTournament() {
+  try {
+    const d = await api('/api/tournament');
+    const leftMs = Math.max(0, d.end - Date.now());
+    const days = Math.floor(leftMs / 86400000), hrs = Math.floor((leftMs % 86400000) / 3600000);
+    if ($('#tournLeft')) $('#tournLeft').textContent = leftMs > 0 ? (days > 0 ? ('باقي ' + days + ' يوم') : ('باقي ' + hrs + ' ساعة')) : 'خلصت';
+    if ($('#tournPrizes')) $('#tournPrizes').textContent = (d.prizes || []).map((p, i) => (i + 1) + ') ' + p).join(' · ') + ' كوين';
+    const rows = (d.winners && d.winners.length ? d.winners : d.rows).map((r, i) => `<div class="row-item">
+      <div class="ti" style="font-weight:900;color:${i === 0 ? '#FFC63D' : (i === 1 ? '#D7DCE6' : (i === 2 ? '#E0A46A' : 'var(--dim)'))}">${i + 1}</div>
+      <div class="tt"><div class="t1">${esc(r.name)}</div>${r.prize ? `<div class="t2">+${r.prize} كوين جائزة</div>` : ''}</div>
+      <div class="val" style="color:#FFDC85">${r.coins}</div></div>`).join('');
+    if ($('#tournRows')) $('#tournRows').innerHTML = rows || '<div class="row-item"><div class="tt"><div class="t2">مفيش مذيعين مشاركين الأسبوع ده لسه — كن أول واحد</div></div></div>';
+    if ($('#tournEnter')) {
+      const live = (window.__liveRoomId || null);
+      $('#tournEnter').textContent = live ? 'شارك ببثك الحالي' : 'ابدأ بث عشان تشارك';
+    }
+  } catch {}
+}
+if ($('#tournEnter')) $('#tournEnter').onclick = async () => {
+  if (!window.__liveRoomId) return toast('ابدأ بث الأول وبعدين شارك');
+  try { await api('/api/tournament/enter', { method: 'POST', body: JSON.stringify({ roomId: window.__liveRoomId }) }); toast('انت مشارك في مسابقة الأسبوع'); loadTournament(); }
+  catch (e) { toast(e.message === 'tournament_off' ? 'المسابقة متوقفة دلوقتي' : 'مش قادر أشارك'); }
+};
+
 /* ---------- clips ---------- */
 let recStream = null, recorder = null, recChunks = [], recTimer = null, recSeconds = 0, recDur = 15, recBlob = null;
 
@@ -778,6 +804,7 @@ if ($('#pwPay')) $('#pwPay').onclick = async () => {
 
 async function enterRoom(id, host) {
   roomId = id; isHost = host;
+  window.__liveRoomId = host ? id : null;
   const s = $('#s-room');
   s.classList.toggle('viewer', !host);
   $('#wpanel').style.display = host ? 'none' : 'block';
@@ -891,7 +918,7 @@ async function leaveRoom() {
   if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
   try { if (wasHost && rid) await api('/api/rooms/' + rid + '/end', { method: 'POST' }); } catch {}
   try { await lk?.disconnect(); } catch {}
-  lk = null; roomId = null; lkWasConnected = false;
+  lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }

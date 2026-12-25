@@ -196,6 +196,7 @@
       <div id="profStreams"></div>
       <div class="rows" style="margin-top:14px">
         <div class="row-item" data-go="wallet"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">المحفظة</div><div class="t2">اشحن كوينز وابعت هدايا</div></div><div class="val" id="profCoins">0</div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-go="tournament"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">مسابقة الأسبوع</div><div class="t2">نافس على جوائز بالكوينز</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="clips"><div class="ti"><svg class="ic"><use href="#i-play"/></svg></div><div class="tt"><div class="t1">الكليبس</div><div class="t2">كليبس من البثوث</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="teamRow"><div class="ti"><svg class="ic"><use href="#i-users"/></svg></div><div class="tt"><div class="t1">فريقي</div><div class="t2" id="teamSub">اعمل فريق أو انضم بكود</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="earnings"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">أرباحي</div><div class="t2">أرباح البث وسحبها بالجنيه</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -567,6 +568,31 @@
   <div class="fxwho" id="fxWho"></div><div class="fxname" id="fxName"></div>
   <div class="fxprice" id="fxPrice"></div></div></div>
   <div id="toast"></div>
+
+  <!-- ================= TOURNAMENT ================= -->
+  <section class="scr" id="s-tournament">
+    <div class="between pad" style="margin-top:8px">
+      <div class="row gap10"><div class="iconbtn" data-go="home" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
+        <div class="h1" style="font-size:21px">مسابقة الأسبوع</div></div>
+      <div class="sub" id="tournLeft" style="font-size:11px"></div>
+    </div>
+    <div class="pad" style="margin-top:12px">
+      <div class="card" style="background:linear-gradient(135deg,rgba(255,92,0,.18),rgba(255,198,61,.08));border-color:rgba(255,92,0,.4)">
+        <div class="row between"><div style="font-size:12.5px;font-weight:900">جوائز الأسبوع</div><div class="sub" id="tournPrizes" style="font-size:11px"></div></div>
+        <div class="sub" style="margin-top:6px;font-size:11px">الترتيب بيتحسب من كوينز الهدايا والدخول المدفوع والسوبر شات اللي المذيع استلمها في الأسبوع</div>
+        <div class="cta" id="tournEnter" style="margin-top:12px;height:44px;font-size:13px">شارك ببثك</div>
+      </div>
+    </div>
+    <div class="secthead" style="margin-top:14px"><div class="h3">ترتيب الأسبوع</div></div>
+    <div class="pad"><div class="rows" id="tournRows"></div></div>
+    <div class="nav">
+      <button class="tab" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
+      <button class="tab" data-go="explore"><svg class="ic"><use href="#i-compass"/></svg>استكشف</button>
+      <button class="fab" data-go="golive"><svg><use href="#i-cam"/></svg></button>
+      <button class="tab" data-go="clips"><svg class="ic"><use href="#i-play"/></svg>كليبس</button>
+      <button class="tab" data-go="profile"><svg class="ic"><use href="#i-user"/></svg>حسابي</button>
+    </div>
+  </section>
 
   <!-- ================= CLIPS ================= -->
   <section class="scr" id="s-clips">
