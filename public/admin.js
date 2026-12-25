@@ -28,11 +28,18 @@ function toast(m) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
 }
+/* the panel is read by the owner, not by a developer: every message he can see is Arabic */
+const ERRS = {
+  unauthorized: 'كلمة السر غلط أو الجلسة انتهت', '401': 'كلمة السر غلط أو الجلسة انتهت',
+  not_enough: 'العملية مش مسموحة', insufficient: 'العملية مش مسموحة',
+  not_found: 'مش لاقي الحاجة المطلوبة — حدّث الصفحة', bad_status: 'حالة غير معروفة',
+  server_error: 'في مشكلة في السيرفر — جرّب تاني', storage_busy: 'الخدمة مشغولة دلوقتي — جرّب كمان شوية',
+  unknown_admin_route: 'العملية دي مش متاحة', empty: 'مفيش بيانات', name_required: 'اكتب الاسم الأول',
+  rate_limited: 'كترت المحاولات — استنى شوية'
+};
 function errText(e) {
   const m = e && e.message ? e.message : '';
-  if (m === 'unauthorized' || m === '401') return 'كلمة السر غلط أو الجلسة انتهت';
-  if (m === 'not_enough' || m === 'insufficient') return 'العملية مش مسموحة';
-  return m ? 'حصل خطأ: ' + m : 'حصل خطأ — جرّب تاني';
+  return ERRS[m] || 'حصل خطأ — جرّب تاني';
 }
 async function run(fn, okMsg) {
   try { await fn(); if (okMsg) toast(okMsg); }
@@ -217,11 +224,39 @@ function render() {
     $$('[data-rep]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/reports', { method: 'POST', body: JSON.stringify({ id: b.dataset.rep, status: 'resolved' }) }); await load(); }, 'اتقفل البلاغ'));
   }).catch(() => {});
   api('/api/admin/audit').then(d => {
-    const map = { ban: 'حظر', unban: 'فك حظر', warn: 'إنذار', coins: 'تعديل رصيد', topup_approve: 'قبول شحن', topup_reject: 'رفض شحن', end_stream: 'إنهاء بث' };
-    $('#audit').innerHTML = d.audit.length ? d.audit.slice(0, 30).map(a => `<div class="li">
-      <div class="grow"><div class="t1">${map[a.action] || esc(a.action)} · ${esc(a.target || '')}</div>
-      <div class="t2">${fmtTime(a.at)}${a.meta ? ' · ' + esc(Object.entries(a.meta).map(([k, v]) => k + ': ' + v).join(' · ')) : ''}</div></div>
-    </div>`).join('') : '<div class="t2">مفيش عمليات لسه</div>';
+    const map = {
+      referral_redeem: 'استخدام كود إحالة', delete_message: 'مسح رسالة', mute: 'كتم مشاهد', unmute: 'فك الكتم',
+      kick: 'طرد من البث', room_block: 'حجب مشاهد من روم', room_unblock: 'فك حجب مشاهد من روم',
+      pin_message: 'تثبيت تعليق', unpin_message: 'فك تثبيت تعليق', lock_chat: 'قفل الشات', unlock_chat: 'فتح الشات',
+      promote: 'ترويج بث', withdraw_remove: 'مسح طلب سحب', withdraw_approved: 'موافقة على طلب سحب',
+      withdraw_rejected: 'رفض طلب سحب', withdraw_paid: 'تم تحويل طلب سحب', errors_clear: 'مسح سجل الأخطاء',
+      backup_download: 'تنزيل نسخة احتياطية', report_remove: 'مسح بلاغ', report_resolved: 'معالجة بلاغ',
+      report_open: 'فتح بلاغ', user_delete: 'مسح حساب', verify_user: 'توثيق حساب', unverify_user: 'فك توثيق حساب',
+      ban: 'حظر حساب', unban: 'فك حظر حساب', warn: 'إنذار حساب', coins: 'تعديل رصيد حساب',
+      topup_approve: 'قبول طلب شحن', topup_reject: 'رفض طلب شحن', clip_delete: 'مسح كليب',
+      end_stream: 'إنهاء بث', room_delete: 'مسح بث', role: 'تغيير صلاحية', admin_login: 'دخول الإدارة'
+    };
+    const metaAr = { id: 'الحساب', roomId: 'الروم', coins: 'الكوينز', egp: 'بالجنيه', amount: 'المبلغ', minutes: 'الدقايق',
+      sender: 'اللي حوّل', title: 'عنوان البث', orderId: 'الطلب', keys: 'عدد المفاتيح', code: 'الكود',
+      reward: 'المكافأة', status: 'الحالة', banned: 'محظور', verified: 'موثّق', role: 'الصلاحية', value: 'القيمة' };
+    const cleanVal = (k, v) => {
+      if (v === true) return 'أيوه';
+      if (v === false) return 'لأ';
+      if (v === null || v === undefined || v === '') return '—';
+      if (typeof v === 'number' && k === 'amount') return v + ' ج.م';
+      return String(v);
+    };
+    const niceTarget = t => {
+      if (!t) return '';
+      return /^[0-9a-f]{6,}$/i.test(String(t)) ? 'حساب ' + String(t).slice(0, 6) : String(t);
+    };
+    $('#audit').innerHTML = d.audit.length ? d.audit.slice(0, 30).map(a => {
+      const meta = a.meta ? Object.entries(a.meta).map(([k, v]) => (metaAr[k] || 'تفصيل') + ': ' + cleanVal(k, v)).join(' · ') : '';
+      return `<div class="li">
+      <div class="grow"><div class="t1">${map[a.action] || 'عملية إدارية'}${a.target ? ' · ' + esc(niceTarget(a.target)) : ''}</div>
+      <div class="t2">${fmtTime(a.at)}${meta ? ' · ' + esc(meta) : ''}</div></div>
+    </div>`;
+    }).join('') : '<div class="t2">مفيش عمليات لسه</div>';
   }).catch(() => {});
   $$('[data-big]').forEach(img => img.onclick = () => { $('#bigShot').querySelector('img').src = img.src; $('#bigShot').style.display = 'grid'; });
 }
