@@ -644,6 +644,17 @@ $('#startBtn').onclick = async () => {
 let videoAttached = false, vidFallbackOn = false;
 /* keep the centre stage state (avatar + message + button) clear of the top bar, the chat and the viewer panel */
 function elShown(el) { return !!(el && el.style.display !== 'none' && el.getClientRects().length); }
+let panelRO = null;
+function measurePanel() {
+  const wp = $('#wpanel');
+  if (!wp) return;
+  const h = Math.round(wp.getBoundingClientRect().height || 0);
+  if (h > 0) document.documentElement.style.setProperty('--panel-h', h + 'px');
+}
+if (window.ResizeObserver && $('#wpanel')) { panelRO = new ResizeObserver(measurePanel); panelRO.observe($('#wpanel')); }
+window.addEventListener('resize', measurePanel);
+window.addEventListener('orientationchange', () => setTimeout(measurePanel, 250));
+
 function stageBandHeight() {
   const s = $('#s-room');
   if (!s || !s.classList.contains('on')) return 0;
@@ -1600,7 +1611,9 @@ async function enterRoom(id, host) {
   window.__liveRoomId = host ? id : null;
   const s = $('#s-room');
   s.classList.toggle('viewer', !host);
-  $('#wpanel').style.display = host ? 'none' : 'block';
+  const wb = $('#wbottom');
+  if (wb) wb.style.display = host ? 'none' : 'flex';
+  if ($('#wpanel')) $('#wpanel').style.display = 'flex';
   $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
   if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
@@ -1914,15 +1927,34 @@ async function modAction(action, payload) {
 function renderSupporters(list) {
   const box = $('#supporters');
   if (!box) return;
-  if (!list || !list.length) {
-    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;width:100%;padding:2px 0">
-      <div style="width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.22);display:grid;place-items:center">
-      <svg style="width:16px;height:16px;stroke:#8E7F74;fill:none;stroke-width:2"><use href="#i-crown"/></svg></div>
-      <div class="t2" style="font-size:11px;font-weight:800;color:#8E7F74">لسه محدش بعت هدية — كن أول داعم</div></div>`;
+  const cnt = $('#supCount');
+  const listBox = $('#supList');
+  const all = (list || []).filter(Boolean);
+  if (cnt) cnt.textContent = String(all.length);
+  if (!all.length) {
+    box.innerHTML = '';
+    if (listBox) listBox.innerHTML = `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:8px 6px;text-align:center">لسه محدش بعت هدية — كن أول داعم</div>`;
     return;
   }
-  box.innerHTML = list.slice(0, 5).map((s2, i) => `<div class="gifter">${avin(s2.name, 38)}
-    <div class="n">${esc(s2.name)}</div><div class="c">${s2.coins}</div></div>`).join('');
+  box.innerHTML = all.slice(0, 4).map(s2 => avin(s2.name, 22)).join('');
+  if (listBox) {
+    listBox.innerHTML = all.slice(0, 12).map((s2, i) => `<div class="srow">
+      <div class="sr">${i + 1}</div>${avin(s2.name, 26)}
+      <div class="sn">${esc(s2.name)}</div>
+      <div class="sc">${s2.coins} كوين</div></div>`).join('');
+  }
+}
+if ($('#supStrip')) {
+  const toggle = () => {
+    const strip = $('#supStrip'), box = $('#supList');
+    if (!strip || !box) return;
+    const open = strip.getAttribute('aria-expanded') === 'true';
+    strip.setAttribute('aria-expanded', open ? 'false' : 'true');
+    box.hidden = open;
+    measurePanel();
+  };
+  $('#supStrip').addEventListener('click', toggle);
+  $('#supStrip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 }
 
 let chatFailed = false, chatSending = false;
@@ -1952,10 +1984,11 @@ async function loadChat() {
     if (wasBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = prevTop;
     fitStageOverlap();
     $('#watchChat').innerHTML = last.length
-      ? last.slice(-3).map(m => msgHTML(m, true)).join('')
+      ? last.slice(-5).map(m => msgHTML(m, false)).join('')
       : `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:2px 0">لسه مفيش تعليقات</div>`;
     const wcBox = $('#watchChat');
     if (wcBox) wcBox.scrollTop = wcBox.scrollHeight;
+    measurePanel();
   } catch {
     if (!chatFailed) {
       chatFailed = true;
