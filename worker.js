@@ -1465,6 +1465,15 @@ async function handleRequest(req, env) {
       }
       if (p === '/api/admin/user' && req.method === 'POST') {
         const b = await req.json().catch(() => ({}));
+        if (b.action === 'delete') {
+          const du = await getJson(env, 'u:' + b.id); if (!du) return j({ error: 'not_found' }, 404);
+          await env.KV.delete('u:' + du.id);
+          const idx = await env.KV.get('n:' + du.name);
+          if (idx === du.id) await env.KV.delete('n:' + du.name);
+          await env.KV.delete('o:' + du.id);
+          await audit(env, 'admin', 'user_delete', du.name, { id: du.id, coins: du.coins || 0 });
+          return j({ ok: true, deleted: du.id });
+        }
         const u = await getJson(env, 'u:' + b.id); if (!u) return j({ error: 'not_found' }, 404);
         if (typeof b.coins === 'number') u.coins = Math.max(0, Math.floor(b.coins));
         if (typeof b.banned === 'boolean') u.banned = b.banned;
