@@ -1,4 +1,10 @@
 /* على الهوا — app logic */
+/* accent preview: ?theme=gold|blue|red swaps one colour, the layout stays exactly the same */
+try {
+  const th = new URLSearchParams(location.search).get('theme');
+  if (th === 'gold' || th === 'blue' || th === 'red') document.documentElement.classList.add('theme-' + th), document.addEventListener('DOMContentLoaded', () => document.body.classList.add('theme-' + th));
+} catch {}
+
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -400,7 +406,7 @@ function homeEmpty() {
 }
 
 function roomCard(r) {
-  const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:#22D97A;color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
+  const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:var(--acc3);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
   const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
   return `<div class="vcard" data-room="${r.id}">
     <div class="thumb ${posterClass(r.id)}">
@@ -418,7 +424,7 @@ function heroCard(r) {
     <div class="catmark hero-mark">${esc(r.category || 'بث')}</div>
     <div class="scrim"></div>
     <div class="hero-av">${avin(r.hostName, 96)}</div>
-    <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:#22D97A;color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
+    <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:var(--acc3);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
     <div class="bot">
       <div class="hero-host"><div><div class="hn">${esc(r.hostName)}</div><div class="hc">${esc(r.category || 'دردشة')}</div></div></div>
@@ -442,7 +448,7 @@ async function checkBattleInvite() {
     if (!box) return;
     if (!invite) { box.style.display = 'none'; return; }
     box.style.display = 'block';
-    box.innerHTML = `<div class="card" style="border-color:rgba(22,196,100,.5);background:rgba(22,196,100,.18),rgba(255,198,61,.08))">
+    box.innerHTML = `<div class="card" style="border-color:rgba(var(--acc-rgb),.5);background:rgba(var(--acc-rgb),.18),rgba(255,198,61,.08))">
       <div class="row between"><div style="font-size:12.5px;font-weight:900">${esc(invite.fromName)} عزمك على جولة</div>
       <div class="btn sm" id="joinBattleBtn" style="padding:0 14px">انضم</div></div>
       <div class="sub" style="margin-top:5px;font-size:11px">${esc(invite.roomTitle || 'بث')}</div></div>`;
@@ -647,7 +653,7 @@ async function loadExplore() {
   if ($('#homeCats')) $('#homeCats').innerHTML = catCards2();
   $$('#catGrid .vcard').forEach((el, i) => {
     el.style.cursor = 'pointer';
-    if (CATS[i][1] === exploreCat) el.style.outline = '1px solid #16C464';
+    if (CATS[i][1] === exploreCat) el.style.outline = '1px solid var(--acc)';
     el.onclick = () => { exploreCat = (CATS[i][1] === exploreCat ? 'الكل' : CATS[i][1]); loadExplore(); };
   });
   const q = ($('#searchInput')?.value || '').trim();
@@ -794,7 +800,7 @@ async function loadProfile() {
         <div style="font-size:12.5px;font-weight:900">المستوى ${l.level}</div>
         <div class="sub" style="font-size:11px" dir="ltr">${l.nextXp ? (l.levelXp + ' / ' + l.nextXp + ' XP') : 'أعلى مستوى'}</div></div>
         <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden">
-          <div style="height:100%;width:${pct}%;background:#16C464"></div></div>`;
+          <div style="height:100%;width:${pct}%;background:var(--acc)"></div></div>`;
     }
     if (d.monthlyRank) {
       const row = $('#profBadges');
@@ -1078,7 +1084,7 @@ function showTapToPlay() {
   el.id = 'tapPlay';
   el.style.cssText = 'position:absolute;inset:0;z-index:14;display:grid;place-items:center;background:rgba(6,4,3,.62);cursor:pointer';
   el.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0 30px">'
-    + '<div style="width:66px;height:66px;border-radius:50%;background:#16C464;display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(22,196,100,.9)">'
+    + '<div style="width:66px;height:66px;border-radius:50%;background:var(--acc);display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(var(--acc-rgb),.9)">'
     + '<svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:#fff"><path d="M8 5v14l11-7z"/></svg></div>'
     + '<div style="font-size:14px;font-weight:900;color:#FFF9F4">اضغط عشان البث يشتغل</div>'
     + '<div style="font-size:11.5px;font-weight:700;color:#C3CEE0">المتصفح منع التشغيل التلقائي — ضغطة واحدة وبيشتغل</div></div>';
@@ -1474,12 +1480,12 @@ async function openHostTools() {
     const us = await api('/api/usage');
     const left = Math.round(us.left).toLocaleString('en-US');
     const warn = us.left <= 60;
-    usageRow = `<div class="sheetrow" style="border-color:${warn ? 'rgba(255,45,85,.5)' : 'rgba(34,217,122,.35)'}">
+    usageRow = `<div class="sheetrow" style="border-color:${warn ? 'rgba(255,45,85,.5)' : 'rgba(var(--acc3-rgb),.35)'}">
       <span>دقايق المشاهدة<span style="display:block;font-size:10.5px;font-weight:700;color:${warn ? '#FF9AAE' : '#8FA396'};margin-top:2px">فاضل ${left} دقيقة الشهر ده${warn ? ' — قربت تخلص' : ''}</span></span></div>`;
   } catch {}
   const chatOn = !!roomMeta?.chatLocked;
   const giftsOff = !!roomMeta?.giftsDisabled;
-  const row = (id, label, sub, on) => `<button class="sheetrow" id="${id}" style="${on ? 'border-color:rgba(34,217,122,.5);background:rgba(22,196,100,.10)' : ''}">
+  const row = (id, label, sub, on) => `<button class="sheetrow" id="${id}" style="${on ? 'border-color:rgba(var(--acc3-rgb),.5);background:rgba(var(--acc-rgb),.10)' : ''}">
       <span>${label}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${sub}</span></span>
       ${on ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`;
   openSheet('أدوات البث',
@@ -1642,10 +1648,10 @@ async function buildShareCard(title, host) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#120A04'); bg.addColorStop(.55, '#2B1306'); bg.addColorStop(1, '#16C464');
+  bg.addColorStop(0, '#120A04'); bg.addColorStop(.55, '#2B1306'); bg.addColorStop(1, 'var(--acc)');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const rg = g.createRadialGradient(950, 90, 10, 950, 90, 700);
-  rg.addColorStop(0, 'rgba(255,170,70,.5)'); rg.addColorStop(1, 'rgba(22,196,100,0)');
+  rg.addColorStop(0, 'rgba(255,170,70,.5)'); rg.addColorStop(1, 'rgba(var(--acc-rgb),0)');
   g.fillStyle = rg; g.fillRect(0, 0, W, H);
   /* LIVE pill */
   g.fillStyle = '#FF2D55'; g.beginPath(); g.roundRect ? g.roundRect(72, 64, 132, 52, 26) : g.rect(72, 64, 132, 52); g.fill();
@@ -2598,7 +2604,7 @@ if ($('#railLike')) $('#railLike').onclick = async () => {
   try {
     const r = await api('/api/rooms/' + roomId + '/like', { method: 'POST', body: '{}' });
     if ($('#railLikes')) $('#railLikes').textContent = r.likes;
-    if ($('#railLike')) $('#railLike').style.color = '#16C464';
+    if ($('#railLike')) $('#railLike').style.color = 'var(--acc)';
     toast(r.already ? 'انت عملت لايك للبث ده' : 'عملت لايك');
   } catch { toast('مش قادر أعمل لايك'); }
 };
@@ -2611,7 +2617,7 @@ function shareRoom() {
      <button class="sheet-cta" id="shCopy">انسخ اللينك</button>
      <a class="sheetrow" id="shWa" href="https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}" target="_blank" rel="noopener"
         style="margin-top:10px;text-decoration:none;justify-content:center;gap:8px">
-       <svg class="ic" style="width:17px;height:17px;stroke:#22D97A;fill:none;stroke-width:1.9"><use href="#i-send"/></svg> ابعت على واتساب</a>`,
+       <svg class="ic" style="width:17px;height:17px;stroke:var(--acc3);fill:none;stroke-width:1.9"><use href="#i-send"/></svg> ابعت على واتساب</a>`,
     box => {
       box.querySelector('#shCopy').onclick = async () => {
         try { await navigator.clipboard.writeText(url); toast('اتنسخ لينك البث'); closeSheet(); }
@@ -2646,7 +2652,7 @@ if ($('#railShare')) $('#railShare').onclick = async () => {
     try {
       const r = await api('/api/rooms/' + roomId + '/like', { method: 'POST', body: '{}' });
       if ($('#railLikes')) $('#railLikes').textContent = r.likes;
-      if ($('#railLike')) $('#railLike').style.color = '#16C464';
+      if ($('#railLike')) $('#railLike').style.color = 'var(--acc)';
     } catch {}
   });
 })();
@@ -2774,7 +2780,7 @@ async function loadMissions() {
         <div class="ti"><svg class="ic"><use href="#i-star"/></svg></div>
         <div class="tt"><div class="t1">${esc(m.name)}</div>
           <div class="t2"><div style="height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:5px"><div style="width:${pct}%;height:100%;background:var(--grad)"></div></div></div></div>
-        <div class="val" style="color:${m.claimed ? '#7EE2B8' : m.done ? '#FFDC85' : 'var(--dim2)'}">${label}</div>
+        <div class="val" style="color:${m.claimed ? 'var(--acc3)' : m.done ? '#FFDC85' : 'var(--dim2)'}">${label}</div>
       </div>`;
     }).join('');
     $$('#missions [data-claim]').forEach(el => el.onclick = async () => {
@@ -2839,13 +2845,13 @@ async function loadEarnings() {
     $('#wdList').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
       <div class="tt"><div class="t1">${egp(w.amount)} ج.م</div><div class="t2">${fmtTime(w.at)} · ${esc(w.vodafone)}</div></div>
-      <div class="val" style="color:${w.status === 'paid' ? '#7EE2B8' : w.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${stLabel[w.status] || w.status}</div></div>`).join('')
+      <div class="val" style="color:${w.status === 'paid' ? 'var(--acc3)' : w.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${stLabel[w.status] || w.status}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">مفيش طلبات سحب</div></div></div>';
     $('#erTx').innerHTML = d.tx.length ? d.tx.map(t => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div>
       <div class="tt"><div class="t1">${esc(t.giftName)} من ${esc(t.from)}</div>
         <div class="t2">${esc(t.roomTitle || '')} · ${fmtTime(t.at)} · ${t.sharePct}%</div></div>
-      <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${egp(t.hostEgp)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
+      <div class="val" style="color:${t.mature ? 'var(--acc3)' : 'var(--dim2)'}">${egp(t.hostEgp)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش أرباح — ابدأ بث واستقبل هدايا</div></div></div>';
   } catch {
     toast('مش قادر أفتح الأرباح');
@@ -2934,7 +2940,7 @@ async function loadWallet() {
     $('#orders').innerHTML = w.orders.length ? w.orders.map(o => `<div class="rows" style="margin-bottom:8px"><div class="row-item" style="border:none">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
       <div class="tt"><div class="t1">${o.coins} كوين · ${o.egp} ج.م</div><div class="t2">${fmtTime(o.at)}</div></div>
-      <div class="val" style="color:${o.status === 'approved' ? '#7EE2B8' : o.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div>
+      <div class="val" style="color:${o.status === 'approved' ? 'var(--acc3)' : o.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${o.status === 'approved' ? 'مقبول' : o.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</div>
     </div></div>`).join('') : emptyBox('i-wallet', 'مفيش طلبات شحن لسه', 'اختار حزمة وارفع صورة التحويل');
   } catch {
     toast('مش قادر أفتح المحفظة');

@@ -31,7 +31,7 @@
     <div style="position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(64px);background:var(--amber);opacity:.10;bottom:-120px;right:-90px"></div>
 
     <div style="position:relative;z-index:2;padding:22px 26px 0;text-align:center">
-      <div style="width:76px;height:76px;border-radius:25px;background:var(--grad);margin:0 auto;display:grid;place-items:center;box-shadow:0 22px 48px -14px rgba(22,196,100,.9),inset 0 1px 0 rgba(255,255,255,.42)">
+      <div style="width:76px;height:76px;border-radius:25px;background:var(--grad);margin:0 auto;display:grid;place-items:center;box-shadow:0 22px 48px -14px rgba(var(--acc-rgb),.9),inset 0 1px 0 rgba(255,255,255,.42)">
         <svg viewBox="0 0 24 24" style="width:38px;height:38px;stroke:#fff;fill:none;stroke-width:2"><path d="M12 3.5v9.5"/><circle cx="12" cy="17" r="3.2"/><path d="M6.6 7.6a7.6 7.6 0 0 0 0 8.8M17.4 7.6a7.6 7.6 0 0 1 0 8.8"/></svg>
       </div>
       <div style="margin-top:18px;font-size:31px;font-weight:900;letter-spacing:-1px">على <span class="gradtext">الهوا</span></div>
@@ -74,7 +74,7 @@
 
   <!-- ================= HOME ================= -->
   <section class="scr" id="s-home">
-    <div class="ptr" id="ptr"><div class="ptr-spin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/><circle cx="12" cy="12" r="9" fill="none" stroke="#16C464" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="18 60"/></svg></div></div>
+    <div class="ptr" id="ptr"><div class="ptr-spin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/><circle cx="12" cy="12" r="9" fill="none" stroke="var(--acc)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="18 60"/></svg></div></div>
     <div class="h2-top">
       <div class="h2-brand">
         <div class="h2-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v9"/><circle cx="12" cy="17" r="2.8"/><path d="M6.8 8.2a7.2 7.2 0 0 0 0 7.6M17.2 8.2a7.2 7.2 0 0 1 0 7.6"/></svg></div>
@@ -176,7 +176,7 @@
       </div>
     </div>
     <div class="pad" style="margin-top:-34px;position:relative;z-index:4">
-      <div class="avin" id="profAv" style="width:76px;height:76px;font-size:30px;box-shadow:0 0 0 3px #0A0705,0 0 0 6px rgba(22,196,100,.85)">أ</div>
+      <div class="avin" id="profAv" style="width:76px;height:76px;font-size:30px;box-shadow:0 0 0 3px #0A0705,0 0 0 6px rgba(var(--acc-rgb),.85)">أ</div>
       <div class="row between" style="margin-top:10px;align-items:flex-start">
         <div style="flex:1;min-width:0">
           <div class="h1" style="font-size:21px" id="profName">—</div>
@@ -184,10 +184,10 @@
         </div>
         <div class="btn sm" data-go="settings" style="padding:0 16px">تعديل</div>
       </div>
-      <div id="profLiveBar" style="display:none;margin-top:12px;background:linear-gradient(90deg,rgba(22,196,100,.24),rgba(22,196,100,.07));border:1px solid rgba(22,196,100,.45);border-radius:16px;padding:10px 13px;align-items:center;gap:9px">
+      <div id="profLiveBar" style="display:none;margin-top:12px;background:linear-gradient(90deg,rgba(var(--acc-rgb),.24),rgba(var(--acc-rgb),.07));border:1px solid rgba(var(--acc-rgb),.45);border-radius:16px;padding:10px 13px;align-items:center;gap:9px">
         <span class="live" style="height:20px;font-size:9.5px"><i></i>LIVE</span>
-        <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="profLiveTitle">إنت بتبث دلوقتي</div><div style="font-size:10.5px;font-weight:800;color:#9FD8B4;margin-top:2px">دوس ترجع للبث</div></div>
-        <svg class="ic" style="width:16px;height:16px;stroke:#22D97A;fill:none;stroke-width:2;transform:scaleX(-1)"><use href="#i-chev"/></svg>
+        <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="profLiveTitle">إنت بتبث دلوقتي</div><div style="font-size:10.5px;font-weight:800;color:var(--acc3);margin-top:2px">دوس ترجع للبث</div></div>
+        <svg class="ic" style="width:16px;height:16px;stroke:var(--acc3);fill:none;stroke-width:2;transform:scaleX(-1)"><use href="#i-chev"/></svg>
       </div>
       <div class="card" id="levelCard" style="margin-top:12px;padding:12px 14px"></div>
       <div class="row" style="margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 4px">
@@ -418,7 +418,7 @@
   <!-- ================= ROOM (host) ================= -->
   <section class="scr nopad noscroll" id="s-room">
     <div class="vidwrap"><video id="stageVideo" autoplay playsinline muted></video><audio id="remoteAudio" autoplay playsinline></audio><div id="qChip" class="qchip" style="display:none">تلقائي</div>
-      <div id="vidFallback" style="display:none;position:absolute;inset:0;z-index:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:radial-gradient(120% 80% at 50% 20%,rgba(22,196,100,.16),rgba(8,7,10,.94) 62%)">
+      <div id="vidFallback" style="display:none;position:absolute;inset:0;z-index:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:radial-gradient(120% 80% at 50% 20%,rgba(var(--acc-rgb),.16),rgba(8,7,10,.94) 62%)">
         <div class="avin" id="vfAv" style="width:82px;height:82px;font-size:34px">؟</div>
         <div id="vfName" style="font-size:15px;font-weight:900;margin-top:2px">—</div>
         <div class="sub" id="vfMsg" style="font-size:11.5px;line-height:1.6;max-width:240px">مستني الفيديو يوصل…</div>
@@ -447,8 +447,8 @@
       <div class="pill" style="height:22px;font-size:10.5px;padding:0 9px;border-radius:8px;overflow:hidden" id="roomTitle">بث</div>
       <div class="btn sm" id="promoteBtn" style="height:22px;border-radius:8px;padding:0 10px;font-size:10.5px;gap:5px;display:flex;align-items:center"><svg class="ic" style="width:13px;height:13px"><use href="#i-trend"/></svg>روّج</div>
     </div>
-    <div id="noCamBanner" style="display:none;position:absolute;top:150px;right:14px;left:14px;z-index:9;align-items:center;gap:10px;background:rgba(8,11,17,.86);border:1px solid rgba(22,196,100,.5);border-radius:14px;padding:10px 12px">
-      <svg class="ic" style="width:16px;height:16px;stroke:#22D97A"><use href="#i-monitor"/></svg>
+    <div id="noCamBanner" style="display:none;position:absolute;top:150px;right:14px;left:14px;z-index:9;align-items:center;gap:10px;background:rgba(8,11,17,.86);border:1px solid rgba(var(--acc-rgb),.5);border-radius:14px;padding:10px 12px">
+      <svg class="ic" style="width:16px;height:16px;stroke:var(--acc3)"><use href="#i-monitor"/></svg>
       <div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:900">مفيش كاميرا متاحة</div>
         <div class="sub" style="font-size:10.5px">تقدر تشارك شاشتك وتكمل بث</div></div>
       <div class="btn sm" id="noCamShare" style="height:32px;padding:0 12px;font-size:11px">شارك الشاشة</div>
@@ -514,7 +514,7 @@
         </div>
         <div class="inputbar" style="position:static;height:44px;border-radius:14px;gap:8px;width:100%">
         <input id="watchInput" placeholder="اكتب تعليق…" maxlength="200" style="flex:1;min-width:0;height:26px;line-height:26px;background:none;border:none;outline:none;color:#fff;font-family:inherit;font-size:13px;font-weight:700;padding:0">
-        <div class="send" id="scOpen" style="width:32px;height:32px;border-radius:11px;flex:0 0 auto;background:linear-gradient(135deg,#FFD98A,#22D97A)"><svg style="width:15px;height:15px;stroke:#0A0705;fill:none;stroke-width:2.2"><use href="#i-spark"/></svg></div>
+        <div class="send" id="scOpen" style="width:32px;height:32px;border-radius:11px;flex:0 0 auto;background:linear-gradient(135deg,#FFD98A,var(--acc3))"><svg style="width:15px;height:15px;stroke:#0A0705;fill:none;stroke-width:2.2"><use href="#i-spark"/></svg></div>
         <div class="send" id="watchSend" style="width:32px;height:32px;border-radius:11px;flex:0 0 auto"><svg style="width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.2"><use href="#i-send"/></svg></div>
         </div>
       </div>
@@ -738,7 +738,7 @@
       <div class="sub" id="tournLeft" style="font-size:11px"></div>
     </div>
     <div class="pad" style="margin-top:12px">
-      <div class="card" style="background:linear-gradient(135deg,rgba(22,196,100,.18),rgba(255,198,61,.08));border-color:rgba(22,196,100,.4)">
+      <div class="card" style="background:linear-gradient(135deg,rgba(var(--acc-rgb),.18),rgba(255,198,61,.08));border-color:rgba(var(--acc-rgb),.4)">
         <div class="row between"><div style="font-size:12.5px;font-weight:900">جوائز الأسبوع</div><div class="sub" id="tournPrizes" style="font-size:11px"></div></div>
         <div class="sub" style="margin-top:6px;font-size:11px">الترتيب بيتحسب من كوينز الهدايا والدخول المدفوع والسوبر شات اللي المذيع استلمها في الأسبوع</div>
         <div class="cta" id="tournEnter" style="margin-top:12px;height:44px;font-size:13px">شارك ببثك</div>
