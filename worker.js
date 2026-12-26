@@ -262,7 +262,42 @@ const VODAFONE_NUMBER = '01272150709'; // the site's transfer number, given by t
 
 const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
-const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, verified: !!u.verified });
+const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, verified: !!u.verified, email: u.email || null, emailVerified: !!u.emailVerified });
+
+
+/* ---------- real accounts: email + password ----------
+   Cloudflare Workers has no native scrypt or bcrypt, and a pure-JS one blows the CPU budget of a request.
+   PBKDF2-HMAC-SHA256 at 210k iterations is the platform-native strong KDF (OWASP's current recommendation
+   for PBKDF2), with a 16-byte random salt per account. Nothing is ever stored in clear. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+const PBKDF2_ROUNDS = 210000;
+function pwOk(pw) { return typeof pw === 'string' && pw.length >= 8 && pw.length <= 200; }
+function unb64url(s) { const t = String(s).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0)); }
+async function hashPassword(pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: PBKDF2_ROUNDS, hash: 'SHA-256' }, key, 256);
+  return 'pbkdf2$' + PBKDF2_ROUNDS + '$' + b64url(salt) + '$' + b64url(bits);
+}
+async function checkPassword(pw, stored) {
+  try {
+    const parts = String(stored || '').split('$');
+    if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+    const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: unb64url(parts[2]), iterations: Number(parts[1]) || PBKDF2_ROUNDS, hash: 'SHA-256' }, key, 256);
+    const a = b64url(bits), b = parts[3];
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  } catch { return false; }
+}
+async function newSession(env, u) {
+  const t = uid(24);
+  await env.KV.put('t:' + t, u.id, { expirationTtl: 180 * 24 * 3600 });
+  return t;
+}
+function cleanName(v) { return clean(v, 24).replace(/[<>\/]/g, '').trim(); }
 
 /* LiveKit's free tier meters viewer-minutes. We cannot read their dashboard, so we count what the rooms actually
    served and keep a monthly total — enough to warn the host and to stop new viewers politely before it runs dry. */
@@ -1206,6 +1241,71 @@ async function handleRequest(req, env, ctx) {
     if (p === '/api/usage') return j(await usageGet(env));
 
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
+
+    /* ---- accounts: signup / login / migrate ---- */
+    if (p === '/api/auth/signup' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const name = cleanName(b.name);
+      const email = String(b.email || '').trim().toLowerCase();
+      const pw = String(b.password || '');
+      if (name.length < 2) return j({ error: 'name_required' }, 400);
+      if (!EMAIL_RE.test(email)) return j({ error: 'email_invalid' }, 400);
+      if (!pwOk(pw)) return j({ error: 'password_short' }, 400);
+      if (await env.KV.get('n:' + name.toLowerCase())) return j({ error: 'name_taken' }, 409);
+      if (await env.KV.get('em:' + email)) return j({ error: 'email_taken' }, 409);
+      const nu = { id: uid(), name, email, pw: await hashPassword(pw), emailVerified: false, coins: 0, banned: false, createdAt: Date.now() };
+      await putJson(env, 'u:' + nu.id, nu);
+      await env.KV.put('n:' + name.toLowerCase(), nu.id);
+      await env.KV.put('em:' + email, nu.id);
+      const t = await newSession(env, nu);
+      try { await addXp(env, nu.id, 1); } catch {}
+      return j({ token: t, user: pub(nu), needsEmailVerify: true });
+    }
+
+    if (p === '/api/auth/login' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const who = String(b.login || '').trim();
+      const pw = String(b.password || '');
+      let userId = null;
+      if (who.indexOf('@') > -1) userId = await env.KV.get('em:' + who.toLowerCase());
+      if (!userId) userId = await env.KV.get('n:' + who.toLowerCase());
+      if (!userId) userId = await env.KV.get('n:' + who);
+      const u = userId ? await getJson(env, 'u:' + userId) : null;
+      if (!u) return j({ error: 'no_account' }, 401);
+      if (u.banned) return j({ error: 'banned' }, 403);
+      if (!u.pw) return j({ error: 'legacy_account', name: u.name }, 409);
+      if (!(await checkPassword(pw, u.pw))) return j({ error: 'bad_password' }, 401);
+      const t = await newSession(env, u);
+      return j({ token: t, user: pub(u) });
+    }
+
+    /* an account made before passwords: prove the old PIN once, then attach email + password and keep everything */
+    if (p === '/api/auth/migrate' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const name = cleanName(b.name);
+      const pin = String(b.pin == null ? '' : b.pin).replace(/\D/g, '');
+      const email = String(b.email || '').trim().toLowerCase();
+      const pw = String(b.password || '');
+      let userId = await env.KV.get('n:' + name.toLowerCase());
+      if (!userId) userId = await env.KV.get('n:' + name);
+      const u = userId ? await getJson(env, 'u:' + userId) : null;
+      if (!u) return j({ error: 'no_account' }, 401);
+      if (u.pw) return j({ error: 'already_migrated' }, 409);
+      if (pin.length !== 4) return j({ error: 'pin_required' }, 401);
+      if (u.pin && (await sha256hex(pin + ':' + u.id)) !== u.pin) return j({ error: 'bad_pin' }, 401);
+      if (!EMAIL_RE.test(email)) return j({ error: 'email_invalid' }, 400);
+      if (!pwOk(pw)) return j({ error: 'password_short' }, 400);
+      const other = await env.KV.get('em:' + email);
+      if (other && other !== u.id) return j({ error: 'email_taken' }, 409);
+      u.email = email;
+      u.pw = await hashPassword(pw);
+      u.emailVerified = false;
+      delete u.pin;
+      await putJson(env, 'u:' + u.id, u);
+      await env.KV.put('em:' + email, u.id);
+      const t = await newSession(env, u);
+      return j({ token: t, user: pub(u), migrated: true });
+    }
 
     if (p === '/api/login' && req.method === 'POST') {
       const b = await req.json().catch(()=>({}));

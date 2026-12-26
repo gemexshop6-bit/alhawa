@@ -39,23 +39,40 @@
       <div style="margin-top:7px;font-size:12.5px;font-weight:800;color:#C6B6A9">بث مباشر · شات · هدايا</div>
     </div>
 
-    <div style="position:relative;z-index:2;padding:30px 22px 0">
-      <div class="h2" style="font-size:19px">ادخل باسمك وابدأ</div>
-      <div class="sub" style="margin-top:5px">اسمك بيخصك لوحدك، وPIN ٤ أرقام بيفضل معاك على الجهاز.</div>
+    <div style="position:relative;z-index:2;padding:24px 22px 0">
+      <div class="h2" style="font-size:19px" id="authTitle">ادخل على حسابك</div>
+      <div class="sub" style="margin-top:5px" id="authSub">اسمك أو إيميلك، وكلمة السر.</div>
 
-      <div class="field" style="margin-top:15px">
+      <div class="row" style="gap:8px;margin-top:14px">
+        <button class="chip on" id="tabLogin" style="flex:1;height:38px;justify-content:center">دخول</button>
+        <button class="chip" id="tabSignup" style="flex:1;height:38px;justify-content:center">حساب جديد</button>
+      </div>
+
+      <div class="field" style="margin-top:14px">
         <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-user"/></svg>
-        <input id="nameInput" placeholder="اسمك" autocomplete="off" maxlength="24" style="text-align:right">
+        <input id="nameInput" placeholder="اسمك" autocomplete="username" maxlength="24" style="text-align:right">
+      </div>
+
+      <div class="field" id="emailField" style="margin-top:9px;display:none">
+        <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-globe"/></svg>
+        <input id="emailInput" type="email" placeholder="إيميلك" autocomplete="email" dir="ltr" style="text-align:right">
       </div>
 
       <div class="field" style="margin-top:9px">
-        <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-shield"/></svg>
-        <input id="pinInput" placeholder="PIN ٤ أرقام" inputmode="numeric" autocomplete="off" maxlength="4" style="text-align:right;letter-spacing:2px">
+        <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-lock"/></svg>
+        <input id="pwInput" type="password" placeholder="كلمة السر — ٨ حروف على الأقل" autocomplete="current-password" dir="ltr" style="text-align:right">
       </div>
 
-      <div class="cta" id="loginBtn" style="margin-top:21px;height:50px">يلا ندخل
+      <div class="field" id="pinField" style="margin-top:9px;display:none">
+        <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-shield"/></svg>
+        <input id="pinInput" placeholder="PIN القديم — ٤ أرقام" inputmode="numeric" autocomplete="off" maxlength="4" dir="ltr" style="text-align:right;letter-spacing:2px">
+      </div>
+
+      <div class="cta" id="loginBtn" style="margin-top:18px;height:50px">دخول
         <svg style="width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.4"><use href="#i-chev"/></svg>
       </div>
+
+      <div class="sub" id="authMsg" style="margin-top:10px;font-size:11.5px;line-height:1.7;display:none"></div>
 
       <div style="text-align:center;font-size:11px;font-weight:800;color:#94837A;margin-top:12px;line-height:1.8">
         بالدخول أنت موافق على <span style="color:#D9CBBF">قواعد المجتمع</span> وسياسة الخصوصية
@@ -66,7 +83,7 @@
       <div class="avstack" id="loginAvs" style="display:none"></div>
       <div style="flex:1">
         <div style="font-size:11.5px;font-weight:900" id="loginCardTitle">أول بث على «على الهوا» يكون بثك</div>
-        <div style="font-size:10px;font-weight:800;color:#94837A;margin-top:2px" id="loginCardSub">اسمك وPIN بس — ومفيش أي تجهيز</div>
+        <div style="font-size:10px;font-weight:800;color:#94837A;margin-top:2px" id="loginCardSub">حسابك بإيميلك وكلمة سر — ومفيش أي تجهيز</div>
       </div>
       <div class="live" id="loginLive" style="height:20px;font-size:9.5px;display:none"><i></i>LIVE</div>
     </div>

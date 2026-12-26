@@ -160,24 +160,70 @@ function show(name, opts = {}) {
 $$('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go, { back: true }));
 $$('[data-back]').forEach(b => b.onclick = () => show(backTarget || 'home'));
 
-/* ---------- auth ---------- */
+/* ---------- auth: email + password, with a one-time migration for accounts made before passwords ---------- */
+let authMode = 'login';      // login | signup | migrate
+function authPaint() {
+  const login = authMode === 'login', signup = authMode === 'signup', mig = authMode === 'migrate';
+  $('#tabLogin').classList.toggle('on', login);
+  $('#tabSignup').classList.toggle('on', signup);
+  $('#emailField').style.display = (signup || mig) ? '' : 'none';
+  $('#pinField').style.display = mig ? '' : 'none';
+  $('#authTitle').textContent = mig ? 'حوّل حسابك' : (signup ? 'اعمل حساب جديد' : 'ادخل على حسابك');
+  $('#authSub').textContent = mig
+    ? 'حسابك قديم ومحفوظ بكل حاجاته. دخّل الـPIN مرة أخيرة وحط إيميل وكلمة سر، وبياناتك وأرصدتك زي ما هي.'
+    : (signup ? 'الاسم بيظهر للناس، والإيميل بيخصك إنت بس.' : 'اسمك أو إيميلك، وكلمة السر.');
+  $('#loginBtn').firstChild.textContent = mig ? 'حوّل الحساب' : (signup ? 'اعمل الحساب' : 'دخول');
+  const m = $('#authMsg'); if (m) m.style.display = 'none';
+}
+function authSay(msg, bad) {
+  const m = $('#authMsg'); if (!m) return;
+  m.style.display = ''; m.textContent = msg; m.style.color = bad ? '#FF9AAE' : '#B9C9EA';
+}
+$('#tabLogin').onclick = () => { authMode = 'login'; authPaint(); };
+$('#tabSignup').onclick = () => { authMode = 'signup'; authPaint(); };
+
+const AUTH_ERRORS = {
+  name_required: 'اكتب اسم من حرفين على الأقل',
+  name_taken: 'الاسم ده محجوز — جرّب اسم تاني',
+  email_invalid: 'الإيميل مش مظبوط',
+  email_taken: 'الإيميل ده عليه حساب بالفعل — سجّل دخول بيه',
+  password_short: 'كلمة السر لازم ٨ حروف أو أكتر',
+  bad_password: 'كلمة السر غلط',
+  no_account: 'مفيش حساب بالاسم أو الإيميل ده',
+  pin_required: 'اكتب الـPIN القديم ٤ أرقام',
+  bad_pin: 'الـPIN مش مظبوط',
+  banned: 'الحساب محظور',
+  already_migrated: 'الحساب ده بقى بباسورد خلاص — سجّل دخول بيه'
+};
 async function login() {
   const name = $('#nameInput').value.trim();
+  const email = (($('#emailInput') && $('#emailInput').value) || '').trim();
+  const pw = (($('#pwInput') && $('#pwInput').value) || '');
   const pin = (($('#pinInput') && $('#pinInput').value) || '').replace(/\D/g, '');
-  if (name.length < 2) return toast('اكتب اسمك الأول');
-  if (pin.length !== 4) return toast('الـPIN لازم ٤ أرقام');
+  if (name.length < 2) return authSay('اكتب اسمك الأول', true);
+  if (authMode !== 'login' && !email) return authSay('اكتب إيميلك', true);
+  if (pw.length < 8) return authSay('كلمة السر لازم ٨ حروف أو أكتر', true);
+  const btn = $('#loginBtn'); btn.style.pointerEvents = 'none';
   try {
-    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ name, pin }) });
-    session = d; localStorage.setItem('alhawa', JSON.stringify(d));
+    const path = authMode === 'signup' ? '/api/auth/signup' : (authMode === 'migrate' ? '/api/auth/migrate' : '/api/auth/login');
+    const body = authMode === 'signup' ? { name, email, password: pw }
+      : authMode === 'migrate' ? { name, pin, email, password: pw }
+      : { login: name, password: pw };
+    const d = await api(path, { method: 'POST', body: JSON.stringify(body) });
+    session = { token: d.token, user: d.user };
+    localStorage.setItem('alhawa', JSON.stringify(session));
+    if ($('#pwInput')) $('#pwInput').value = '';
+    if ($('#pinInput')) $('#pinInput').value = '';
     paintUser(); show('home');
+    if (d.migrated) toast('حسابك اتحوّل — بياناتك كلها زي ما هي');
+    else if (authMode === 'signup') toast('أهلاً بيك في على الهوا');
   } catch (e) {
-    const m = e.message;
-    if (m === 'banned') return toast('الحساب محظور');
-    if (m === 'bad_pin') return toast('الاسم ده مستخدم بالفعل — الـPIN غلط، أو اختار اسم تاني');
-    if (m === 'pin_required') return toast('اكتب PIN ٤ أرقام');
-    toast('حصل خطأ، جرّب تاني');
-  }
+    const m = e.message || '';
+    if (m === 'legacy_account') { authMode = 'migrate'; authPaint(); return authSay('الحساب ده قديم — دخّل الـPIN بتاعك وحط إيميل وكلمة سر عشان تكمّل', false); }
+    authSay(AUTH_ERRORS[m] || 'حصل خطأ، جرّب تاني', true);
+  } finally { btn.style.pointerEvents = ''; }
 }
+authPaint();
 $('#loginBtn').onclick = login;
 /* the card at the bottom of the login screen follows the real live state, never a fake LIVE badge */
 async function paintLoginCard() {
@@ -219,6 +265,7 @@ if ($('#saveName')) $('#saveName').onclick = async () => {
 };
 
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+['#pwInput', '#emailInput', '#pinInput'].forEach(sel => { const el = $(sel); if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') login(); }); });
 
 function paintUser() {
   const u = session?.user; if (!u) return;
