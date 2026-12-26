@@ -624,7 +624,7 @@ async function loadExplore() {
     bindNetRetry('netRetryExplore', loadExplore);
     return;
   }
-  $('#exploreGrid').innerHTML = rooms.length ? rooms.map(roomCard).join('')
+  $('#exploreGrid').innerHTML = rooms.length ? rooms.map(liveCard3).join('')
     : emptyBox('i-compass', q ? 'مفيش نتايج لـ «' + esc(q) + '»' : 'مفيش بث في الأقسام دي', q ? 'جرب اسم تاني أو قسم مختلف' : 'لسه محدش بث هنا — تقدر تبدأ انت');
   $$('#exploreGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
 }

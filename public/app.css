@@ -580,3 +580,12 @@ input,.field input{min-height:24px}
 .qw button{flex:0 0 auto;height:29px;padding:0 13px;border-radius:10px;font-family:inherit;font-size:11.5px;font-weight:900;
   color:#D6E2D9;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07)}
 .qw button:active{background:rgba(22,196,100,.22);border-color:rgba(34,217,122,.45);color:#EAFBF0}
+
+/* explore in the same language as home */
+#exploreGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 4px}
+#exploreGrid .live3{width:100%}
+#catGrid{display:flex!important;flex-wrap:wrap;gap:8px}
+#catGrid .vcard{padding:0!important;background:none!important;border:0!important;width:auto!important}
+#catGrid .vcard > div:first-child{display:none}
+#catGrid .vcard > div:last-child{margin:0!important;font-size:12px!important;font-weight:900;color:#C8D3CB;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 14px}
