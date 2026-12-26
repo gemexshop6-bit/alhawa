@@ -654,25 +654,44 @@ async function refreshNotifDot() {
   if (!el || !session) return;
   try {
     const d = await api('/api/notifications');
-    el.style.display = d.unread ? 'block' : 'none';
+    const n = Number(d.unread) || 0;
+    if (n > 0) { el.textContent = n > 9 ? '٩+' : String(n); el.style.display = 'grid'; }
+    else { el.style.display = 'none'; }
   } catch { /* keep the current state */ }
 }
+
+let notifAll = [], notifFilter = 'all';
+function paintNotif() {
+  const list = notifFilter === 'all' ? notifAll : notifAll.filter(n => (notifFilter === 'gift' ? n.type === 'freegift' : n.type !== 'freegift'));
+  if (!list.length) {
+    $('#notifList').innerHTML = emptyBox('i-bell', notifFilter === 'gift' ? 'مفيش إشعارات هدايا' : notifFilter === 'live' ? 'مفيش متابعات بدأت بث لسه' : 'مفيش إشعارات لسه', 'تابع مذيع وهتعرف أول ما يبدأ بث');
+    return;
+  }
+  $('#notifList').innerHTML = list.map(n => `<div class="nitem" data-room="${n.roomId || ''}">
+    <div class="avwrap">${avin(n.hostName || '؟', 40)}</div>
+    <div class="body"><div class="l1">${n.type === 'freegift' ? esc(n.title || 'هديتك المجانية جاهزة') : `<b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}`}</div>
+    <div class="l2">${fmtTime(n.at)}</div></div>
+    ${n.read ? '' : '<div class="unread" style="position:relative;top:0;left:0"></div>'}</div>`).join('');
+  $$('#notifList [data-room]').forEach(el => el.onclick = () => { if (el.dataset.room) enterRoom(el.dataset.room, false); });
+}
+if ($('#notifTabs')) $$('#notifTabs .utab').forEach(t => t.onclick = () => {
+  $$('#notifTabs .utab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  notifFilter = t.dataset.nt || 'all';
+  paintNotif();
+});
 
 async function loadNotif() {
   try {
     const d = await api('/api/notifications');
+    notifAll = d.notifications || [];
     if (!d.notifications.length) {
       $('#notifList').innerHTML = emptyBox('i-bell', 'مفيش إشعارات لسه', 'تابع مذيع وهتعرف أول ما يبدأ بث');
       return;
     }
-    $('#notifList').innerHTML = d.notifications.map(n => `<div class="nitem" data-room="${n.roomId || ''}">
-      <div class="avwrap">${avin(n.hostName || '؟', 40)}</div>
-      <div class="body"><div class="l1">${n.type === 'freegift' ? esc(n.title || 'هديتك المجانية جاهزة') : `<b>${esc(n.hostName)}</b> بدأ بث${n.title ? ': ' + esc(n.title) : ''}`}</div>
-      <div class="l2">${fmtTime(n.at)}</div></div>
-      ${n.read ? '' : '<div class="unread" style="position:relative;top:0;left:0"></div>'}</div>`).join('');
-    $$('#notifList [data-room]').forEach(el => el.onclick = () => { if (el.dataset.room) enterRoom(el.dataset.room, false); });
+    paintNotif();
     api('/api/notifications', { method: 'POST', body: '{}' }).catch(() => {});
-    if ($('#bellDot')) $('#bellDot').style.display = d.unread ? 'block' : 'none';
+    if ($('#bellDot')) { const n = Number(d.unread) || 0; if (n > 0) { $('#bellDot').textContent = n > 9 ? '٩+' : String(n); $('#bellDot').style.display = 'grid'; } else $('#bellDot').style.display = 'none'; }
   } catch {
     $('#notifList').innerHTML = netErrHtml('netRetryNotif', 'مش قادر أجيب الإشعارات. اتأكد من النت وجرّب تاني.');
     bindNetRetry('netRetryNotif', loadNotif);

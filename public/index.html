@@ -148,12 +148,12 @@
 
   <!-- ================= NOTIFICATIONS ================= -->
   <section class="scr" id="s-notif">
-    <div class="between pad" style="margin-top:8px">
+    <div class="between pad apptop">
       <div class="row gap10"><div class="iconbtn" data-go="home" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
       <div class="h1" style="font-size:21px">الإشعارات</div></div>
       <div class="iconbtn" data-go="settings" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-gear"/></svg></div>
     </div>
-    <div class="utabs" style="margin-top:14px"><div class="utab on">الكل</div><div class="utab">الهدايا</div><div class="utab">المتابعات</div></div>
+    <div class="utabs" id="notifTabs" style="margin-top:14px"><div class="utab on" data-nt="all">الكل</div><div class="utab" data-nt="gift">الهدايا</div><div class="utab" data-nt="live">المتابعات</div></div>
     <div class="pad" style="margin-top:12px" id="notifList"></div>
     <div class="nav">
       <button class="tab on" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
@@ -268,7 +268,7 @@
 
   <!-- ================= WALLET ================= -->
   <section class="scr" id="s-wallet">
-    <div class="between pad" style="margin-top:8px">
+    <div class="between pad apptop">
       <div class="row gap10"><div class="iconbtn" data-back="1" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
       <div class="h1" style="font-size:22px">المحفظة</div></div>
       <div class="iconbtn" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-help"/></svg></div>
@@ -761,7 +761,7 @@
 
   <!-- ================= EARNINGS ================= -->
   <section class="scr" id="s-earnings">
-    <div class="between pad" style="margin-top:8px">
+    <div class="between pad apptop">
       <div class="row gap10"><div class="iconbtn" data-back="1" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
       <div class="h1" style="font-size:21px">أرباحي</div></div>
       <div style="width:36px"></div>
