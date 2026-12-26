@@ -256,6 +256,16 @@ function roomCard2(r) {
     <div class="h">${esc(r.hostName)} · ${esc(r.category || 'دردشة')}</div>
   </button>`;
 }
+
+function recentRow2(r) {
+  const t = thumbUrl(r);
+  return `<button class="h2-recent" data-recent="${r.id}">
+    <div class="rshot">${t ? `<img src="${t}" alt="" loading="lazy">` : `<div class="ph">${esc((r.hostName || '؟').trim().charAt(0))}</div>`}</div>
+    <div class="rtxt"><div class="t">${esc(r.title)}</div><div class="h">${esc(r.hostName)} · بث خلص</div></div>
+    <svg class="ic" style="width:16px;height:16px;stroke:#6B5D53;fill:none;stroke-width:2"><use href="#i-back"/></svg>
+  </button>`;
+}
+
 function catCards2() {
   return CATS.map(([ic, n]) => `<button class="h2-cat" data-cat="${esc(n)}">
     <div class="ic-wrap"><svg class="ic"><use href="#${ic}"/></svg></div><span>${esc(n)}</span></button>`).join('');
@@ -389,7 +399,7 @@ function renderRooms(rooms, recent) {
   if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = (rooms || []).length > 1 ? 'flex' : 'none';
   const live = rooms || [];
   paintSection('#suggestHead', '#suggestGrid', suggestRooms(live.slice(1)), roomCard2);
-  paintSection('#recentHead', '#recentGrid', recent || [], recentCard);
+  paintSection('#recentHead', '#recentGrid', recent || [], recentRow2);
   $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
   $$('#suggestGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   if (!live.length) {

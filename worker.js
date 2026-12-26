@@ -337,14 +337,14 @@ async function roomList(env) {
     const endedAt = r.endedAt || (r.ended ? r.lastSeen : 0) || 0;
     if (!r.ended && fresh) {
       keep.push(ids[i]);
-      live.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, coins: r.coins || 0, promoUntil: (r.promoUntil && r.promoUntil > now) ? r.promoUntil : 0 });
+      live.push({ id: r.id, title: r.title, hostId: r.hostId, hostName: r.hostName, viewers: testV !== null ? testV : (r.viewers || 0), category: r.category, mode: r.mode || 'camera', likes: r.likes || 0, entryPrice: r.entryPrice || 0, coins: r.coins || 0, thumbAt: r.thumbAt || 0, promoUntil: (r.promoUntil && r.promoUntil > now) ? r.promoUntil : 0 });
       return;
     }
     /* a stream that ended (or went quiet) in the last day stays on the home page as a recent one */
     const when = endedAt || r.lastSeen || r.createdAt || 0;
     if (now - when < RECENT_MS) {
       keep.push(ids[i]);
-      recent.push({ id: r.id, title: r.title, hostName: r.hostName, hostId: r.hostId, category: r.category, viewers: r.peakViewers || r.viewers || 0, coins: r.coins || 0, endedAt: when });
+      recent.push({ id: r.id, title: r.title, hostName: r.hostName, hostId: r.hostId, category: r.category, viewers: r.peakViewers || r.viewers || 0, coins: r.coins || 0, thumbAt: r.thumbAt || 0, endedAt: when });
     }
   });
   /* prune the index so rooms that are older than a day stop costing a read on every home load */
