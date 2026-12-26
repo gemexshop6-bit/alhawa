@@ -1235,6 +1235,28 @@ async function handleRequest(req, env, ctx) {
       return j({ ok: true, viewers: r.viewers });
     }
 
+    /* the host sends a still from its own camera every few seconds: the home page shows the real stream, not a coloured block */
+    const thm = p.match(/^\/api\/rooms\/([a-z0-9]+)\/thumb$/);
+    if (thm) {
+      const room = await getJson(env, 'r:' + thm[1]);
+      if (!room) return j({ error: 'not_found' }, 404);
+      if (req.method === 'GET') {
+        const raw = await env.KV.get('th:' + thm[1]);
+        if (!raw) return new Response('', { status: 404 });
+        const bin = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+        return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=20' } });
+      }
+      const u = await currentUser(env, req);
+      if (!u || u.id !== room.hostId) return j({ error: 'forbidden' }, 403);
+      const b = await req.json().catch(() => ({}));
+      const data = String(b.data || '');
+      if (!data.startsWith('data:image/jpeg;base64,') || data.length > 140000) return j({ error: 'bad_image' }, 400);
+      await env.KV.put('th:' + room.id, data.slice(23));
+      room.thumbAt = Date.now();
+      await putJson(env, 'r:' + room.id, room);
+      return j({ ok: true });
+    }
+
     if (p === '/api/rooms' && req.method === 'POST') {
       const u = await currentUser(env, req); if (!u) return j({ error:'unauthorized' }, 401);
       const b = await req.json().catch(()=>({}));

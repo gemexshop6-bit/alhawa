@@ -73,58 +73,49 @@
 
   <!-- ================= HOME ================= -->
   <section class="scr" id="s-home">
-
-    <div class="between pad" style="margin-top:4px">
-      <div class="brand">
-        <div class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v9.5"/><circle cx="12" cy="17" r="3.2"/><path d="M6.6 7.6a7.6 7.6 0 0 0 0 8.8M17.4 7.6a7.6 7.6 0 0 1 0 8.8"/></svg></div>
-        <div><div class="bname">على <span>الهوا</span></div><div class="btag">بث مباشر · لايف</div></div>
+    <div class="h2-top">
+      <div class="h2-brand">
+        <div class="h2-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v9"/><circle cx="12" cy="17" r="2.8"/><path d="M6.8 8.2a7.2 7.2 0 0 0 0 7.6M17.2 8.2a7.2 7.2 0 0 1 0 7.6"/></svg></div>
+        <div class="h2-name">على الهوا</div>
       </div>
-      <div class="row" style="gap:9px">
-        <div class="pill" id="coinPill" style="height:38px;border-radius:13px;background:rgba(255,198,61,.12);border-color:rgba(255,198,61,.32);color:#FFDC85;gap:5px">
-          <svg style="width:15px;height:15px;stroke:#FFDC85;fill:none;stroke-width:2"><use href="#i-coin"/></svg><b id="coinCount">0</b>
-        </div>
-        <div class="iconbtn" id="searchBtn"><svg class="ic" style="width:20px;height:20px"><use href="#i-search"/></svg></div>
-        <div class="iconbtn" id="bellBtn"><svg class="ic" style="width:20px;height:20px"><use href="#i-bell"/></svg><i class="dot" id="bellDot" style="display:none"></i></div>
+      <div class="h2-acts">
+        <button class="h2-icon" id="searchBtn" aria-label="بحث"><svg class="ic"><use href="#i-search"/></svg></button>
+        <button class="h2-icon" id="bellBtn" aria-label="إشعارات"><svg class="ic"><use href="#i-bell"/></svg><i class="dot" id="bellDot" style="display:none"></i></button>
+        <button class="h2-coin" id="coinPill" aria-label="رصيدك"><svg class="ic"><use href="#i-coin"/></svg><b id="coinCount">0</b></button>
       </div>
     </div>
 
-    <div class="pad" id="battleInviteBox" style="display:none;margin-top:10px"></div>
-    <div class="chips" style="margin-top:11px" id="homeChips">
-      <div class="chip on" data-cat="الكل">الكل</div><div class="chip" data-cat="ألعاب">ألعاب</div>
-      <div class="chip" data-cat="موسيقى">موسيقى</div><div class="chip" data-cat="دردشة">دردشة</div>
-      <div class="chip" data-cat="طبخ">طبخ</div>
+    <h1 class="h2-title">شوف اللي بيحصل<br>دلوقتي على الهوا</h1>
+    <p class="h2-sub">بث مباشر من ناس زيك — اتفرج، اتكلم، وابعت هدية</p>
+
+    <div class="h2-chips" id="homeChips">
+      <div class="h2-chip on" data-cat="الكل">الكل</div><div class="h2-chip" data-cat="ألعاب">ألعاب</div>
+      <div class="h2-chip" data-cat="موسيقى">موسيقى</div><div class="h2-chip" data-cat="دردشة">دردشة</div>
+      <div class="h2-chip" data-cat="طبخ">طبخ</div><div class="h2-chip" data-cat="رياضة">رياضة</div>
+      <div class="h2-chip" data-cat="ترفيه">ترفيه</div>
     </div>
 
-    <div class="pad" style="margin-top:12px" id="heroWrap"></div>
+    <div id="battleInviteBox" style="display:none"></div>
+    <div id="heroWrap" class="h2-hero"></div>
 
-    <div class="secthead" style="margin-top:14px;display:none" id="mostWatchedHead">
-      <div class="h2">الأكثر مشاهدة الآن</div>
-      <div class="more gradtext" id="seeAll">الكل</div>
-    </div>
+    <div class="h2-sec" id="mostWatchedHead" style="display:none"><h2>بثوث شغالة</h2><button class="h2-more" id="seeAll">الكل</button></div>
+    <div class="h2-grid" id="roomsGrid"></div>
 
-    <div class="pad"><div class="grid" id="roomsGrid"></div></div>
+    <div class="h2-sec" id="suggestHead" style="display:none"><h2>مقترح ليك</h2></div>
+    <div class="h2-grid" id="suggestGrid"></div>
 
-    <div class="secthead" style="margin-top:16px;display:none" id="suggestHead">
-      <div class="h2">مقترح ليك</div>
-      <div class="more" style="color:var(--dim2)">على حسب اللي اتفرجت عليه</div>
-    </div>
-    <div class="pad"><div class="grid" id="suggestGrid"></div></div>
+    <div class="h2-sec" id="recentHead" style="display:none"><h2>خلصوا قريب</h2></div>
+    <div class="h2-grid" id="recentGrid"></div>
 
-    <div class="secthead" style="margin-top:16px;display:none" id="recentHead">
-      <div class="h2">بثوث خلصت قريب</div>
-      <div class="more" style="color:var(--dim2)">آخر 24 ساعة</div>
-    </div>
-    <div class="pad"><div class="grid" id="recentGrid"></div></div>
+    <div class="h2-sec"><h2>الأقسام</h2></div>
+    <div class="h2-cats" id="homeCats"></div>
 
-    <div class="secthead" style="margin-top:16px"><div class="h3">الأقسام</div></div>
-    <div class="pad"><div class="grid" id="homeCats"></div></div>
-
-    <div class="nav">
-      <button class="tab on" data-go="home"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</button>
-      <button class="tab" data-go="explore"><svg class="ic"><use href="#i-compass"/></svg>استكشف</button>
-      <button class="fab" id="fabGo"><svg><use href="#i-cam"/></svg></button>
-      <button class="tab" data-go="wallet"><svg class="ic"><use href="#i-gift"/></svg>الهدايا</button>
-      <button class="tab" data-go="profile"><svg class="ic"><use href="#i-user"/></svg>حسابي</button>
+    <div class="nav h2-nav">
+      <button class="tab on" data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>الرئيسية</span></button>
+      <button class="tab" data-go="explore"><svg class="ic"><use href="#i-compass"/></svg><span>استكشف</span></button>
+      <button class="fab" id="fabGo" aria-label="ابدأ بث"><svg><use href="#i-cam"/></svg></button>
+      <button class="tab" data-go="wallet"><svg class="ic"><use href="#i-gift"/></svg><span>الهدايا</span></button>
+      <button class="tab" data-go="profile"><svg class="ic"><use href="#i-user"/></svg><span>حسابي</span></button>
     </div>
   </section>
 

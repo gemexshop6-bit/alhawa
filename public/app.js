@@ -220,6 +220,53 @@ function posterArt(r, size, markSize) {
     <div class="poster-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${esc((r.hostName || '؟').trim().charAt(0))}</div>`;
 }
 
+
+/* ---------- home v2: real stream stills, big type, no boxes ---------- */
+function thumbUrl(r) { return r && r.thumbAt ? ('/api/rooms/' + r.id + '/thumb?v=' + r.thumbAt) : ''; }
+function shotHTML(r) {
+  const t = thumbUrl(r);
+  return `<div class="shot">`
+    + (t ? `<img src="${t}" alt="" loading="lazy" decoding="async">` : '')
+    + `<div class="ph" style="${t ? 'display:none' : ''}">${esc((r.hostName || '؟').trim().charAt(0))}</div>`
+    + `<span class="h2-live"><i></i>LIVE</span>`
+    + `<span class="h2-eyes"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>`
+    + `</div>`;
+}
+function heroCard2(r) {
+  const t = thumbUrl(r);
+  return `<button class="hero2" data-room="${r.id}">
+    <div class="shot" style="aspect-ratio:16/10">
+      ${t ? `<img src="${t}" alt="" loading="eager" decoding="async">` : ''}
+      <div class="ph" style="${t ? 'display:none' : ''}">${esc((r.hostName || '؟').trim().charAt(0))}</div>
+      <div class="grad"></div>
+      <span class="h2-live"><i></i>LIVE</span>
+      <span class="h2-eyes"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>
+      <div class="meta">
+        <div class="eyebrow">${esc(r.category || 'دردشة')}</div>
+        <div class="t">${esc(r.title)}</div>
+        <div class="h">${esc(r.hostName)} · بث مباشر</div>
+      </div>
+    </div>
+  </button>`;
+}
+function roomCard2(r) {
+  return `<button class="h2-card" data-room="${r.id}">
+    ${shotHTML(r)}
+    <div class="t">${esc(r.title)}</div>
+    <div class="h">${esc(r.hostName)} · ${esc(r.category || 'دردشة')}</div>
+  </button>`;
+}
+function catCards2() {
+  return CATS.map(([ic, n]) => `<button class="h2-cat" data-cat="${esc(n)}">
+    <div class="ic-wrap"><svg class="ic"><use href="#${ic}"/></svg></div><span>${esc(n)}</span></button>`).join('');
+}
+function homeEmpty() {
+  return `<div class="h2-empty">
+    <div class="e1">مفيش بث شغال دلوقتي</div>
+    <div class="e2">كن أول واحد يفتح بث — دوس الزرار وابدأ في ثانية</div>
+    <button class="cta2" data-go="golive">ابدأ بثك</button></div>`;
+}
+
 function roomCard(r) {
   const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#FFB320);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
   const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
@@ -338,28 +385,28 @@ function paintSection(headSel, gridSel, items, htmlFn) {
 function renderRooms(rooms, recent) {
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if (!hero || !grid) return;
-  if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
+  if ($('#homeCats')) { $('#homeCats').innerHTML = catCards2(); $$('#homeCats .h2-cat').forEach(el => el.onclick = () => { const c = Array.from(document.querySelectorAll('#homeChips .h2-chip')).find(x => x.dataset.cat === el.dataset.cat); if (c) c.click(); else toast('القسم ده لسه فاضي'); }); }
   if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = (rooms || []).length > 1 ? 'flex' : 'none';
   const live = rooms || [];
-  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live.slice(1)), roomCard);
+  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live.slice(1)), roomCard2);
   paintSection('#recentHead', '#recentGrid', recent || [], recentCard);
   $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
   $$('#suggestGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   if (!live.length) {
-    hero.innerHTML = emptyBox('i-cam', 'مفيش بث شغال دلوقتي', 'ابدأ انت الأول وخلّي الناس يشوفك', 'ابدأ بثك الأول');
+    hero.innerHTML = homeEmpty();
     grid.innerHTML = '';
     bindGo(hero);
     return;
   }
-  hero.innerHTML = heroCard(live[0]);
-  grid.innerHTML = live.slice(1).map(roomCard).join('') || '';
+  hero.innerHTML = heroCard2(live[0]);
+  grid.innerHTML = live.slice(1).map(roomCard2).join('') || '';
   $$('#roomsGrid [data-room], #heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(live[0].id, false);
   /* warm the player while the user is still browsing, so tapping a stream starts it at once */
   if (live.length) { const warm = () => prefetchLiveKit(); if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 1500); }
 }
 
-const HOME_SKELETON = '<div class="sk skhero"></div><div class="skgrid"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+const HOME_SKELETON = '<div class="h2-sk" style="aspect-ratio:16/10;margin:0 20px"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:16px 20px 0"><div class="h2-sk" style="aspect-ratio:4/5"></div><div class="h2-sk" style="aspect-ratio:4/5"></div></div>';
 
 async function loadRooms() {
   let rooms = [];
@@ -425,7 +472,7 @@ function cacheRooms(list) { (list || []).forEach(r => { if (r && r.id) roomCache
 
 async function loadExplore() {
   $('#catGrid').innerHTML = catCards();
-  if ($('#homeCats')) $('#homeCats').innerHTML = catCards();
+  if ($('#homeCats')) $('#homeCats').innerHTML = catCards2();
   $$('#catGrid .vcard').forEach((el, i) => {
     el.style.cursor = 'pointer';
     if (CATS[i][1] === exploreCat) el.style.outline = '1px solid #FF5C00';
@@ -471,8 +518,8 @@ function bindSearch() {
   if ($('#exploreAll')) $('#exploreAll').onclick = () => { exploreCat = 'الكل'; inp.value = ''; if ($('#searchClear')) $('#searchClear').style.display = 'none'; loadExplore(); };
   if ($('#exploreSearch')) $('#exploreSearch').onclick = () => { show('explore'); loadExplore(); inp.focus(); };
   if ($('#searchBtn')) $('#searchBtn').onclick = () => { show('explore'); loadExplore(); inp.focus(); };
-  $$('#homeChips .chip').forEach(c => c.onclick = () => {
-    $$('#homeChips .chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
+  $$('#homeChips .h2-chip').forEach(c => c.onclick = () => {
+    $$('#homeChips .h2-chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
     exploreCat = c.dataset.cat || 'الكل';
     show('explore'); loadExplore();
   });
@@ -793,6 +840,28 @@ function showTapToPlay() {
   el.onclick = () => { const v = $('#stageVideo'); if (v) { v.muted = true; v.play().catch(() => {}); } el.remove(); };
   room.appendChild(el);
   mark('tap-to-play');
+}
+
+/* the host posts a still from its own picture every 20s, so the home page can show the real stream */
+let thumbTimer = null, thumbBusy = false;
+function startThumbLoop() {
+  if (thumbTimer) clearInterval(thumbTimer);
+  const shoot = async () => {
+    if (!isHost || !roomId || document.hidden || thumbBusy) return;
+    const v = $('#stageVideo');
+    if (!v || !v.videoWidth) return;
+    thumbBusy = true;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 320; c.height = Math.round(320 * (v.videoHeight / v.videoWidth)) || 180;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.55);
+      if (data.length < 130000) await api('/api/rooms/' + roomId + '/thumb', { method: 'POST', body: JSON.stringify({ data }) });
+    } catch {}
+    thumbBusy = false;
+  };
+  setTimeout(shoot, 2500);
+  thumbTimer = setInterval(shoot, 20000);
 }
 
 function attachTrack(track) {
@@ -1766,6 +1835,7 @@ async function enterRoom(id, host) {
 
   const liveOk = await connectLive(id, host, tokenP);
   if (liveOk) startHeartbeat();
+  if (host && liveOk) startThumbLoop();
   if (host) {
     if (hostStatsTimer) clearInterval(hostStatsTimer);
     hostStatsTimer = setInterval(async () => {
