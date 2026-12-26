@@ -1218,7 +1218,7 @@ async function startCameraMode(id) {
   if (state) state.textContent = 'بنوصّل الكاميرا بالبث…';
   try {
     const tok = await api('/api/token?room=' + id + '&cam=1');
-    const LK = lkModule || (await modP);
+    const LK = lkModule || (await prefetchLiveKit());
     if (!LK) throw new Error('no_player');
     try { await camRoom?.disconnect(); } catch {}
     camRoom = new LK.Room({ adaptiveStream: false, dynacast: false, videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution }, publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] } });
@@ -2365,7 +2365,7 @@ async function connectLive(id, host, tokenP) {
     if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return false; }
     if (!tok || !tok.token) { toast('مش قادر أفتح البث — جرّب تاني'); return false; }
     const { token, url } = tok;
-    const LK = lkModule || (await modP);
+    const LK = lkModule || (await prefetchLiveKit());
     if (!LK) { toast('مش قادر أحمّل المشغل — جرّب تاني'); return false; }
     try { await lk?.disconnect(); } catch {}
     /* adaptiveStream + dynacast: each viewer gets the layer their connection can carry, and unused layers stop */
