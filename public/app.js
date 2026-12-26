@@ -322,6 +322,16 @@ function roomCard2(r) {
   </button>`;
 }
 
+function liveRow(r) {
+  const t = thumbUrl(r);
+  return `<button class="h2-recent" data-room="${r.id}">
+    <div class="rshot">${t ? `<img src="${t}" alt="" loading="lazy">` : phHTML(r)}<span class="rlive"><i></i>LIVE</span></div>
+    <div class="rtxt"><div class="t">${esc(r.title)}</div>
+      <div class="h">${esc(r.hostName)} · ${r.viewers || 0} بيتفرج</div></div>
+    <svg class="ic" style="width:16px;height:16px;stroke:#6B5D53;fill:none;stroke-width:2;transform:scaleX(-1)"><use href="#i-back"/></svg>
+  </button>`;
+}
+
 function recentRow2(r) {
   const t = thumbUrl(r);
   return `<button class="h2-recent" data-recent="${r.id}">
@@ -511,8 +521,19 @@ function renderRooms(rooms, recent) {
   homeLive = rooms || []; homeRecent = recent || [];
   if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = 'none';
   paintSection('#suggestHead', '#suggestGrid', [], roomCard2);
-  paintSection('#recentHead', '#recentGrid', homeRecent, recentRow2);
-  $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
+  /* «مقترح لك» leads with what is live right now; ended streams come after it, capped */
+  const head = $('#recentHead'), box = $('#recentGrid');
+  if (head && box) {
+    const liveList = (rooms || []).slice(0, 6);
+    const ended = (homeRecent || []).slice(0, 3);
+    if (!liveList.length && !ended.length) { head.style.display = 'none'; box.innerHTML = ''; }
+    else {
+      head.style.display = 'flex';
+      box.innerHTML = liveList.map(liveRow).join('') + ended.map(recentRow2).join('');
+      $$('#recentGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+      $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
+    }
+  }
   const live = feedRooms();
   if (!live.length) {
     hero.innerHTML = homeFeed === 'following' ? followEmpty() : homeEmpty();
