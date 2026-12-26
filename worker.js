@@ -2286,7 +2286,7 @@ export default {
       const msg = String((e && e.message) || e);
       const quota = /KV put\(\) limit exceeded|limit exceeded for the day|daily limit/i.test(msg);
       if (!quota) { try { await logError(env, 'server', msg, { path: new URL(req.url).pathname }); } catch {} }
-      return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error' }), {
+      return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error', detail: new URL(req.url).pathname.indexOf('/api/auth/') === 0 ? msg : undefined }), {
         status: quota ? 503 : 500,
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
       });
