@@ -507,3 +507,11 @@ input,.field input{min-height:24px}
 .h3-empty{text-align:center;padding:34px 24px}
 .h3-empty .e1{font-size:15px;font-weight:900;color:#FFF9F4}
 .h3-empty .e2{font-size:12px;font-weight:700;color:#9C8E84;margin-top:6px;line-height:1.7}
+
+.live3.golive3 .sh{display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(120% 90% at 50% 20%,rgba(255,92,0,.22),transparent 60%),linear-gradient(160deg,#1B120C,#120C08);
+  border:1px dashed rgba(255,120,30,.35)}
+.live3.golive3 .ic-w{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#FF5C00}
+.live3.golive3 .ic-w svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.9}
+.live3.golive3 .tx{position:absolute;right:10px;left:10px;bottom:12px;text-align:center}
+.live3.golive3 .hh{color:rgba(255,249,244,.6)}

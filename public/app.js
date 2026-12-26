@@ -282,6 +282,13 @@ function liveCard3(r) {
   </button>`;
 }
 
+function goLiveTile() {
+  return `<button class="live3 golive3" data-go="golive">
+    <div class="sh"><div class="ic-w"><svg class="ic"><use href="#i-cam"/></svg></div>
+      <div class="tx"><div class="tt">ابدأ بثك</div><div class="hh">دقيقة وتكون لايف</div></div></div>
+  </button>`;
+}
+
 function catCards2() {
   return CATS.map(([ic, n]) => `<button class="h2-cat" data-cat="${esc(n)}">
     <div class="ic-wrap"><svg class="ic"><use href="#${ic}"/></svg></div><span>${esc(n)}</span></button>`).join('');
@@ -446,9 +453,10 @@ function renderRooms(rooms, recent) {
     bindGo(hero);
     return;
   }
-  hero.innerHTML = live.map(liveCard3).join('');
+  hero.innerHTML = live.map(liveCard3).join('') + goLiveTile();
   grid.innerHTML = '';
   $$('#heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+  $$('#heroWrap [data-go]').forEach(el => el.onclick = () => show(el.dataset.go, { back: true }));
   /* warm the player while the user is still browsing, so tapping a stream starts it at once */
   if (live.length) { const warm = () => prefetchLiveKit(); if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 1500); }
 }
