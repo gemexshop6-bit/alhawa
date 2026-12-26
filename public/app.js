@@ -1307,6 +1307,8 @@ function attachTrack(track) {
        feedback loop the broadcaster hears — only other people's audio ever reaches a speaker. */
     if (track.kind === 'audio' && track.participant && track.participant.isLocal) return;
     if (track.kind === 'video') {
+      /* a camera the host picked for the scene keeps the stage: his own preview never steals it back */
+      if (isHost && camFeeds.size && Array.from(camFeeds.values()).some(f => f.main)) return;
       videoAttached = true; showVidFallback(false);
       const v = $('#stageVideo'); v.muted = true;
       v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.autoplay = true;
