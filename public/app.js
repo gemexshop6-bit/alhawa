@@ -808,7 +808,7 @@ async function loadProfile() {
   }).catch(() => {});
   loadTeam(); loadReferral();
   let rooms = [];
-  try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
+  try { rooms = (await api('/api/rooms?nc=' + Date.now())).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
   const myLive = rooms.filter(r => !r.endedAt)[0];
   if ($('#profLiveBar')) {

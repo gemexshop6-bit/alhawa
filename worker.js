@@ -1231,6 +1231,10 @@ async function handleRequest(req, env, ctx) {
         return j({ rooms: res.rooms, hosts: res.hosts, categories: CAT_LIST });
       }
       // edge cache: the home list changes slowly, and a warm edge copy makes the first paint instant on weak networks
+      if (url.searchParams.has('nc')) {
+        const fresh = await roomList(env);
+        return j({ rooms: fresh.live, recent: fresh.recent, categories: CAT_LIST });
+      }
       const cache = caches.default;
       const ckey = new Request(new URL('/api/rooms', url.origin).toString(), { method: 'GET' });
       const hit = await cache.match(ckey);
