@@ -267,10 +267,11 @@ const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, ve
 
 /* ---------- real accounts: email + password ----------
    Cloudflare Workers has no native scrypt or bcrypt, and a pure-JS one blows the CPU budget of a request.
-   PBKDF2-HMAC-SHA256 at 210k iterations is the platform-native strong KDF (OWASP's current recommendation
-   for PBKDF2), with a 16-byte random salt per account. Nothing is ever stored in clear. */
+   PBKDF2-HMAC-SHA256 is the platform-native KDF, with a 16-byte random salt per account and 100,000 rounds
+   (Workers refuses more). Nothing is ever stored in clear. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
-const PBKDF2_ROUNDS = 210000;
+/* Workers' WebCrypto refuses PBKDF2 above 100,000 iterations, so 100k is the ceiling on this platform. */
+const PBKDF2_ROUNDS = 100000;
 function pwOk(pw) { return typeof pw === 'string' && pw.length >= 8 && pw.length <= 200; }
 function unb64url(s) { const t = String(s).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0)); }
 async function hashPassword(pw) {
@@ -2286,7 +2287,7 @@ export default {
       const msg = String((e && e.message) || e);
       const quota = /KV put\(\) limit exceeded|limit exceeded for the day|daily limit/i.test(msg);
       if (!quota) { try { await logError(env, 'server', msg, { path: new URL(req.url).pathname }); } catch {} }
-      return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error', detail: new URL(req.url).pathname.indexOf('/api/auth/') === 0 ? msg : undefined }), {
+      return new Response(JSON.stringify({ error: quota ? 'storage_busy' : 'server_error' }), {
         status: quota ? 503 : 500,
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
       });
