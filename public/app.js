@@ -400,7 +400,7 @@ function homeEmpty() {
 }
 
 function roomCard(r) {
-  const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#22D97A);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
+  const promo = (r.promoUntil && r.promoUntil > Date.now()) ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:#22D97A;color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>` : '';
   const price = r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : '';
   return `<div class="vcard" data-room="${r.id}">
     <div class="thumb ${posterClass(r.id)}">
@@ -418,7 +418,7 @@ function heroCard(r) {
     <div class="catmark hero-mark">${esc(r.category || 'بث')}</div>
     <div class="scrim"></div>
     <div class="hero-av">${avin(r.hostName, 96)}</div>
-    <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:linear-gradient(135deg,#FFD98A,#22D97A);color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
+    <div class="top"><div class="live"><i></i>LIVE</div>${(r.promoUntil && r.promoUntil > Date.now()) ? '<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:#22D97A;color:#0A0705;font-size:8px;padding:2px 6px">مميز</span>' : ''}${r.entryPrice ? `<span class="livebadge" style="position:relative;top:0;right:0;margin-right:6px;background:rgba(255,198,61,.9);color:#0A0705;font-size:8px;padding:2px 6px">${r.entryPrice} كوين</span>` : ''}
       <div class="viewers"><svg class="ic" style="width:13px;height:13px"><use href="#i-eye"/></svg>${r.viewers}</div></div>
     <div class="bot">
       <div class="hero-host"><div><div class="hn">${esc(r.hostName)}</div><div class="hc">${esc(r.category || 'دردشة')}</div></div></div>
@@ -429,10 +429,10 @@ const emptyBox = (icon, t, s2, cta) => `<div class="empty"><div class="eic"><svg
   <div class="et">${t}</div><div class="es">${s2}</div>${cta ? `<div class="cta" data-go="golive" style="margin-top:14px;height:44px;font-size:13px">${cta}</div>` : ''}</div>`;
 const CATS = [['i-play','ألعاب'],['i-wave','موسيقى'],['i-users','دردشة'],['i-fire','طبخ'],['i-star','ترفيه'],['i-trend','رياضة']];
 function catCards() {
-  return CATS.map(([ic, n]) => `<div class="vcard" style="padding:14px 10px;text-align:center">
-    <div style="width:40px;height:40px;border-radius:13px;margin:0 auto;display:grid;place-items:center;background:rgba(22,196,100,.14);border:1px solid rgba(22,196,100,.28)">
-    <svg class="ic" style="width:19px;height:19px;stroke:#22D97A"><use href="#${ic}"/></svg></div>
-    <div style="font-size:12px;font-weight:900;margin-top:8px">${n}</div></div>`).join('');
+  /* categories are circles over a label, not another row of rounded boxes */
+  return CATS.map(([ic, n]) => `<div class="vcard vcat">
+    <div class="cic"><svg class="ic"><use href="#${ic}"/></svg></div>
+    <div class="clab">${n}</div></div>`).join('');
 }
 
 async function checkBattleInvite() {
@@ -442,7 +442,7 @@ async function checkBattleInvite() {
     if (!box) return;
     if (!invite) { box.style.display = 'none'; return; }
     box.style.display = 'block';
-    box.innerHTML = `<div class="card" style="border-color:rgba(22,196,100,.5);background:linear-gradient(135deg,rgba(22,196,100,.18),rgba(255,198,61,.08))">
+    box.innerHTML = `<div class="card" style="border-color:rgba(22,196,100,.5);background:rgba(22,196,100,.18),rgba(255,198,61,.08))">
       <div class="row between"><div style="font-size:12.5px;font-weight:900">${esc(invite.fromName)} عزمك على جولة</div>
       <div class="btn sm" id="joinBattleBtn" style="padding:0 14px">انضم</div></div>
       <div class="sub" style="margin-top:5px;font-size:11px">${esc(invite.roomTitle || 'بث')}</div></div>`;
@@ -794,7 +794,7 @@ async function loadProfile() {
         <div style="font-size:12.5px;font-weight:900">المستوى ${l.level}</div>
         <div class="sub" style="font-size:11px" dir="ltr">${l.nextXp ? (l.levelXp + ' / ' + l.nextXp + ' XP') : 'أعلى مستوى'}</div></div>
         <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden">
-          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#16C464,#FFC63D)"></div></div>`;
+          <div style="height:100%;width:${pct}%;background:#16C464"></div></div>`;
     }
     if (d.monthlyRank) {
       const row = $('#profBadges');
@@ -1078,7 +1078,7 @@ function showTapToPlay() {
   el.id = 'tapPlay';
   el.style.cssText = 'position:absolute;inset:0;z-index:14;display:grid;place-items:center;background:rgba(6,4,3,.62);cursor:pointer';
   el.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0 30px">'
-    + '<div style="width:66px;height:66px;border-radius:50%;background:linear-gradient(140deg,#16C464,#22D97A);display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(22,196,100,.9)">'
+    + '<div style="width:66px;height:66px;border-radius:50%;background:#16C464;display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(22,196,100,.9)">'
     + '<svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:#fff"><path d="M8 5v14l11-7z"/></svg></div>'
     + '<div style="font-size:14px;font-weight:900;color:#FFF9F4">اضغط عشان البث يشتغل</div>'
     + '<div style="font-size:11.5px;font-weight:700;color:#C3CEE0">المتصفح منع التشغيل التلقائي — ضغطة واحدة وبيشتغل</div></div>';

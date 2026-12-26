@@ -633,3 +633,10 @@ input,.field input{min-height:24px}
 .chip,.tchip{border-radius:10px}
 /* the empty hero is a quiet block, not a giant rounded card */
 .h2-empty{border-radius:14px}
+
+/* category tiles: a circle and a label, deliberately not a card */
+.vcard.vcat{padding:2px 0 0;text-align:center;background:none;border:0}
+.vcard.vcat .cic{width:54px;height:54px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:#141414;border:1px solid rgba(255,255,255,.09)}
+.vcard.vcat .cic .ic{width:21px;height:21px;stroke:#22D97A;fill:none}
+.vcard.vcat .clab{font-size:11.5px;font-weight:800;color:#D2D2D2;margin-top:7px}
+.vcard.vcat:active .cic{border-color:#16C464;background:rgba(22,196,100,.14)}
