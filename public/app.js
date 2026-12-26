@@ -355,6 +355,8 @@ function renderRooms(rooms, recent) {
   grid.innerHTML = live.slice(1).map(roomCard).join('') || '';
   $$('#roomsGrid [data-room], #heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(live[0].id, false);
+  /* warm the player while the user is still browsing, so tapping a stream starts it at once */
+  if (live.length) { const warm = () => prefetchLiveKit(); if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 1500); }
 }
 
 const HOME_SKELETON = '<div class="sk skhero"></div><div class="skgrid"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
@@ -745,6 +747,38 @@ function paintQChip() {
   el.style.display = show ? 'block' : 'none';
   el.textContent = qMode === 'high' ? 'جودة عالية' : qMode === 'low' ? 'توفير البيانات' : 'تلقائي';
 }
+/* ---- entry timing: every step of "tap the card" to "first frame" is measured, so a slow phone shows where it waits ---- */
+const T = { t0: 0, marks: {} };
+function mark(name) { if (!T.t0) T.t0 = Date.now(); T.marks[name] = Date.now() - T.t0; window.__timings = T.marks; }
+function startEntryClock() { T.t0 = Date.now(); T.marks = {}; window.__timings = T.marks; }
+let lkPrefetch = null;
+function prefetchLiveKit() {
+  if (lkModule) return Promise.resolve(lkModule);
+  if (!lkPrefetch) {
+    lkPrefetch = import('/vendor/livekit-client.esm.min.mjs')
+      .then(m => { lkModule = m; mark('module'); return m; })
+      .catch(() => import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.min.mjs').then(m => { lkModule = m; mark('module-cdn'); return m; }).catch(() => null));
+  }
+  return lkPrefetch;
+}
+
+/* iOS refuses to autoplay video in low-power mode even when muted: one tap on the picture starts it */
+function showTapToPlay() {
+  const room = $('#s-room');
+  if (!room || document.getElementById('tapPlay')) return;
+  const el = document.createElement('div');
+  el.id = 'tapPlay';
+  el.style.cssText = 'position:absolute;inset:0;z-index:14;display:grid;place-items:center;background:rgba(6,4,3,.62);cursor:pointer';
+  el.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0 30px">'
+    + '<div style="width:66px;height:66px;border-radius:50%;background:linear-gradient(140deg,#FF5C00,#FFB320);display:grid;place-items:center;box-shadow:0 14px 34px -10px rgba(255,92,0,.9)">'
+    + '<svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:#fff"><path d="M8 5v14l11-7z"/></svg></div>'
+    + '<div style="font-size:14px;font-weight:900;color:#FFF9F4">اضغط عشان البث يشتغل</div>'
+    + '<div style="font-size:11.5px;font-weight:700;color:#C3CEE0">المتصفح منع التشغيل التلقائي — ضغطة واحدة وبيشتغل</div></div>';
+  el.onclick = () => { const v = $('#stageVideo'); if (v) { v.muted = true; v.play().catch(() => {}); } el.remove(); };
+  room.appendChild(el);
+  mark('tap-to-play');
+}
+
 function attachTrack(track) {
   try {
     const mt = track.mediaStreamTrack; if (!mt) return;
@@ -755,7 +789,9 @@ function attachTrack(track) {
       const st = v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream();
       st.getVideoTracks().forEach(t => st.removeTrack(t));
       st.addTrack(mt); v.srcObject = st;
-      const p = v.play(); if (p && p.catch) p.catch(() => {});
+      mark('frame');
+      const p = v.play();
+      if (p && p.catch) p.catch(() => { showTapToPlay(); });
     } else if (track.kind === 'audio') {
       const a = $('#remoteAudio'); a.srcObject = new MediaStream([mt]);
       const p = a.play(); if (p && p.catch) p.catch(() => {});
@@ -1620,6 +1656,8 @@ if ($('#pwPay')) $('#pwPay').onclick = async () => {
 };
 
 async function enterRoom(id, host) {
+  startEntryClock();
+  prefetchLiveKit();          /* the player starts downloading before the room details arrive */
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
   const s = $('#s-room');
@@ -1711,6 +1749,13 @@ async function enterRoom(id, host) {
 
   const liveOk = await connectLive(id, host);
   if (liveOk) startHeartbeat();
+  if (host) {
+    if (hostStatsTimer) clearInterval(hostStatsTimer);
+    hostStatsTimer = setInterval(async () => {
+      if (!roomId || !isHost || document.hidden) return;
+      try { const d = await api('/api/rooms/' + roomId); if (d && d.room) { roomMeta = d.room; paintHostStrip(); } } catch {}
+    }, 6000);
+  }
   if (!liveOk && host && $('#noCamBanner') && !vidFallbackOn) $('#noCamBanner').style.display = 'flex';
   if (!host) {
     setTimeout(() => {
@@ -1733,18 +1778,17 @@ async function enterRoom(id, host) {
   if (liveOk && $('#noCamBanner')) $('#noCamBanner').style.display = 'none';
 }
 
-let lkModule = null, lkWatch = null, lkWasConnected = false;
+let lkModule = null, lkWatch = null, lkWasConnected = false, hostStatsTimer = null;
 async function connectLive(id, host) {
   try {
-    const cfg = await api('/api/config');
+    /* one wait instead of four: the player module, the config and the token all load at the same time */
+    const modP = prefetchLiveKit();
+    const [cfg, tok] = await Promise.all([api('/api/config'), api('/api/token?room=' + id)]);
+    mark('token');
     if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return false; }
-    const { token, url } = await api('/api/token?room=' + id);
-    if (!lkModule) {
-      /* our own copy first: no third-party CDN between the viewer and the stream, and it is cached by the browser */
-      try { lkModule = await import('/vendor/livekit-client.esm.min.mjs'); }
-      catch { lkModule = await import('https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.min.mjs'); }
-    }
-    const LK = lkModule;
+    const { token, url } = tok;
+    const LK = lkModule || (await modP);
+    if (!LK) { toast('مش قادر أحمّل المشغل — جرّب تاني'); return false; }
     try { await lk?.disconnect(); } catch {}
     /* adaptiveStream + dynacast: each viewer gets the layer their connection can carry, and unused layers stop */
     lk = new LK.Room({
@@ -1770,6 +1814,7 @@ async function connectLive(id, host) {
     if (!lkWatch) lkWatch = setInterval(() => { if (lk) $('#roomViewers').textContent = lk.numParticipants; }, 2500);
     await lk.connect(url, token);
     if (lk !== myRoom) return false;
+    mark('connected');
     count();
     if (host) {
       if (goLiveSource === 'screen' || hostScreenStream) {
