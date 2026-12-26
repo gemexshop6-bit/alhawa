@@ -161,6 +161,10 @@ function show(name, opts = {}) {
 $$('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go, { back: true }));
 $$('[data-back]').forEach(b => b.onclick = () => show(backTarget || 'home'));
 
+/* a device opened through the camera link goes straight into camera mode */
+const camParam = new URLSearchParams(location.search).get('cam');
+if (camParam) { setTimeout(() => startCameraMode(camParam), 60); }
+
 /* ---------- auth: email + password, with a one-time migration for accounts made before passwords ---------- */
 let authMode = 'login';      // login | signup | migrate
 function authPaint() {
@@ -1183,6 +1187,107 @@ function startThumbLoop() {
   setTimeout(shoot, 2500);
   thumbTimer = setInterval(shoot, 20000);
 }
+
+
+/* ---------- cameras: any other device on the host's account can be a camera ---------- */
+let camStream = null, camRoom = null, camFacing = 'environment';
+function camLinkFor(id) { return location.origin + '/?cam=' + (id || roomId || ''); }
+async function startCameraMode(id) {
+  const state = $('#camState');
+  $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-cam'));
+  document.body.classList.remove('room-on');
+  if ($('#camRoomTitle')) $('#camRoomTitle').textContent = 'كاميرا للبث';
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    if (state) state.textContent = 'مفيش كاميرا متاحة على الجهاز ده — افتح اللينك على موبايل فيه كاميرا';
+    return;
+  }
+  const v = $('#camVideo'); if (v) { v.srcObject = camStream; v.play().catch(() => {}); }
+  if (state) state.textContent = 'بنوصّل الكاميرا بالبث…';
+  try {
+    const tok = await api('/api/token?room=' + id + '&cam=1');
+    const LK = lkModule || (await modP);
+    if (!LK) throw new Error('no_player');
+    try { await camRoom?.disconnect(); } catch {}
+    camRoom = new LK.Room({ adaptiveStream: false, dynacast: false, videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution }, publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] } });
+    await camRoom.connect(tok.url, tok.token);
+    const track = camStream.getVideoTracks()[0];
+    await camRoom.localParticipant.publishTrack(track);
+    if (state) state.textContent = 'الكاميرا شغالة — سيب الشاشة دي مفتوحة. الكاميرا ظهرت على جهاز المذيع.';
+  } catch (e) {
+    if (state) state.textContent = e && e.message === 'not_host' ? 'الحساب ده مش صاحب البث' : 'مش قادر أوصل الكاميرا بالبث — جرّب تاني';
+  }
+}
+function stopCameraMode() {
+  try { camStream && camStream.getTracks().forEach(t => t.stop()); } catch {}
+  camStream = null;
+  try { camRoom && camRoom.disconnect(); } catch {}
+  camRoom = null;
+  const v = $('#camVideo'); if (v) v.srcObject = null;
+  location.href = '/';
+}
+if ($('#camStop')) $('#camStop').onclick = stopCameraMode;
+if ($('#camFlip')) $('#camFlip').onclick = async () => {
+  camFacing = camFacing === 'user' ? 'environment' : 'user';
+  try {
+    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: false });
+    const t = next.getVideoTracks()[0];
+    if (camRoom && camRoom.localParticipant) {
+      const pubs = camRoom.localParticipant.videoTrackPublications;
+      for (const p of pubs.values()) { try { await camRoom.localParticipant.unpublishTrack(p.track, true); } catch {} }
+      await camRoom.localParticipant.publishTrack(t);
+    }
+    if (camStream) camStream.getTracks().forEach(x => x.stop());
+    camStream = next;
+    const v = $('#camVideo'); if (v) { v.srcObject = next; v.play().catch(() => {}); }
+  } catch { toast('الكاميرا التانية مش متاحة'); }
+};
+if ($('#camAdd')) $('#camAdd').onclick = () => {
+  const inp = $('#camLink'); if (inp) inp.value = camLinkFor(roomId);
+  $('#camSheet').classList.add('on');
+};
+if ($('#camClose')) $('#camClose').onclick = () => $('#camSheet').classList.remove('on');
+if ($('#camCopy')) $('#camCopy').onclick = async () => {
+  const v = ($('#camLink') || {}).value || '';
+  try { await navigator.clipboard.writeText(v); toast('اللينك اتنسخ'); } catch { toast('انسخه من فوق'); }
+};
+
+/* the host's stage: every other camera becomes a tile, and the host picks which one is the scene */
+const camFeeds = new Map();
+function camTileRender() {
+  const rail = $('#camRail');
+  if (!rail) return;
+  const list = Array.from(camFeeds.entries());
+  if (!isHost || !list.length) { rail.style.display = 'none'; rail.innerHTML = ''; return; }
+  rail.style.display = 'flex';
+  rail.innerHTML = list.map(([id, f]) => `<div data-cam="${esc(id)}" style="position:relative;width:64px;height:88px;border-radius:12px;overflow:hidden;border:2px solid ${f.main ? 'var(--acc)' : 'rgba(255,255,255,.22)'};background:#000">
+      <video autoplay playsinline muted data-camvid="${esc(id)}" style="width:100%;height:100%;object-fit:cover"></video>
+      <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.62);font-size:8.5px;font-weight:900;text-align:center;padding:2px 0">${f.main ? 'في المشهد' : 'كاميرا'}</div>
+    </div>`).join('');
+  list.forEach(([id, f]) => {
+    const v = rail.querySelector('[data-camvid="' + id + '"]');
+    if (v && f.track) { try { f.track.attach(v); } catch {} }
+  });
+}
+function camMakeMain(id) {
+  camFeeds.forEach((f, k) => { f.main = (k === id); });
+  const f = camFeeds.get(id);
+  if (f && f.track) {
+    const v = $('#stageVideo');
+    try { f.track.detach(v); } catch {}
+    try { f.track.attach(v); } catch {}
+    v.muted = true; v.play().catch(() => {});
+    showVidFallback(false);
+    toast('الكاميرا بقت في المشهد');
+  }
+  camTileRender();
+}
+if ($('#camRail')) $('#camRail').onclick = e => {
+  const box = e.target.closest('[data-cam]');
+  if (!box) return;
+  camMakeMain(box.getAttribute('data-cam'));
+};
 
 function attachTrack(track) {
   try {
@@ -2262,7 +2367,23 @@ async function connectLive(id, host, tokenP) {
       publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360], dtx: true, red: true }
     });
     const myRoom = lk;
-    lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk !== myRoom) return; if (t.kind === 'video') { remoteVideoTrack = t; applyQuality(); } attachTrack(t); paintQChip(); });
+    lk.on(LK.RoomEvent.TrackSubscribed, t => {
+      if (lk !== myRoom) return;
+      if (t.kind === 'video' && host && t.participant && !t.participant.isLocal) {
+        /* another device's camera: it becomes a tile the host controls, never the stage behind his back */
+        camFeeds.set(t.participant.identity, { track: t, name: t.participant.name || 'كاميرا', main: false });
+        camTileRender();
+        if (camFeeds.size === 1) camMakeMain(t.participant.identity);
+        return;
+      }
+      if (t.kind === 'video') { remoteVideoTrack = t; applyQuality(); }
+      attachTrack(t); paintQChip();
+    });
+    lk.on(LK.RoomEvent.TrackUnsubscribed, t => {
+      if (lk !== myRoom || t.kind !== 'video' || !t.participant) return;
+      const id = t.participant.identity;
+      if (camFeeds.has(id)) { camFeeds.delete(id); camTileRender(); }
+    });
     lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track && pub.track.kind === 'video') attachTrack(pub.track); });
     lk.on(LK.RoomEvent.Reconnecting, () => { if (lk === myRoom && !netDown) netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); });
     lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
@@ -2283,9 +2404,10 @@ async function connectLive(id, host, tokenP) {
     if (host) {
       if (goLiveSource === 'screen' || hostScreenStream) {
         const ok = await publishHostScreen();
-        if (!ok) { await lk.localParticipant.enableCameraAndMicrophone(); }
+        if (!ok) { try { await lk.localParticipant.enableCameraAndMicrophone(); } catch { showVidFallback(true, 'مفيش كاميرا على الجهاز ده — ضيف كاميرا من موبايل تاني'); } }
       } else {
-        await lk.localParticipant.enableCameraAndMicrophone();
+        try { await lk.localParticipant.enableCameraAndMicrophone(); }
+        catch { showVidFallback(true, 'مفيش كاميرا على الجهاز ده — ضيف كاميرا من موبايل تاني واختارها من الشريط'); }
       }
       lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
     }

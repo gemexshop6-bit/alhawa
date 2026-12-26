@@ -2,12 +2,12 @@
 const enc = new TextEncoder();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
-async function livekitToken(env, identity, name, room, isHost) {
+async function livekitToken(env, identity, name, room, canPublish) {
   const now = Math.floor(Date.now()/1000);
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
     iss: env.LK_API_KEY, sub: identity, name, nbf: now - 10, exp: now + 7200,
-    video: { roomJoin: true, room, canPublish: isHost, canSubscribe: true, canPublishData: true }
+    video: { roomJoin: true, room, canPublish: !!canPublish, canSubscribe: true, canPublishData: true }
   };
   const data = b64url(enc.encode(JSON.stringify(header))) + '.' + b64url(enc.encode(JSON.stringify(payload)));
   const key = await crypto.subtle.importKey('raw', enc.encode(env.LK_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -1903,6 +1903,13 @@ async function handleRequest(req, env, ctx) {
       if (room.entryPrice && u.id !== room.hostId && !(room.tickets && room.tickets[u.id])) return j({ error: 'entry_required', price: room.entryPrice }, 402);
       if (!env.LK_API_KEY) return j({ error:'video_not_configured' }, 503);
       const isHost = room.hostId === u.id;
+      /* a second device on the host's own account can join as a camera: it publishes picture and never takes over */
+      const camId = clean(url.searchParams.get('cam'), 8);
+      if (camId) {
+        if (!isHost) return j({ error: 'not_host' }, 403);
+        const ident = u.id + ':cam:' + camId;
+        return j({ token: await livekitToken(env, ident, (u.name || '') + ' — كاميرا', room.id, true), url: env.LK_URL, isHost: false, camera: true, camId });
+      }
       return j({ token: await livekitToken(env, u.id, u.name, room.id, isHost), url: env.LK_URL, isHost });
     }
 
