@@ -745,8 +745,9 @@ async function loadProfile() {
     if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
   } catch {}
   $('#profName').textContent = u.name;
-  const handle = (u.name || '').trim().replace(/\s+/g, '_');
-  $('#profTag').textContent = '@' + handle + (u.title ? ' · ' + u.title : '');
+  const nmRaw = (u.name || '').trim();
+  const handle = nmRaw.replace(/\s+/g, '_');
+  $('#profTag').textContent = u.title ? u.title : (nmRaw.indexOf('@') > -1 ? 'مستخدم على الهوا' : '@' + handle);
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'لقب يظهر جنب اسمك — للداعمين';
   try {
     const d = await api('/api/me');
