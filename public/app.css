@@ -573,3 +573,10 @@ input,.field input{min-height:24px}
 .apptop .h1{font-size:19px}
 #bellDot{width:16px;min-width:16px;height:16px;border-radius:9px;display:none;place-items:center;font-size:9.5px;font-weight:900;
   color:#04140B;background:#22D97A;line-height:1;padding:0 4px;font-style:normal}
+
+/* one-tap replies in the room */
+.qw{display:flex;gap:7px;overflow-x:auto;padding:0 0 7px;scrollbar-width:none}
+.qw::-webkit-scrollbar{display:none}
+.qw button{flex:0 0 auto;height:29px;padding:0 13px;border-radius:10px;font-family:inherit;font-size:11.5px;font-weight:900;
+  color:#D6E2D9;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07)}
+.qw button:active{background:rgba(22,196,100,.22);border-color:rgba(34,217,122,.45);color:#EAFBF0}

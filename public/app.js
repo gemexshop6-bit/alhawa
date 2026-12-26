@@ -2358,6 +2358,13 @@ async function sendChat() {
 }
 $('#roomSend').onclick = sendChat;
 $('#watchSend').onclick = sendChat;
+/* one tap says it: no typing needed while watching */
+$$('#quickWords button').forEach(b => b.onclick = async () => {
+  const el = isHost ? $('#roomInput') : $('#watchInput');
+  if (!el) return;
+  el.value = b.dataset.w || b.textContent;
+  await sendChat();
+});
 document.addEventListener('click', e => {
   const r = e.target.closest && e.target.closest('[data-chatretry]');
   if (r) { chatFailed = false; $('#roomChat').innerHTML = ''; loadChat(); }
