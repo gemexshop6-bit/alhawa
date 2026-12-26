@@ -1103,6 +1103,13 @@ async function handleRequest(req, env, ctx) {
       return j({ following: list.includes(u.id), followers: list.length });
     }
 
+    if (p === '/api/following' && req.method === 'GET') {
+      const u = await currentUser(env, req);
+      if (!u) return j({ error: 'unauthorized' }, 401);
+      const ids = (await getJson(env, 'foi:' + u.id)) || [];
+      return j({ ids: Array.isArray(ids) ? ids : [] });
+    }
+
     if (p === '/api/follow' && req.method === 'POST') {
       const u = await currentUser(env, req);
       if (!u) return j({ error: 'unauthorized' }, 401);
@@ -1114,6 +1121,13 @@ async function handleRequest(req, env, ctx) {
         const list = Array.isArray(raw) ? raw : [];
         const next = b.follow === false ? list.filter(x => x !== u.id) : Array.from(new Set(list.concat([u.id])));
         await putJson(env, 'fol:' + target, next.slice(-500));
+        /* the same relation, written from my side, so "متابَعين" is one read */
+        try {
+          const mineRaw = await getJson(env, 'foi:' + u.id);
+          const mine = Array.isArray(mineRaw) ? mineRaw : [];
+          const mineNext = b.follow === false ? mine.filter(x => x !== target) : Array.from(new Set(mine.concat([target])));
+          await putJson(env, 'foi:' + u.id, mineNext.slice(-500));
+        } catch {}
         return j({ ok: true, following: next.includes(u.id), followers: next.length });
       } catch (e) {
         const msg = String((e && e.message) || e);

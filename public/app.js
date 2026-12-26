@@ -478,8 +478,14 @@ function paintSection(headSel, gridSel, items, htmlFn) {
 
 let homeLive = [], homeRecent = [], homeFeed = 'you';
 function watchedHosts() { try { return JSON.parse(localStorage.getItem('alhawa_watched') || '[]') || []; } catch { return []; } }
+let homeFollowing = null;
+async function loadFollowing() {
+  try { const d = await api('/api/following'); homeFollowing = (d.ids || []).map(String); } catch { homeFollowing = null; }
+  return homeFollowing || [];
+}
 function feedRooms() {
   if (homeFeed !== 'following') return homeLive;
+  if (Array.isArray(homeFollowing)) return homeLive.filter(r => homeFollowing.indexOf(String(r.hostId)) >= 0);
   const w = watchedHosts();
   return homeLive.filter(r => w.indexOf(r.id) >= 0 || w.indexOf(r.hostId) >= 0 || w.indexOf(r.hostName) >= 0);
 }
@@ -544,6 +550,7 @@ async function loadRooms() {
   }
   try { localStorage.setItem('alhawa_rooms', JSON.stringify({ at: Date.now(), rooms: rooms.slice(0, 30), recent: recent.slice(0, 12) })); } catch {}
   cacheRooms(rooms);
+  loadFollowing().then(() => { if (homeFeed === 'following') renderRooms(homeLive, homeRecent); });
   renderRooms(rooms, recent);
 }
 
