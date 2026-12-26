@@ -847,7 +847,7 @@ let thumbTimer = null, thumbBusy = false;
 function startThumbLoop() {
   if (thumbTimer) clearInterval(thumbTimer);
   const shoot = async () => {
-    if (!isHost || !roomId || document.hidden || thumbBusy) return;
+    if (!isHost || !roomId || thumbBusy) return;
     const v = $('#stageVideo');
     if (!v || !v.videoWidth) return;
     thumbBusy = true;
