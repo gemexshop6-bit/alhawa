@@ -277,7 +277,7 @@ function liveCard3(r) {
       <span class="lv"><i></i>LIVE</span>
       <span class="ey"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>
       <div class="gr"></div>
-      <div class="tx"><div class="tt">${esc(r.title)}</div><div class="hh">${esc(r.hostName)}</div></div>
+      <div class="c3tx"><div class="c3tt">${esc(r.title)}</div><div class="c3hh">${esc(r.hostName)}</div></div>
     </div>
   </button>`;
 }
@@ -285,7 +285,7 @@ function liveCard3(r) {
 function goLiveTile() {
   return `<button class="live3 golive3" data-go="golive">
     <div class="sh"><div class="ic-w"><svg class="ic"><use href="#i-cam"/></svg></div>
-      <div class="tx"><div class="tt">ابدأ بثك</div><div class="hh">دقيقة وتكون لايف</div></div></div>
+      <div class="c3tx"><div class="c3tt">ابدأ بثك</div><div class="c3hh">دقيقة وتكون جاهز</div></div></div>
   </button>`;
 }
 
