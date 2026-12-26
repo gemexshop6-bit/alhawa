@@ -148,6 +148,7 @@ function show(name, opts = {}) {
   if (name === 'notif') loadNotif();
   if (name === 'settings') { $('#setName').textContent = session?.user?.name || '—'; pushState(); }
   if (name === 'earnings') loadEarnings();
+  if (name === 'login') paintLoginCard();
   window.scrollTo(0, 0);
   const scr = $('#s-' + name); if (scr) scr.scrollTop = 0;
 }
@@ -173,6 +174,21 @@ async function login() {
   }
 }
 $('#loginBtn').onclick = login;
+/* the card at the bottom of the login screen follows the real live state, never a fake LIVE badge */
+async function paintLoginCard() {
+  const t = $('#loginCardTitle'); if (!t) return;
+  let list = [];
+  try { const d = await api('/api/rooms'); list = (d.rooms || []).filter(r => !r.endedAt); } catch { return; }
+  if (!list.length) return;
+  t.textContent = list.length === 1 ? 'فيه بث شغال دلوقتي — ادخل شوفه' : list.length + ' بثوث شغالة دلوقتي';
+  if ($('#loginCardSub')) $('#loginCardSub').textContent = 'ادخل باسمك وهتلاقيهم في الرئيسية';
+  if ($('#loginLive')) $('#loginLive').style.display = '';
+  if ($('#loginAvs')) {
+    $('#loginAvs').style.display = '';
+    $('#loginAvs').innerHTML = list.slice(0, 3).map(r => avin(r.hostName || '؟', 26)).join('');
+  }
+}
+paintLoginCard();
 /* change the display name (name-only login, so the name is the identity) */
 if ($('#nameRow')) $('#nameRow').onclick = () => {
   const box = $('#nameEdit');
