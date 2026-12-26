@@ -752,6 +752,15 @@ const T = { t0: 0, marks: {} };
 function mark(name) { if (!T.t0) T.t0 = Date.now(); T.marks[name] = Date.now() - T.t0; window.__timings = T.marks; }
 function startEntryClock() { T.t0 = Date.now(); T.marks = {}; window.__timings = T.marks; }
 let lkPrefetch = null;
+/* the live config never changes between deploys: read it once and reuse it, so entry is one less round trip */
+let cfgCache = null;
+async function getConfig() {
+  if (cfgCache) return cfgCache;
+  try { const raw = localStorage.getItem('alhawa_cfg'); if (raw) { const o = JSON.parse(raw); if (o && o.at && Date.now() - o.at < 3600000) { cfgCache = o.v; return cfgCache; } } } catch {}
+  cfgCache = await api('/api/config');
+  try { localStorage.setItem('alhawa_cfg', JSON.stringify({ at: Date.now(), v: cfgCache })); } catch {}
+  return cfgCache;
+}
 function prefetchLiveKit() {
   if (lkModule) return Promise.resolve(lkModule);
   if (!lkPrefetch) {
@@ -1658,6 +1667,7 @@ if ($('#pwPay')) $('#pwPay').onclick = async () => {
 async function enterRoom(id, host) {
   startEntryClock();
   prefetchLiveKit();          /* the player starts downloading before the room details arrive */
+  const tokenP = api('/api/token?room=' + id).catch(() => null);   /* and the stream ticket is fetched alongside the room */
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
   const s = $('#s-room');
@@ -1747,7 +1757,7 @@ async function enterRoom(id, host) {
   watchTimer = setInterval(() => { if (roomId) api('/api/missions', { method: 'POST', body: JSON.stringify({ watchSeconds: 60 }) }).catch(() => {}); }, 60000);
   loadGiftCatalog(); giftTimer = setInterval(pollGifts, 2500);
 
-  const liveOk = await connectLive(id, host);
+  const liveOk = await connectLive(id, host, tokenP);
   if (liveOk) startHeartbeat();
   if (host) {
     if (hostStatsTimer) clearInterval(hostStatsTimer);
@@ -1779,13 +1789,14 @@ async function enterRoom(id, host) {
 }
 
 let lkModule = null, lkWatch = null, lkWasConnected = false, hostStatsTimer = null;
-async function connectLive(id, host) {
+async function connectLive(id, host, tokenP) {
   try {
     /* one wait instead of four: the player module, the config and the token all load at the same time */
     const modP = prefetchLiveKit();
-    const [cfg, tok] = await Promise.all([api('/api/config'), api('/api/token?room=' + id)]);
+    const [cfg, tok] = await Promise.all([getConfig(), tokenP || api('/api/token?room=' + id)]);
     mark('token');
     if (!cfg.livekit) { toast('الفيديو مش متظبط لسه'); return false; }
+    if (!tok || !tok.token) { toast('مش قادر أفتح البث — جرّب تاني'); return false; }
     const { token, url } = tok;
     const LK = lkModule || (await modP);
     if (!LK) { toast('مش قادر أحمّل المشغل — جرّب تاني'); return false; }
