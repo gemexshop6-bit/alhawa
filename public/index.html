@@ -73,6 +73,7 @@
 
   <!-- ================= HOME ================= -->
   <section class="scr" id="s-home">
+    <div class="ptr" id="ptr"><div class="ptr-spin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/><circle cx="12" cy="12" r="9" fill="none" stroke="#16C464" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="18 60"/></svg></div></div>
     <div class="h2-top">
       <div class="h2-brand">
         <div class="h2-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v9"/><circle cx="12" cy="17" r="2.8"/><path d="M6.8 8.2a7.2 7.2 0 0 0 0 7.6M17.2 8.2a7.2 7.2 0 0 1 0 7.6"/></svg></div>
@@ -388,6 +389,8 @@
     </div>
 
     <div class="pad" style="margin-top:13px">
+      <button class="cfgrow" id="cfgBtn"><svg class="ic"><use href="#i-gear"/></svg><span>إعدادات البث</span><b id="cfgSum">كاميرا · دردشة</b></button>
+      <div id="cfgHome">
       <div class="sub" style="margin:12px 0 6px;font-size:11.5px">مصدر البث</div>
       <div class="chips nofade" style="padding:0;gap:7px" id="srcChips">
         <div class="chip on" data-src="camera">كاميرا</div><div class="chip" data-src="screen">شارك شاشتك</div>
@@ -396,6 +399,7 @@
       <div class="chips nofade" style="padding:0;gap:7px" id="catChips">
         <div class="chip sm on" data-cat="دردشة">دردشة</div><div class="chip sm" data-cat="ألعاب">ألعاب</div>
         <div class="chip sm" data-cat="موسيقى">موسيقى</div><div class="chip sm" data-cat="طبخ">طبخ</div>
+      </div>
       </div>
     </div>
 
@@ -805,5 +809,15 @@
   </section>
 </div>
 <script src="/app.js" defer></script>
+
+  <!-- ================= BOTTOM SHEET ================= -->
+  <div class="shw" id="shw" aria-hidden="true">
+    <div class="shb" id="shb">
+      <div class="shg" id="shg"><i></i></div>
+      <div class="shh"><div class="sht" id="sht">اختر</div>
+        <button class="shx" id="shx" aria-label="قفل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="shc" id="shc"></div>
+    </div>
+  </div>
 </body>
 </html>

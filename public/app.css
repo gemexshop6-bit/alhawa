@@ -518,3 +518,50 @@ input,.field input{min-height:24px}
 .live3.golive3 .ic-w svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.9}
 .live3.golive3 .c3tx{right:10px;left:10px;bottom:12px;align-items:center;text-align:center}
 .live3.golive3 .c3hh{color:rgba(255,249,244,.6)}
+
+/* ============ bottom sheet ============ */
+.shw{position:fixed;inset:0;z-index:120;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(4,7,5,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s ease}
+.shw.on{display:flex;opacity:1}
+.shb{width:100%;max-width:520px;background:#0E1310;border:1px solid rgba(255,255,255,.07);border-bottom:0;
+  border-radius:22px 22px 0 0;padding:8px 0 calc(14px + env(safe-area-inset-bottom));
+  transform:translateY(102%);transition:transform .26s cubic-bezier(.22,.9,.28,1);max-height:86vh;display:flex;flex-direction:column}
+.shw.on .shb{transform:translateY(0)}
+.shg{padding:6px 0 10px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.shg i{display:block;width:40px;height:4px;border-radius:3px;background:rgba(255,255,255,.22)}
+.shh{display:flex;align-items:center;justify-content:space-between;padding:0 18px 10px}
+.sht{font-size:15px;font-weight:900;color:#FFF9F4}
+.shx{width:32px;height:32px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:#B9C4BC;display:grid;place-items:center}
+.shx svg{width:16px;height:16px}
+.shc{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px}
+
+/* ============ pull to refresh ============ */
+.ptr{position:absolute;top:calc(env(safe-area-inset-top) + 2px);left:0;right:0;display:grid;place-items:center;
+  height:0;overflow:hidden;transition:height .2s ease;pointer-events:none}
+.ptr.on{height:44px}
+.ptr-spin{width:24px;height:24px;opacity:.35;transition:opacity .2s}
+.ptr.on .ptr-spin{opacity:1}
+.ptr.ready .ptr-spin{transform:rotate(140deg)}
+.ptr-spin svg{width:24px;height:24px;animation:ptrspin .9s linear infinite}
+.ptr:not(.busy) .ptr-spin svg{animation:none}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+
+/* ============ screen transitions ============ */
+.scr.on{animation:scrIn .22s cubic-bezier(.22,.9,.28,1)}
+@keyframes scrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.scr.on{animation:none}.shb{transition:none}}
+
+/* broadcast settings row + sheet rows */
+.cfgrow{display:flex;align-items:center;gap:10px;width:100%;height:50px;padding:0 14px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);color:#FFF9F4;font-family:inherit;font-size:13px;font-weight:900}
+.cfgrow .ic{width:18px;height:18px;stroke:#22D97A;fill:none;stroke-width:1.8}
+.cfgrow b{margin-inline-start:auto;font-size:11.5px;font-weight:800;color:#8FA396}
+.sheetrow{display:flex;align-items:center;justify-content:space-between;width:100%;height:50px;padding:0 14px;margin-bottom:8px;
+  border-radius:14px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);color:#FFF9F4;
+  font-family:inherit;font-size:14px;font-weight:900}
+.sheetrow.on{border-color:rgba(22,196,100,.55);background:rgba(22,196,100,.12)}
+.sheetrow .tick{width:18px;height:18px;stroke:#22D97A;fill:none;stroke-width:2.4}
+.sheet-kv{display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px;font-weight:800;color:#C8D3CB}
+.sheet-kv b{color:#FFF9F4}
+.sheet-cta{width:100%;height:52px;margin-top:14px;border:0;border-radius:16px;font-family:inherit;font-size:15px;font-weight:900;
+  color:#04140B;background:linear-gradient(118deg,#16C464,#0E9F4F 55%,#22D97A)}

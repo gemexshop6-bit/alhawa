@@ -221,6 +221,67 @@ function posterArt(r, size, markSize) {
 }
 
 
+
+/* ---------- bottom sheet: rises from the bottom, closes by dragging down or tapping outside ---------- */
+function openSheet(title, html, bind) {
+  const w = $('#shw'); if (!w) return;
+  $('#sht').textContent = title || '';
+  $('#shc').innerHTML = html || '';
+  w.classList.add('on'); w.setAttribute('aria-hidden', 'false');
+  document.documentElement.classList.add('sheetopen');
+  if (bind) bind($('#shc'));
+}
+function closeSheet() {
+  const w = $('#shw'); if (!w) return;
+  w.classList.remove('on'); w.setAttribute('aria-hidden', 'true');
+  document.documentElement.classList.remove('sheetopen');
+  if (window.__sheetBack) { try { window.__sheetBack(); } catch {} window.__sheetBack = null; }
+}
+if ($('#shw')) {
+  $('#shw').onclick = e => { if (e.target.id === 'shw') closeSheet(); };
+  $('#shx').onclick = closeSheet;
+  (function () {
+    const g = $('#shg'), b = $('#shb');
+    if (!g || !b) return;
+    let y0 = 0, dy = 0, drag = false;
+    const start = e => { drag = true; y0 = (e.touches ? e.touches[0].clientY : e.clientY); dy = 0; b.style.transition = 'none'; };
+    const move = e => { if (!drag) return; const y = (e.touches ? e.touches[0].clientY : e.clientY); dy = Math.max(0, y - y0); b.style.transform = 'translateY(' + dy + 'px)'; };
+    const end = () => { if (!drag) return; drag = false; b.style.transition = ''; b.style.transform = ''; if (dy > 90) closeSheet(); };
+    g.addEventListener('touchstart', start, { passive: true });
+    g.addEventListener('touchmove', move, { passive: true });
+    g.addEventListener('touchend', end);
+    g.addEventListener('mousedown', start);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+  })();
+}
+
+/* ---------- pull to refresh on the home feed ---------- */
+(function () {
+  const scr = $('#s-home'), ptr = $('#ptr');
+  if (!scr || !ptr) return;
+  let y0 = 0, pulling = false, dist = 0, busy = false;
+  scr.addEventListener('touchstart', e => {
+    if (busy || scr.scrollTop > 0) return;
+    y0 = e.touches[0].clientY; pulling = true; dist = 0;
+  }, { passive: true });
+  scr.addEventListener('touchmove', e => {
+    if (!pulling || busy) return;
+    dist = e.touches[0].clientY - y0;
+    if (dist > 8 && scr.scrollTop <= 0) { ptr.classList.add('on'); ptr.classList.toggle('ready', dist > 64); }
+  }, { passive: true });
+  scr.addEventListener('touchend', async () => {
+    if (!pulling) return;
+    pulling = false;
+    const go = dist > 64 && !busy;
+    ptr.classList.remove('ready');
+    if (!go) { ptr.classList.remove('on'); return; }
+    busy = true; ptr.classList.add('busy');
+    try { await loadRooms(); } catch {}
+    busy = false; ptr.classList.remove('busy', 'on');
+  });
+})();
+
 /* ---------- home v2: real stream stills, big type, no boxes ---------- */
 function thumbUrl(r) { return r && r.thumbAt ? ('/api/rooms/' + r.id + '/thumb?v=' + r.thumbAt) : ''; }
 const CAT_ICON = { 'ألعاب': 'i-play', 'موسيقى': 'i-wave', 'دردشة': 'i-users', 'طبخ': 'i-fire', 'ترفيه': 'i-star', 'رياضة': 'i-trend' };
@@ -731,6 +792,27 @@ if ($('#flipCam')) $('#flipCam').onclick = async () => {
   if (!previewStream) { facing = prev; await startPreview(true); if (previewStream) toast('الكاميرا التانية مش متاحة على الجهاز ده'); }
 };
 if ($('#camRetry')) $('#camRetry').onclick = () => startPreview(true);
+
+function cfgSummary() {
+  const src = ($('#srcChips .chip.on') || {}).textContent || 'كاميرا';
+  const cat = ($('#catChips .chip.on') || {}).textContent || 'دردشة';
+  if ($('#cfgSum')) $('#cfgSum').textContent = src.trim() + ' · ' + cat.trim();
+}
+$$('#srcChips .chip').forEach(c => c.addEventListener('click', () => setTimeout(cfgSummary, 0)));
+$$('#catChips .chip').forEach(c => c.addEventListener('click', () => setTimeout(cfgSummary, 0)));
+cfgSummary();
+if ($('#cfgBtn')) $('#cfgBtn').onclick = () => {
+  openSheet('إعدادات البث', '<div id="cfgSlot"></div>');
+  const slot = $('#cfgSlot');
+  if (slot) { if ($('#srcChips')) slot.appendChild($('#srcChips')); if ($('#catChips')) slot.appendChild($('#catChips')); }
+  window.__sheetBack = () => {
+    const home = $('#cfgHome');
+    if (!home) return;
+    if ($('#srcChips')) home.appendChild($('#srcChips'));
+    if ($('#catChips')) home.appendChild($('#catChips'));
+    cfgSummary();
+  };
+};
 
 $('#startBtn').onclick = async () => {
   const title = $('#titleInput').value.trim() || ('بث ' + (session?.user?.name || ''));
@@ -2302,7 +2384,17 @@ if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
 if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
 if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
 if ($('#seeAllRecent')) $('#seeAllRecent').onclick = () => show('explore');
-if ($('#seeAllCats')) $('#seeAllCats').onclick = () => show('explore');
+if ($('#seeAllCats')) $('#seeAllCats').onclick = () => {
+  const cats = ['الكل', 'ألعاب', 'موسيقى', 'دردشة', 'طبخ', 'رياضة', 'ترفيه'];
+  const cur = (document.querySelector('#homeChips .h2-chip.on') || {}).dataset?.cat || 'الكل';
+  openSheet('اختار القسم', cats.map(c => `<button class="sheetrow ${c === cur ? 'on' : ''}" data-cat="${c}">${c}${c === cur ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`).join(''), box => {
+    box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+      const chip = Array.from(document.querySelectorAll('#homeChips .h2-chip')).find(x => x.dataset.cat === b.dataset.cat);
+      closeSheet();
+      if (chip) chip.click();
+    });
+  });
+};
 bindHomeSeg();
 if ($('#fabGo')) $('#fabGo').onclick = () => show('golive');
 
@@ -2535,17 +2627,30 @@ $('#wdBtn').onclick = async () => {
   if (amount < erMin) return toast('الحد الأدنى للسحب ' + erMin + ' ج.م');
   if (amount > erAvail) return toast('المتاح للسحب ' + egp(erAvail) + ' ج.م بس');
   if (!/^01\d{9}$/.test(vodafone)) return toast('رقم فودافون كاش لازم 11 رقم ويبدأ بـ 01');
-  wdSending = true;
-  const btn = $('#wdBtn'), label = btn.textContent;
-  btn.textContent = 'بيبعت…'; btn.style.opacity = '.6';
-  try {
-    await api('/api/withdraw', { method: 'POST', body: JSON.stringify({ amount, vodafone }) });
-    toast('تم إرسال طلب السحب'); $('#wdAmount').value = ''; loadEarnings();
-  } catch (e) {
-    toast(e.message === 'below_min' ? 'المبلغ أقل من الحد الأدنى' : e.message === 'insufficient' ? 'الرصيد المتاح مش كفاية' : 'مش قادر أبعت الطلب');
-  } finally {
-    wdSending = false; btn.textContent = label; btn.style.opacity = '';
-  }
+  openSheet('تأكيد طلب السحب',
+    `<div class="sheet-kv"><span>المبلغ</span><b>${egp(amount)} ج.م</b></div>
+     <div class="sheet-kv"><span>رقم فودافون كاش</span><b dir="ltr">${esc(vodafone)}</b></div>
+     <div class="sheet-kv"><span>هيوصلك</span><b>بعد موافقة الإدارة</b></div>
+     <div class="sub" style="margin-top:10px;font-size:11.5px;line-height:1.7">التحويل بيتم باليد على الرقم ده. لو الرقم غلط، اطلب من الإدارة تلغي الطلب.</div>
+     <button class="sheet-cta" id="wdConfirm">أكيد، ابعت الطلب</button>`,
+    box => {
+      box.querySelector('#wdConfirm').onclick = async () => {
+        if (wdSending) return;
+        wdSending = true;
+        const b = box.querySelector('#wdConfirm');
+        b.textContent = 'بيبعت…'; b.style.opacity = '.7';
+        try {
+          await api('/api/withdraw', { method: 'POST', body: JSON.stringify({ amount, vodafone }) });
+          closeSheet();
+          toast('تم إرسال طلب السحب');
+          $('#wdAmount').value = '';
+          loadEarnings();
+        } catch (e) {
+          closeSheet();
+          toast(e.message === 'below_min' ? 'المبلغ أقل من الحد الأدنى' : e.message === 'insufficient' ? 'الرصيد المتاح مش كفاية' : 'مش قادر أبعت الطلب');
+        } finally { wdSending = false; }
+      };
+    });
 };
 
 if ($('#vfCopy')) $('#vfCopy').onclick = async () => {
