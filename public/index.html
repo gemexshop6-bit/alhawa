@@ -485,7 +485,7 @@
       <div class="iconbtn" id="watchGift" style="display:none;width:36px;height:36px;border-radius:13px;background:rgba(8,11,17,.58)"><svg class="ic" style="width:18px;height:18px"><use href="#i-gift"/></svg></div>
       <div class="iconbtn" id="roomRotate" style="display:none;width:36px;height:36px;border-radius:13px;background:rgba(8,11,17,.58)" aria-label="بالعرض"><svg class="ic" style="width:18px;height:18px"><use href="#i-rotate"/></svg></div>
       <div class="iconbtn" id="watchClose" style="width:36px;height:36px;border-radius:13px;background:rgba(8,11,17,.58)"><svg class="ic" style="width:18px;height:18px"><use href="#i-close"/></svg></div>
-      <div class="btn sm" id="recBtn" style="display:none;height:36px;border-radius:13px;padding:0 11px;font-size:11.5px;gap:6px;align-items:center;background:rgba(8,11,17,.62)">
+      <div class="btn sm" id="recBtn" style="display:none;height:36px;border-radius:13px;padding:0 11px;font-size:11.5px;gap:6px;align-items:center;background:rgba(8,11,17,.62);overflow:hidden;white-space:nowrap;flex:0 0 auto">
         <span id="recDot" style="width:8px;height:8px;border-radius:50%;background:#FF2D55;display:inline-block"></span><span id="recLbl">سجّل بثك</span>
       </div>
       <div class="iconbtn" id="roomTools" style="display:none;width:36px;height:36px;border-radius:13px;background:rgba(8,11,17,.58)"><svg class="ic" style="width:18px;height:18px"><use href="#i-gear"/></svg></div>
@@ -504,7 +504,7 @@
     </div>
     <div id="screenTag" style="position:absolute;top:150px;right:14px;z-index:8;display:none;align-items:center;gap:6px;background:rgba(8,11,17,.7);border:1px solid rgba(255,198,61,.5);border-radius:12px;padding:5px 10px;font-size:10.5px;font-weight:900;color:#FFDC85">
       <svg class="ic" style="width:13px;height:13px"><use href="#i-monitor"/></svg>بيشارك شاشته</div>
-    <div id="camRail" style="position:absolute;left:12px;bottom:158px;z-index:8;display:none;flex-direction:column;gap:8px"></div>
+    <div id="camRail" style="position:absolute;left:12px;top:118px;bottom:auto;z-index:8;display:none;flex-direction:column;gap:8px;max-height:calc(100% - 240px);overflow-y:auto"></div>
     <div id="battleStrip" class="battleStrip" hidden></div>
     <div id="roundBanner" class="hidden" style="position:absolute;top:150px;right:14px;left:14px;z-index:7;display:flex;align-items:center;gap:8px;background:rgba(8,11,17,.62);border:1px solid rgba(255,198,61,.45);border-radius:14px;padding:8px 11px;backdrop-filter:blur(12px)">
       <svg style="width:16px;height:16px;stroke:#FFC63D;fill:none;stroke-width:2"><use href="#i-fire"/></svg>
@@ -533,10 +533,10 @@
     </div>
     <div class="pad" id="hostStrip" style="display:none;position:absolute;bottom:76px;right:0;left:0;z-index:7">
       <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px">
-        <div id="hostStats" style="flex:1;min-width:0;font-size:11px;font-weight:900;color:#C3CEE0">—</div>
-        <div class="btn sm" id="hostLockChat" style="height:28px;padding:0 9px;font-size:10.5px">قفل الشات</div>
-        <div class="btn sm" id="hostWords" style="height:28px;padding:0 9px;font-size:10.5px">كلمات محظورة</div>
-        <div class="btn sm" id="camAdd" style="height:28px;padding:0 9px;font-size:10.5px">كاميرا تانية</div>
+        <div id="hostStats" style="flex:1;min-width:0;font-size:11px;font-weight:900;color:#C3CEE0;direction:rtl;unicode-bidi:plaintext">—</div>
+        <div class="iconbtn" id="hostLockChat" title="قفل الشات" aria-label="قفل الشات" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)"><svg class="ic" style="width:15px;height:15px"><use href="#i-lock"/></svg></div>
+        <div class="iconbtn" id="hostWords" title="كلمات محظورة" aria-label="كلمات محظورة" style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)"><svg class="ic" style="width:15px;height:15px"><use href="#i-shield"/></svg></div>
+        <div class="btn sm" id="camAdd" style="height:30px;border-radius:15px;padding:0 11px;font-size:10.5px;gap:5px;background:var(--acc);color:#fff;border:none"><svg class="ic" style="width:14px;height:14px;stroke:#fff"><use href="#i-cam"/></svg>كاميرا تانية</div>
       </div>
     </div>
     <div class="chat" id="roomChat"></div>

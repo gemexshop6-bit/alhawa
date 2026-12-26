@@ -1272,7 +1272,7 @@ function camTileRender() {
   const list = Array.from(camFeeds.entries());
   if (!isHost || !list.length) { rail.style.display = 'none'; rail.innerHTML = ''; return; }
   rail.style.display = 'flex';
-  rail.innerHTML = list.map(([id, f]) => `<div data-cam="${esc(id)}" style="position:relative;width:64px;height:88px;border-radius:12px;overflow:hidden;border:2px solid ${f.main ? 'var(--acc)' : 'rgba(255,255,255,.22)'};background:#000">
+  rail.innerHTML = list.map(([id, f]) => `<div data-cam="${esc(id)}" style="position:relative;width:56px;height:76px;border-radius:10px;overflow:hidden;flex:0 0 auto;border:2px solid ${f.main ? 'var(--acc)' : 'rgba(255,255,255,.22)'};background:#000">
       <video autoplay playsinline muted data-camvid="${esc(id)}" style="width:100%;height:100%;object-fit:cover"></video>
       <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.62);font-size:8.5px;font-weight:900;text-align:center;padding:2px 0">${f.main ? 'في المشهد' : 'كاميرا'}</div>
     </div>`).join('');
@@ -1659,7 +1659,7 @@ function paintHostStrip() {
   strip.style.display = 'block';
   const v = $('#roomViewers')?.textContent || '0';
   const coins = roomMeta?.coins || 0;
-  if ($('#hostStats')) $('#hostStats').textContent = 'مشاهدين ' + v + ' · ' + coins + ' كوين';
+  if ($('#hostStats')) $('#hostStats').innerHTML = '<span dir="ltr">' + v + '</span> مشاهد · <span dir="ltr">' + coins + '</span> كوين';
   if ($('#hostLockChat')) $('#hostLockChat').textContent = roomMeta?.chatLocked ? 'فتح الشات' : 'قفل الشات';
 }
 
