@@ -1770,7 +1770,7 @@ async function handleRequest(req, env, ctx) {
           if (b.status === 'paid') {
             try {
               const pl = (await getJson(env, 'led:platform')) || [];
-              pl.push({ id: uid(6), at: Date.now(), kind: 'payout', amount: Number(w.amount) || 0, userName: w.userName || '', vodafone: w.vodafone || '', withdrawalId: w.id });
+              pl.push({ id: uid(6), at: Date.now(), kind: 'payout', amount: Number(w.amount) || 0, userName: w.userName || '', vodafone: w.vodafone || '', withdrawalId: w.id, demo: !!w.demo });
               await putJson(env, 'led:platform', pl.slice(-3000));
             } catch {}
           }
@@ -1812,7 +1812,10 @@ async function handleRequest(req, env, ctx) {
         if (b.action === 'clear') {
           const strip = async (key) => { const arr = (await getJson(env, key)) || []; const left = arr.filter(x => !x.demo); await putJson(env, key, left); return arr.length - left.length; };
           const n1 = await strip('led:' + target.id);
-          const n2 = await strip('led:platform');
+          const plat = (await getJson(env, 'led:platform')) || [];
+          const platLeft = plat.filter(x => !x.demo && !(x.kind === 'payout' && String(x.withdrawalId || '').indexOf('demo') === 0));
+          await putJson(env, 'led:platform', platLeft);
+          const n2 = plat.length - platLeft.length;
           const n3 = await strip('wd:' + target.id);
           const all = (await getJson(env, 'withdrawals')) || [];
           const left = all.filter(x => !(x.demo && x.userId === target.id));
