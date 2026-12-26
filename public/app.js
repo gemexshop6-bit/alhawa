@@ -270,6 +270,18 @@ function recentRow2(r) {
   </button>`;
 }
 
+function liveCard3(r) {
+  const t = thumbUrl(r);
+  return `<button class="live3" data-room="${r.id}">
+    <div class="sh">${t ? `<img src="${t}" alt="" loading="lazy" decoding="async">` : phHTML(r)}
+      <span class="lv"><i></i>LIVE</span>
+      <span class="ey"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>
+      <div class="gr"></div>
+      <div class="tx"><div class="tt">${esc(r.title)}</div><div class="hh">${esc(r.hostName)}</div></div>
+    </div>
+  </button>`;
+}
+
 function catCards2() {
   return CATS.map(([ic, n]) => `<button class="h2-cat" data-cat="${esc(n)}">
     <div class="ic-wrap"><svg class="ic"><use href="#${ic}"/></svg></div><span>${esc(n)}</span></button>`).join('');
@@ -396,26 +408,47 @@ function paintSection(headSel, gridSel, items, htmlFn) {
   grid.innerHTML = items.map(htmlFn).join('');
 }
 
+let homeLive = [], homeRecent = [], homeFeed = 'you';
+function watchedHosts() { try { return JSON.parse(localStorage.getItem('alhawa_watched') || '[]') || []; } catch { return []; } }
+function feedRooms() {
+  if (homeFeed !== 'following') return homeLive;
+  const w = watchedHosts();
+  return homeLive.filter(r => w.indexOf(r.id) >= 0 || w.indexOf(r.hostId) >= 0 || w.indexOf(r.hostName) >= 0);
+}
+function followEmpty() {
+  return `<div class="h3-empty"><div class="e1">متابعش حد لسه</div>
+    <div class="e2">افتح أي بث ودوس «متابعة» وهتلاقيه هنا أول ما يبدأ</div></div>`;
+}
+function bindHomeSeg() {
+  const box = $('#homeSeg');
+  if (!box || box._b) return;
+  box._b = 1;
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    box.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    homeFeed = b.dataset.feed || 'you';
+    renderRooms(homeLive, homeRecent);
+  });
+}
 function renderRooms(rooms, recent) {
   const hero = $('#heroWrap'), grid = $('#roomsGrid');
   if (!hero || !grid) return;
   if ($('#homeCats')) { $('#homeCats').innerHTML = catCards2(); $$('#homeCats .h2-cat').forEach(el => el.onclick = () => { const c = Array.from(document.querySelectorAll('#homeChips .h2-chip')).find(x => x.dataset.cat === el.dataset.cat); if (c) c.click(); else toast('القسم ده لسه فاضي'); }); }
-  if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = (rooms || []).length > 1 ? 'flex' : 'none';
-  const live = rooms || [];
-  paintSection('#suggestHead', '#suggestGrid', suggestRooms(live.slice(1)), roomCard2);
-  paintSection('#recentHead', '#recentGrid', recent || [], recentRow2);
+  homeLive = rooms || []; homeRecent = recent || [];
+  if ($('#mostWatchedHead')) $('#mostWatchedHead').style.display = 'none';
+  paintSection('#suggestHead', '#suggestGrid', [], roomCard2);
+  paintSection('#recentHead', '#recentGrid', homeRecent, recentRow2);
   $$('#recentGrid [data-recent]').forEach(el => el.onclick = () => toast('البث ده خلص — التسجيل لسه مش متاح'));
-  $$('#suggestGrid [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
+  const live = feedRooms();
   if (!live.length) {
-    hero.innerHTML = homeEmpty();
+    hero.innerHTML = homeFeed === 'following' ? followEmpty() : homeEmpty();
     grid.innerHTML = '';
     bindGo(hero);
     return;
   }
-  hero.innerHTML = heroCard2(live[0]);
-  grid.innerHTML = live.slice(1).map(roomCard2).join('') || '';
-  $$('#roomsGrid [data-room], #heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
-  if (hero.firstElementChild) hero.firstElementChild.onclick = () => enterRoom(live[0].id, false);
+  hero.innerHTML = live.map(liveCard3).join('');
+  grid.innerHTML = '';
+  $$('#heroWrap [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
   /* warm the player while the user is still browsing, so tapping a stream starts it at once */
   if (live.length) { const warm = () => prefetchLiveKit(); if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 }); else setTimeout(warm, 1500); }
 }
@@ -2260,6 +2293,7 @@ if ($('#watchGift')) $('#watchGift').onclick = () => {
 if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
 if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
 if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
+bindHomeSeg();
 if ($('#fabGo')) $('#fabGo').onclick = () => show('golive');
 
 if ($('#railLike')) $('#railLike').onclick = async () => {
