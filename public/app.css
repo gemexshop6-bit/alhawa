@@ -402,8 +402,7 @@ input,.field input{min-height:24px}
 .h2-hero .hero2{position:relative;display:block;width:100%;border-radius:18px;overflow:hidden;background:#171009;border:0;padding:0;text-align:right;color:inherit;font-family:inherit}
 .h2-hero .shot{position:relative;width:100%;aspect-ratio:16/10;background:#171009}
 .h2-hero .shot img,.h2-grid .shot img{width:100%;height:100%;object-fit:cover;display:block}
-.h2-hero .shot .ph,.h2-grid .shot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
-  background:#161616}
+.h2-hero .shot .ph,.h2-grid .shot .ph{position:absolute;inset:0;display:grid;place-items:center;background:#161616}
 .h2-hero .shot .ph svg,.h2-grid .shot .ph svg{width:52px;height:52px;stroke:rgba(34,217,122,.55);fill:none;stroke-width:1.5}
 .h2-grid .shot .ph svg{width:36px;height:36px}
 .h2-hero .grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,5,3,0) 46%,rgba(8,5,3,.42) 72%,rgba(8,5,3,.90) 100%)}
@@ -452,8 +451,7 @@ input,.field input{min-height:24px}
 .h2-recent{display:flex;align-items:center;gap:12px;width:100%;padding:9px 8px;background:none;border:0;font-family:inherit;text-align:right;color:inherit;border-bottom:1px solid rgba(255,255,255,.05)}
 .h2-recent .rshot{width:54px;height:54px;border-radius:11px;overflow:hidden;flex:0 0 auto;background:#171009;position:relative}
 .h2-recent .rshot img{width:100%;height:100%;object-fit:cover;display:block}
-.h2-recent .rshot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
-  background:#161616}
+.h2-recent .rshot .ph{position:absolute;inset:0;display:grid;place-items:center;background:#161616}
 .h2-recent .rshot .ph svg{width:22px;height:22px;stroke:rgba(34,217,122,.6);fill:none;stroke-width:1.6}
 .h2-recent .rtxt{flex:1;min-width:0}
 .h2-recent .t{font-size:13.5px;font-weight:900;color:#FFF9F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
