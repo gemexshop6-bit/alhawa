@@ -1285,7 +1285,7 @@ async function handleRequest(req, env, ctx) {
           try {
             const uk = 'use:' + monthKey();
             const cur = Number(await env.KV.get(uk)) || 0;
-            await env.KV.put(uk, String(Math.round((cur + addMin) * 10) / 10));
+            await env.KV.put(uk, String(Math.round((cur + addMin) * 100) / 100));
           } catch {}
         }
       }
