@@ -768,6 +768,7 @@ if ($('#titleSave')) $('#titleSave').onclick = async () => {
 let meGifts = 0, meFollowers = 0;
 async function loadProfile() {
   let u = session?.user; if (!u) return;
+  const earnP = api('/api/earnings').catch(() => null);   /* start it now: it is the slowest call on this screen */
   try {
     const fresh = await api('/api/me');
     if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
@@ -806,8 +807,9 @@ async function loadProfile() {
   $('#statCoins').textContent = u.coins ?? 0;
   $('#statFollowers').textContent = (typeof meFollowers === 'number' ? meFollowers : 0);
   if ($('#statEarn')) $('#statEarn').textContent = '—';
-  api('/api/earnings').then(d => {
-    const bal = Number(d && d.balance) || 0;
+  earnP.then(d => {
+    if (!d) return;
+    const bal = Number(d.balance) || 0;
     if ($('#statEarn')) { $('#statEarn').textContent = egp(bal); $('#statEarn').style.fontSize = bal >= 1000 ? '14px' : ''; }
   }).catch(() => {});
   loadTeam(); loadReferral();
