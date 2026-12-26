@@ -266,7 +266,7 @@ function recentRow2(r) {
   return `<button class="h2-recent" data-recent="${r.id}">
     <div class="rshot">${t ? `<img src="${t}" alt="" loading="lazy">` : phHTML(r)}</div>
     <div class="rtxt"><div class="t">${esc(r.title)}</div><div class="h">${esc(r.hostName)} · بث خلص</div></div>
-    <svg class="ic" style="width:16px;height:16px;stroke:#6B5D53;fill:none;stroke-width:2"><use href="#i-back"/></svg>
+    <svg class="ic" style="width:16px;height:16px;stroke:#6B5D53;fill:none;stroke-width:2;transform:scaleX(-1)"><use href="#i-back"/></svg>
   </button>`;
 }
 
@@ -2301,6 +2301,8 @@ if ($('#watchGift')) $('#watchGift').onclick = () => {
 if ($('#coinPill')) $('#coinPill').onclick = () => show('wallet');
 if ($('#bellBtn')) $('#bellBtn').onclick = () => show('notif');
 if ($('#seeAll')) $('#seeAll').onclick = () => show('explore');
+if ($('#seeAllRecent')) $('#seeAllRecent').onclick = () => show('explore');
+if ($('#seeAllCats')) $('#seeAllCats').onclick = () => show('explore');
 bindHomeSeg();
 if ($('#fabGo')) $('#fabGo').onclick = () => show('golive');
 
