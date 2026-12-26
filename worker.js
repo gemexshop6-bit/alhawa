@@ -235,10 +235,11 @@ async function sha256hex(str) {
 async function isAdmin(env, req) {
   const k = req.headers.get('x-admin-key') || '';
   if (!k) return false;
-  if (env.ADMIN_PASS && k === env.ADMIN_PASS) return true;
+  /* a rotated key in KV always wins: once the owner changes the password, the old one stops working */
   const stored = await env.KV.get('adminKey');
-  if (!stored) return false;
-  return (await sha256hex(k)) === stored;
+  if (stored) return (await sha256hex(k)) === stored;
+  if (env.ADMIN_PASS && k === env.ADMIN_PASS) return true;
+  return false;
 }
 
 const PACKAGES = [
@@ -1805,7 +1806,15 @@ async function handleRequest(req, env, ctx) {
         }
         return j({ users, rooms, orders: orders.slice(-100).reverse(), settings: st, gifts: await giftsList(env), packages: await packagesList(env) });
       }
-      if (p === '/api/admin/user' && req.method === 'POST') {
+      if (p === '/api/admin/setkey' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const nk = String(b.key || '');
+      if (nk.length < 12) return j({ error: 'too_short' }, 400);
+      await env.KV.put('adminKey', await sha256hex(nk));
+      await audit(env, 'admin', 'admin_key_change', 'لوحة الإدارة', {});
+      return j({ ok: true });
+    }
+    if (p === '/api/admin/user' && req.method === 'POST') {
         const b = await req.json().catch(() => ({}));
         if (b.action === 'delete') {
           const du = await getJson(env, 'u:' + b.id); if (!du) return j({ error: 'not_found' }, 404);

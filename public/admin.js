@@ -331,6 +331,16 @@ $('#enter').onclick = async () => {
     if (msg) { msg.textContent = 'كلمة السر غلط'; msg.style.display = 'block'; }
   }
 };
+if ($('#setKey')) $('#setKey').onclick = () => {
+  const nk = ($('#newKey').value || '').trim();
+  if (nk.length < 12) return toast('كلمة السر لازم ١٢ حرف على الأقل');
+  run(async () => {
+    await api('/api/admin/setkey', { method: 'POST', body: JSON.stringify({ key: nk }) });
+    key = nk;
+    localStorage.setItem('alhawa_admin', key);
+    $('#newKey').value = '';
+  }, 'اتغيرت كلمة السر — القديمة بقت لاغية');
+};
 $('#refresh').onclick = load;
 $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter').click(); });
 if (key) {
