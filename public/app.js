@@ -65,7 +65,7 @@ function storageBusy() {
 async function api(path, opts = {}) {
   let res;
   try {
-    res = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(session ? { authorization: 'Bearer ' + session.token } : {}), ...(opts.headers || {}) } });
+    res = await fetch(path, { cache: 'no-store', ...opts, headers: { 'content-type': 'application/json', ...(session ? { authorization: 'Bearer ' + session.token } : {}), ...(opts.headers || {}) } });
   } catch (e) {
     noteFail();
     throw e;
