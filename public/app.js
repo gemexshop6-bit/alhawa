@@ -737,6 +737,7 @@ if ($('#titleSave')) $('#titleSave').onclick = async () => {
   }
 };
 
+let meGifts = 0, meFollowers = 0;
 async function loadProfile() {
   let u = session?.user; if (!u) return;
   try {
@@ -744,11 +745,15 @@ async function loadProfile() {
     if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
   } catch {}
   $('#profName').textContent = u.name;
-  api('/api/follow?userId=' + encodeURIComponent(u.id)).then(d => { if ($('#statFollowers')) $('#statFollowers').textContent = d.followers || 0; }).catch(() => {});
-  $('#profTag').textContent = '@' + u.name + (u.title ? ' · ' + u.title : '');
-  if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
+  const handle = (u.name || '').trim().replace(/\s+/g, '_');
+  $('#profTag').textContent = '@' + handle + (u.title ? ' · ' + u.title : '');
+  if ($('#titleVal')) $('#titleVal').textContent = u.title || 'لقب يظهر جنب اسمك — للداعمين';
   try {
     const d = await api('/api/me');
+    if (typeof d.giftsSent === 'number') meGifts = d.giftsSent;
+    if (typeof d.followers === 'number') meFollowers = d.followers;
+    if ($('#statGifts')) $('#statGifts').textContent = meGifts || 0;
+    if ($('#statFollowers')) $('#statFollowers').textContent = meFollowers || 0;
     if (d.level && $('#levelCard')) {
       const l = d.level;
       const pct = l.nextXp ? Math.min(100, Math.round((l.levelXp / l.nextXp) * 100)) : 100;
@@ -763,12 +768,15 @@ async function loadProfile() {
       if (row) row.insertAdjacentHTML('afterbegin', `<div class="badge" style="background:rgba(255,198,61,.16);border-color:rgba(255,198,61,.45);color:#FFDC85"><svg><use href="#i-crown"/></svg>توب ${d.monthlyRank} الشهر</div>`);
     }
   } catch {}
-  $('#profAv').textContent = u.name.trim().charAt(0);
+  const nm = (u.name || '').trim();
+  const initial = /^[\u0600-\u06FF]/.test(nm) ? nm.slice(0, 2) : nm.charAt(0).toUpperCase();
+  if ($('#profAv')) { $('#profAv').textContent = initial || '؟'; $('#profAv').style.fontSize = initial.length > 1 ? '24px' : '30px'; }
   $('#statCoins').textContent = u.coins ?? 0;
-  api('/api/me').then(d => { if ($('#statGifts') && typeof d.giftsSent === 'number') $('#statGifts').textContent = d.giftsSent; }).catch(() => {});
+  $('#statGifts').textContent = (typeof meGifts === 'number' ? meGifts : 0);
+  $('#statFollowers').textContent = (typeof meFollowers === 'number' ? meFollowers : 0);
   loadTeam(); loadReferral();
   let rooms = [];
-  try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostName === u.name); } catch {}
+  try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
   $('#profStreams').innerHTML = rooms.length ? `<div class="grid">${rooms.map(roomCard).join('')}</div>`
     : emptyBox('i-play', 'لسه مبثتش حاجة', 'ابدأ بثك الأول وهتلاقيه هنا');

@@ -1862,12 +1862,12 @@ async function handleRequest(req, env, ctx) {
         });
         const promoGross = 50;
         platLed.push({ id: uid(6), at: now - 3 * DAY - 227 * 60000, kind: 'promo', roomId: 'demop', roomTitle: 'بث أحمد', fromId: 'demo', from: 'أحمد', coins: 100, grossEgp: promoGross, hostEgp: 0, platformEgp: promoGross, minutes: 30, demo: true });
-        platLed.push({ id: uid(6), at: now - 6 * DAY - 349 * 60000, kind: 'payout', amount: 200, userName: target.name, vodafone: '01006846277', withdrawalId: 'demowd2', demo: true });
+        platLed.push({ id: uid(6), at: now - 6 * DAY - 349 * 60000, kind: 'payout', amount: 200, userName: target.name, vodafone: VODAFONE_NUMBER, withdrawalId: 'demowd2', demo: true });
         await putJson(env, 'led:' + target.id, hostLed.slice(-2000));
         await putJson(env, 'led:platform', platLed.slice(-3000));
         const wd = [
-          { id: 'demowd1', userId: target.id, userName: target.name, amount: 300, vodafone: '01006846277', status: 'pending', at: now - 1 * DAY - 193 * 60000, demo: true },
-          { id: 'demowd2', userId: target.id, userName: target.name, amount: 200, vodafone: '01006846277', status: 'paid', at: now - 6 * DAY - 71 * 60000, decidedAt: now - 5 * DAY - 388 * 60000, demo: true }
+          { id: 'demowd1', userId: target.id, userName: target.name, amount: 300, vodafone: VODAFONE_NUMBER, status: 'pending', at: now - 1 * DAY - 193 * 60000, demo: true },
+          { id: 'demowd2', userId: target.id, userName: target.name, amount: 200, vodafone: VODAFONE_NUMBER, status: 'paid', at: now - 6 * DAY - 71 * 60000, decidedAt: now - 5 * DAY - 388 * 60000, demo: true }
         ];
         const allWd = ((await getJson(env, 'withdrawals')) || []).filter(x => !(x.demo && x.userId === target.id));
         await putJson(env, 'withdrawals', allWd.concat(wd).slice(-500));
