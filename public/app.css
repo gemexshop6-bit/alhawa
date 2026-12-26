@@ -655,6 +655,7 @@ input,.field input{min-height:24px}
   #s-room .topbar .pill{padding:0 8px}
   #s-room.viewer .topbar .iconbtn{width:32px;height:32px;border-radius:11px}
   /* the comments box: small, rounded, floating over the black side of the stage */
+  body.room-on #app{max-width:none}
   #s-room.viewer #wbottom{left:10px;right:auto;top:52px;bottom:10px;width:var(--side-w);height:auto;
     border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(9,10,16,.86);
     backdrop-filter:blur(18px);overflow:hidden}
@@ -679,5 +680,5 @@ input,.field input{min-height:24px}
 #s-room.viewer .topbar .hn,#s-room.viewer .topbar .hs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #s-room.viewer #followBtn{font-size:10.5px;padding:0 9px;height:30px;border-radius:10px}
 #s-room.viewer .topbar .pill{padding:0 8px;height:30px}
-/* a taller picture: the comments list never eats more than a third of the screen */
-#s-room.viewer .wchat{max-height:32vh}
+/* a taller picture: in portrait the comments list never eats more than a third of the screen */
+@media (orientation:portrait){#s-room.viewer .wchat{max-height:32vh}}

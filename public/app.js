@@ -140,6 +140,8 @@ function show(name, opts = {}) {
   if (opts.back) backTarget = curScreen;
   curScreen = name;
   $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
+  /* a stream in landscape uses the whole screen, not the 520px phone column */
+  document.body.classList.toggle('room-on', name === 'room');
   if (name === 'home') { loadRooms(); refreshNotifDot(); }
   if (name === 'explore') loadExplore();
   if (name === 'clips') loadClips();
@@ -988,6 +990,15 @@ function stageBandHeight() {
 function fitStageOverlap() {
   const fb = $('#vidFallback');
   if (!fb) return;
+  /* the viewer's picture area is already sized by the sheet below it, so the state just centres */
+  if (document.querySelector('#s-room.viewer')) {
+    const land = window.innerWidth > window.innerHeight;
+    fb.style.paddingTop = (land ? 56 : 96) + 'px';
+    fb.style.paddingBottom = '20px';
+    ['#vfAv', '#vfName', '#vfMsg'].forEach(sel => { const el = $(sel); if (el) el.style.display = ''; });
+    if ($('#vfMsg')) $('#vfMsg').style.fontSize = '';
+    return;
+  }
   const H = window.innerHeight || 700;
   const band = stageBandHeight();
   const topPad = 140;
