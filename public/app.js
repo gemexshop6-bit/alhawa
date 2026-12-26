@@ -750,9 +750,7 @@ async function loadProfile() {
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'لقب يظهر جنب اسمك — للداعمين';
   try {
     const d = await api('/api/me');
-    if (typeof d.giftsSent === 'number') meGifts = d.giftsSent;
     if (typeof d.followers === 'number') meFollowers = d.followers;
-    if ($('#statGifts')) $('#statGifts').textContent = meGifts || 0;
     if ($('#statFollowers')) $('#statFollowers').textContent = meFollowers || 0;
     if (d.level && $('#levelCard')) {
       const l = d.level;
@@ -772,8 +770,11 @@ async function loadProfile() {
   const initial = /^[\u0600-\u06FF]/.test(nm) ? nm.slice(0, 2) : nm.charAt(0).toUpperCase();
   if ($('#profAv')) { $('#profAv').textContent = initial || '؟'; $('#profAv').style.fontSize = initial.length > 1 ? '24px' : '30px'; }
   $('#statCoins').textContent = u.coins ?? 0;
-  $('#statGifts').textContent = (typeof meGifts === 'number' ? meGifts : 0);
   $('#statFollowers').textContent = (typeof meFollowers === 'number' ? meFollowers : 0);
+  api('/api/earnings').then(d => {
+    const bal = Number(d && d.balance) || 0;
+    if ($('#statEarn')) { $('#statEarn').textContent = egp(bal); $('#statEarn').style.fontSize = bal >= 1000 ? '14px' : ''; }
+  }).catch(() => {});
   loadTeam(); loadReferral();
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
