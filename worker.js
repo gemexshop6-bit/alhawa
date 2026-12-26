@@ -1821,12 +1821,12 @@ async function handleRequest(req, env, ctx) {
           return j({ ok: true, removed: n1 + n2 + n3 + (all.length - left.length) });
         }
         const rows = [
-          { gift: 'وردة', from: 'سارة', gross: 25, days: 2 },
-          { gift: 'تاج', from: 'محمد', gross: 50, days: 4 },
-          { gift: 'سوبر شات', from: 'نور', gross: 100, days: 5, kind: 'superchat' },
-          { gift: 'صاروخ', from: 'كريم', gross: 200, days: 7 },
-          { gift: 'قلعة', from: 'مي', gross: 400, days: 8 },
-          { gift: 'إكليل', from: 'يوسف', gross: 500, days: 9 }
+          { gift: 'وردة', from: 'سارة', gross: 25, days: 2, mins: 41, title: 'بث أحمد' },
+          { gift: 'تاج', from: 'محمد', gross: 50, days: 4, mins: 137, title: 'ليلة طرب' },
+          { gift: 'سوبر شات', from: 'نور', gross: 100, days: 5, mins: 263, title: 'شطرنج مباشر', kind: 'superchat' },
+          { gift: 'صاروخ', from: 'كريم', gross: 200, days: 7, mins: 419, title: 'بث أحمد' },
+          { gift: 'قلعة', from: 'مي', gross: 400, days: 8, mins: 507, title: 'قهوة وكلام' },
+          { gift: 'إكليل', from: 'يوسف', gross: 500, days: 9, mins: 611, title: 'ليلة طرب' }
         ];
         const st2 = await getSettings(env);
         const split = typeof st2.earningsSplit === 'number' ? st2.earningsSplit : 50;
@@ -1838,19 +1838,19 @@ async function handleRequest(req, env, ctx) {
           const hostEgp = Math.round(gross * split) / 100;
           const platformEgp = Math.round((gross - hostEgp) * 100) / 100;
           hostTotal += hostEgp; platTotal += platformEgp; grossTotal += gross;
-          const at = now - r.days * DAY - i * 3600000;
-          const base = { id: uid(6), at, kind: r.kind || 'gift', roomId: 'demo' + i, roomTitle: 'بث الليل', giftName: r.gift, fromId: 'demo', from: r.from, coins: Math.round(gross / 0.5), grossEgp: gross, sharePct: split, hostEgp, platformEgp, demo: true };
+          const at = now - r.days * DAY - (r.mins || (i * 97 + 53)) * 60000;
+          const base = { id: uid(6), at, kind: r.kind || 'gift', roomId: 'demo' + i, roomTitle: r.title || 'بث أحمد', giftName: r.gift, fromId: 'demo', from: r.from, coins: Math.round(gross / 0.5), grossEgp: gross, sharePct: split, hostEgp, platformEgp, demo: true };
           hostLed.push(base);
           platLed.push({ ...base, kind: (r.kind || 'gift') + '_p' });
         });
         const promoGross = 50;
-        platLed.push({ id: uid(6), at: now - 3 * DAY, kind: 'promo', roomId: 'demop', roomTitle: 'بث الليل', fromId: 'demo', from: 'أحمد', coins: 100, grossEgp: promoGross, hostEgp: 0, platformEgp: promoGross, minutes: 30, demo: true });
-        platLed.push({ id: uid(6), at: now - 6 * DAY, kind: 'payout', amount: 200, userName: target.name, vodafone: '01006846277', withdrawalId: 'demowd2', demo: true });
+        platLed.push({ id: uid(6), at: now - 3 * DAY - 227 * 60000, kind: 'promo', roomId: 'demop', roomTitle: 'بث أحمد', fromId: 'demo', from: 'أحمد', coins: 100, grossEgp: promoGross, hostEgp: 0, platformEgp: promoGross, minutes: 30, demo: true });
+        platLed.push({ id: uid(6), at: now - 6 * DAY - 349 * 60000, kind: 'payout', amount: 200, userName: target.name, vodafone: '01006846277', withdrawalId: 'demowd2', demo: true });
         await putJson(env, 'led:' + target.id, hostLed.slice(-2000));
         await putJson(env, 'led:platform', platLed.slice(-3000));
         const wd = [
-          { id: 'demowd1', userId: target.id, userName: target.name, amount: 300, vodafone: '01006846277', status: 'pending', at: now - 1 * DAY, demo: true },
-          { id: 'demowd2', userId: target.id, userName: target.name, amount: 200, vodafone: '01006846277', status: 'paid', at: now - 6 * DAY, decidedAt: now - 5 * DAY, demo: true }
+          { id: 'demowd1', userId: target.id, userName: target.name, amount: 300, vodafone: '01006846277', status: 'pending', at: now - 1 * DAY - 193 * 60000, demo: true },
+          { id: 'demowd2', userId: target.id, userName: target.name, amount: 200, vodafone: '01006846277', status: 'paid', at: now - 6 * DAY - 71 * 60000, decidedAt: now - 5 * DAY - 388 * 60000, demo: true }
         ];
         const allWd = ((await getJson(env, 'withdrawals')) || []).filter(x => !(x.demo && x.userId === target.id));
         await putJson(env, 'withdrawals', allWd.concat(wd).slice(-500));

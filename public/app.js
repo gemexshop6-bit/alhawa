@@ -2497,28 +2497,29 @@ if ($('#boxBtn')) $('#boxBtn').onclick = async () => {
 };
 
 
+function egp(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 let erMin = 100, erAvail = 0;
 async function loadEarnings() {
   try {
     const d = await api('/api/earnings');
     erMin = Number(d.minWithdraw) || 100;
     erAvail = Number(d.balance) || 0;
-    $('#erAvail').textContent = d.balance.toFixed(2);
-    $('#erTotal').textContent = d.total.toFixed(2) + ' ج.م';
-    $('#erPaid').textContent = d.paidOut.toFixed(2) + ' ج.م';
-    $('#erPending').textContent = d.pendingOut.toFixed(2) + ' ج.م';
+    $('#erAvail').textContent = egp(d.balance);
+    $('#erTotal').textContent = egp(d.total) + ' ج.م';
+    $('#erPaid').textContent = egp(d.paidOut) + ' ج.م';
+    $('#erPending').textContent = egp(d.pendingOut) + ' ج.م';
     $('#erMin').textContent = 'الحد الأدنى ' + d.minWithdraw + ' ج.م';
     const stLabel = { pending: 'قيد المراجعة', approved: 'اتوافق عليه', rejected: 'مرفوض', paid: 'اتحوّل' };
     $('#wdList').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div>
-      <div class="tt"><div class="t1">${w.amount.toFixed(2)} ج.م</div><div class="t2">${fmtTime(w.at)} · ${esc(w.vodafone)}</div></div>
+      <div class="tt"><div class="t1">${egp(w.amount)} ج.م</div><div class="t2">${fmtTime(w.at)} · ${esc(w.vodafone)}</div></div>
       <div class="val" style="color:${w.status === 'paid' ? '#7EE2B8' : w.status === 'rejected' ? '#FF9DB0' : '#FFDC85'}">${stLabel[w.status] || w.status}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">مفيش طلبات سحب</div></div></div>';
     $('#erTx').innerHTML = d.tx.length ? d.tx.map(t => `<div class="row-item">
       <div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div>
       <div class="tt"><div class="t1">${esc(t.giftName)} من ${esc(t.from)}</div>
         <div class="t2">${esc(t.roomTitle || '')} · ${fmtTime(t.at)} · ${t.sharePct}%</div></div>
-      <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${t.hostEgp.toFixed(2)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
+      <div class="val" style="color:${t.mature ? '#7EE2B8' : 'var(--dim2)'}">${egp(t.hostEgp)} ج.م${t.mature ? '' : ' · مستني'}</div></div>`).join('')
       : '<div class="row-item"><div class="tt"><div class="t2">لسه مفيش أرباح — ابدأ بث واستقبل هدايا</div></div></div>';
   } catch {
     toast('مش قادر أفتح الأرباح');
@@ -2532,7 +2533,7 @@ $('#wdBtn').onclick = async () => {
   const vodafone = $('#wdNumber').value.trim();
   if (!(amount > 0)) return toast('اكتب مبلغ صحيح');
   if (amount < erMin) return toast('الحد الأدنى للسحب ' + erMin + ' ج.م');
-  if (amount > erAvail) return toast('المتاح للسحب ' + erAvail.toFixed(2) + ' ج.م بس');
+  if (amount > erAvail) return toast('المتاح للسحب ' + egp(erAvail) + ' ج.م بس');
   if (!/^01\d{9}$/.test(vodafone)) return toast('رقم فودافون كاش لازم 11 رقم ويبدأ بـ 01');
   wdSending = true;
   const btn = $('#wdBtn'), label = btn.textContent;

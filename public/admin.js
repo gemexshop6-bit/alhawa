@@ -187,7 +187,7 @@ function render() {
           gift_p: 'هدية', superchat_p: 'سوبر شات', entry_p: 'دخول مدفوع', referral: 'إحالة', demo: 'حركة' };
         const rows = d.ledger || [];
         $('#moneyLedger').innerHTML = rows.length ? rows.map(x => `<div class="li">
-          <div class="grow"><div class="t1">${kind[x.kind] || 'حركة'}${x.giftName ? ' · ' + esc(x.giftName) : ''}${x.userName ? ' · ' + esc(x.userName) : ''}</div>
+          <div class="grow"><div class="t1">${kind[x.kind] || 'حركة'}${x.giftName && x.giftName !== (kind[x.kind] || '') ? ' · ' + esc(x.giftName) : ''}${x.userName ? ' · ' + esc(x.userName) : ''}</div>
           <div class="t2">${fmtTime(x.at)}${x.roomTitle ? ' · ' + esc(x.roomTitle) : ''}${x.vodafone ? ' · ' + esc(x.vodafone) : ''}</div></div>
           <div class="tag2 ${x.kind === 'payout' ? 'rej' : ''}">${x.kind === 'payout' ? '−' : '+'}${egp(x.kind === 'payout' ? x.amount : x.platformEgp)} ج.م</div>
         </div>`).join('') : '<div class="t2">مفيش حركات لسه</div>';
