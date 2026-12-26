@@ -616,3 +616,9 @@ input,.field input{min-height:24px}
   #recBtn #recLbl{display:none}
   .topbar .pill{font-size:10.5px}
 }
+
+/* initials inside the no-still tiles */
+.ph .phi{font-size:15px;font-weight:900;color:rgba(255,255,255,.72);letter-spacing:.5px}
+.h2-hero .shot .ph .phi{font-size:30px}
+.h2-grid .shot .ph .phi{font-size:22px}
+.live3 .sh .ph .phi{font-size:19px}

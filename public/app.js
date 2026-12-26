@@ -310,8 +310,12 @@ if ($('#shw')) {
 function thumbUrl(r) { return r && r.thumbAt ? ('/api/rooms/' + r.id + '/thumb?v=' + r.thumbAt) : ''; }
 const CAT_ICON = { 'ألعاب': 'i-play', 'موسيقى': 'i-wave', 'دردشة': 'i-users', 'طبخ': 'i-fire', 'ترفيه': 'i-star', 'رياضة': 'i-trend' };
 function catIcon(c) { return CAT_ICON[c] || 'i-users'; }
-/* no still yet: a designed tile (soft accent glow + the section icon), never a bare letter or empty block */
-function phHTML(r) { return `<div class="ph"><svg class="ic"><use href="#${catIcon(r.category)}"/></svg></div>`; }
+/* no still yet: the host's own initials on a soft green tile — a person, never a bare letter or an empty block */
+function phHTML(r) {
+  const nm = ((r && (r.hostName || r.name)) || '').trim();
+  const ini = /^[\u0600-\u06FF]/.test(nm) ? nm.slice(0, 2) : nm.charAt(0).toUpperCase();
+  return `<div class="ph"><span class="phi">${esc(ini || '؟')}</span></div>`;
+}
 function shotHTML(r) {
   const t = thumbUrl(r);
   return `<div class="shot">`
