@@ -260,6 +260,16 @@ const uid = (n=8) => crypto.randomUUID().replace(/-/g,'').slice(0,n);
 const j = (d, s=200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, verified: !!u.verified });
 
+/* LiveKit's free tier meters viewer-minutes. We cannot read their dashboard, so we count what the rooms actually
+   served and keep a monthly total — enough to warn the host and to stop new viewers politely before it runs dry. */
+const LK_FREE_MINUTES = 5000;
+async function usageGet(env) {
+  const key = 'use:' + monthKey();
+  const used = Number(await env.KV.get(key)) || 0;
+  const left = Math.max(0, LK_FREE_MINUTES - used);
+  return { limit: LK_FREE_MINUTES, used: Math.round(used * 10) / 10, left: Math.round(left * 10) / 10 };
+}
+
 async function getJson(env, key) { return await env.KV.get(key, 'json'); }
 /* keep a small, cheap ring of failures so the owner can see what broke without paying for a logging service */
 async function logError(env, kind, msg, extra) {
@@ -1189,6 +1199,8 @@ async function handleRequest(req, env, ctx) {
       return j({ user: { id: u.id, name: u.name, coins: u.coins || 0, role: u.role || 'viewer', title: u.title || '' }, giftsSent, prefs: u.prefs || {}, level: lv, monthlyRank: mRank, freeGift: u.freeGift || null, badge: b.badge, givenCoins: b.total, followers });
     }
 
+    if (p === '/api/usage') return j(await usageGet(env));
+
     if (p === '/api/config') return j({ livekit: Boolean(env.LK_API_KEY && env.LK_API_SECRET && env.LK_URL) });
 
     if (p === '/api/login' && req.method === 'POST') {
@@ -1260,12 +1272,24 @@ async function handleRequest(req, env, ctx) {
         r.peakViewers = Math.max(r.peakViewers || 1, r.viewers);
       }
       /* KV has a small daily write quota, so only persist when something moved or every ~2 minutes */
-      const stale = Date.now() - (r.savedAt || 0) > 120000;
+      const nowMs = Date.now();
+      const stale = nowMs - (r.savedAt || 0) > 120000;
       if (changed || stale) {
-        r.savedAt = Date.now();
+        const accFrom = r.accAt || r.createdAt || nowMs;
+        const dtSec = Math.min(180, Math.max(0, (nowMs - accFrom) / 1000));
+        const addMin = (dtSec * (r.viewers || 0)) / 60;
+        r.accAt = nowMs;
+        r.savedAt = nowMs;
         try { await putJson(env, 'r:' + r.id, r); } catch { /* keep the stream alive even when storage is full */ }
+        if (addMin > 0.01) {
+          try {
+            const uk = 'use:' + monthKey();
+            const cur = Number(await env.KV.get(uk)) || 0;
+            await env.KV.put(uk, String(Math.round((cur + addMin) * 10) / 10));
+          } catch {}
+        }
       }
-      return j({ ok: true, viewers: r.viewers });
+      return j({ ok: true, viewers: r.viewers, usage: await usageGet(env) });
     }
 
     /* the host sends a still from its own camera every few seconds: the home page shows the real stream, not a coloured block */
@@ -1353,6 +1377,11 @@ async function handleRequest(req, env, ctx) {
         return j({ ok:true, summary });
       }
       const uu = await currentUser(env, req).catch(() => null);
+      const watchingAsHost = !!(uu && uu.id === room.hostId);
+      if (!watchingAsHost) {
+        const us = await usageGet(env);
+        if (us.left <= 0) return j({ error: 'quota', usage: us }, 503);
+      }
       const paid = !room.entryPrice || (uu && (uu.id === room.hostId || (room.tickets && room.tickets[uu.id])));
       return j({ room: { id: room.id, title: room.title, hostId: room.hostId, hostName: room.hostName, viewers: room.viewers || 1, ended: room.ended, category: room.category, entryPrice: room.entryPrice || 0, mode: room.mode || 'camera', likes: room.likes || 0, paid: !!paid, pinned: room.pinned || null, chatLocked: !!room.chatLocked, bannedWords: room.bannedWords || [], coins: room.coins || 0 } });
     }

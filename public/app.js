@@ -1462,13 +1462,22 @@ function paintHostStrip() {
 }
 
 /* host tools in one place: one sheet instead of hunting across the rail */
-function openHostTools() {
+async function openHostTools() {
+  let usageRow = '';
+  try {
+    const us = await api('/api/usage');
+    const left = Math.round(us.left).toLocaleString('en-US');
+    const warn = us.left <= 60;
+    usageRow = `<div class="sheetrow" style="border-color:${warn ? 'rgba(255,45,85,.5)' : 'rgba(34,217,122,.35)'}">
+      <span>دقايق المشاهدة<span style="display:block;font-size:10.5px;font-weight:700;color:${warn ? '#FF9AAE' : '#8FA396'};margin-top:2px">فاضل ${left} دقيقة الشهر ده${warn ? ' — قربت تخلص' : ''}</span></span></div>`;
+  } catch {}
   const chatOn = !!roomMeta?.chatLocked;
   const giftsOff = !!roomMeta?.giftsDisabled;
   const row = (id, label, sub, on) => `<button class="sheetrow" id="${id}" style="${on ? 'border-color:rgba(34,217,122,.5);background:rgba(22,196,100,.10)' : ''}">
       <span>${label}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${sub}</span></span>
       ${on ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`;
   openSheet('أدوات البث',
+    usageRow +
     row('htChat', chatOn ? 'الشات مقفول' : 'الشات شغال', 'اقفله لو فيه كلام وحش', chatOn) +
     row('htGifts', giftsOff ? 'الهدايا مقفولة' : 'الهدايا شغالة', 'اقفلها لو مش عايز هدايا دلوقتي', giftsOff) +
     row('htWords', 'كلمات محظورة', 'أي كلمة فيها تتحجب تلقائي', false) +
@@ -2046,6 +2055,12 @@ async function enterRoom(id, host) {
     show('home');
     if (e.message === 'not_found') toast('البث ده خلص أو مش موجود');
     else if (e.message === 'ended') toast('البث ده خلص');
+    else if (e.message === 'quota') {
+      openSheet('البث مش متاح دلوقتي',
+        `<div style="font-size:12.5px;line-height:1.9;color:#C9D3E2">الخدمة وصلت حدها الشهري للمشاهدة، فمش قادرين نوصّلك بالبث ده دلوقتي.<br>البثوث بترجع تشتغل أول الشهر الجاي — أو جرّب بث تاني.</div>`,
+        () => {});
+      return;
+    }
     else toast('مش قادر أفتح البث — اتأكد من النت وجرّب تاني');
     return;
   }
