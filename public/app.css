@@ -3,9 +3,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0A0705}
 body{font-size:14px}
 #app{position:relative;width:100%;height:100dvh;max-width:520px;margin:0 auto;overflow:hidden;
   background:
-   radial-gradient(120% 52% at 86% -6%,rgba(22,196,100,.20),transparent 60%),
-   radial-gradient(85% 42% at -8% 1%,rgba(34,217,122,.13),transparent 58%),
-   linear-gradient(180deg,#120C07 0%,#0A0705 58%,#080503 100%)}
+   background:#080808}
 .scr{position:absolute;inset:0;padding-top:env(safe-area-inset-top);overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:96px;
   -webkit-overflow-scrolling:touch}
 .scr.on{display:block}
@@ -53,7 +51,7 @@ body{font-size:14px}
 
 /* gift overlay */
 #fx{position:fixed;inset:0;z-index:80;display:none;place-items:center;text-align:center;
-  background:radial-gradient(circle at 50% 46%,rgba(22,196,100,.28),rgba(6,4,3,.94) 62%)}
+  background:rgba(0,0,0,.86)}
 #fx.on{display:grid;animation:fxfade .3s ease-out}
 #fx .fxart{width:150px;height:150px;margin:0 auto;filter:drop-shadow(0 18px 40px rgba(22,196,100,.55))}
 #fx .fxart svg{width:150px;height:150px}
@@ -63,12 +61,12 @@ body{font-size:14px}
 @keyframes fxfade{from{opacity:0}to{opacity:1}}
 
 /* avatar bubble with initial (no photos for real users) */
-.avin{display:grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,#16C464,#22D97A);
+.avin{display:grid;place-items:center;border-radius:50%;background:#16C464;
   color:#fff;font-weight:900;object-fit:cover;flex:0 0 auto}
 
 /* wallet rows */
 .pkggrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.pkg{border-radius:17px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.02));
+.pkg{border-radius:17px;border:1px solid var(--line);background:#141414;
   padding:11px 12px;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden}
 .pkg.on{border-color:rgba(22,196,100,.85);box-shadow:0 0 0 1px rgba(22,196,100,.35),0 14px 28px -16px rgba(22,196,100,.9)}
 .pkg .pc{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:900;color:#fff}
@@ -115,13 +113,13 @@ body{font-size:14px}
 #supporters{min-height:22px;align-items:center}
 
 /* ---- gift overlay animation ---- */
-#fx{background:radial-gradient(circle at 50% 46%,rgba(22,196,100,.26),rgba(4,3,2,.97) 64%)}
+#fx{background:rgba(0,0,0,.9)}
 #fx .fxin{position:relative;display:grid;place-items:center;width:100%;padding:0 20px}
 #fx .fxglow{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(46px);
-  background:radial-gradient(circle,rgba(22,196,100,.55),rgba(14,159,79,.12) 60%,transparent 72%);
+  background:rgba(22,196,100,.5);
   animation:fxpulse var(--dur,3s) ease-in-out infinite}
 #fx[data-tier="3"] .fxglow,#fx[data-tier="4"] .fxglow{width:430px;height:430px;filter:blur(58px);
-  background:radial-gradient(circle,rgba(255,196,61,.6),rgba(22,196,100,.2) 58%,transparent 72%)}
+  background:rgba(22,196,100,.45)}
 #fx .fxart{position:relative;animation:fxfly1 var(--dur,3s) cubic-bezier(.2,.9,.2,1)}
 #fx .fxart svg{filter:drop-shadow(0 18px 40px rgba(22,196,100,.55))}
 #fx[data-tier="2"] .fxart{animation-name:fxfly2}
@@ -135,7 +133,7 @@ body{font-size:14px}
 #fx[data-tier="3"] .fxname,#fx[data-tier="4"] .fxname{font-size:42px}
 #fx .fxprice{position:relative;font-size:12px;font-weight:900;color:#FFDC85;margin-top:8px;opacity:0;animation:fxfadein .5s ease-out .55s forwards}
 #fx .fxparticles{position:absolute;inset:-40px 0;overflow:hidden;pointer-events:none}
-#fx .fxparticles i{position:absolute;bottom:-20px;border-radius:50%;background:radial-gradient(circle,#FFE9A8,#FF9A00);
+#fx .fxparticles i{position:absolute;bottom:-20px;border-radius:50%;background:#22D97A;
   opacity:0;animation-name:fxfloat;animation-timing-function:ease-out;animation-iteration-count:infinite}
 @keyframes fxfadein{to{opacity:1}}
 @keyframes fxpulse{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.08);opacity:1}}
@@ -164,14 +162,14 @@ body{font-size:14px}
 .wchat .msg .u{background:#171009;border-radius:9px;padding:1px 7px;text-shadow:none}
 .wchat .msg .tx{background:#120C08;border:1px solid rgba(255,255,255,.16);backdrop-filter:none;
   box-shadow:0 3px 12px rgba(0,0,0,.5);padding:6px 10px}
-.wchat .msg.giftmsg .tx{background:linear-gradient(118deg,rgba(120,44,0,.95),rgba(64,38,6,.96));border-color:rgba(255,140,100,.45)}
+.wchat .msg.giftmsg .tx{background:rgba(22,196,100,.16);border-color:rgba(22,196,100,.45)}
 .wchat .msg .scpill,.wchat .msg .lvpill,.wchat .msg .utitle{box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .wchat .chempty,.wchat .chfail{background:rgba(10,8,6,.82);border-color:rgba(255,255,255,.14)}
 
 /* bottom panel: supporters strip (collapsed) + quick gifts + input */
 #wpanel{position:relative;border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:9px;
   padding:9px 14px calc(11px + env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,#171009 0%,#0B0806 62%);backdrop-filter:none}
+  background:#111111;backdrop-filter:none}
 .supstrip{display:flex;align-items:center;gap:8px;height:34px;border-radius:12px;padding:0 10px;
   background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);cursor:pointer;user-select:none}
 .supstrip:active{background:rgba(255,255,255,.09)}
@@ -200,25 +198,25 @@ body{font-size:14px}
 .netbar .nt{flex:1}
 .netbar .nbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:inherit;
   font:900 11px Cairo,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer}
-.utitle{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#8DF2B8,#22D97A);
+.utitle{display:inline-block;font-size:9px;font-weight:900;color:#04140B;background:#22D97A;
   border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px;max-width:34%;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;min-width:0}
 
 /* free gift banner (top supporter of this stream) */
 .freegift{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:14px;
-  background:linear-gradient(135deg,#8DF2B8,#22D97A);color:#0A0705;font-family:Cairo,system-ui,sans-serif}
+  background:#22D97A;color:#04140B;font-family:Cairo,system-ui,sans-serif}
 .freegift .fg1{font-size:12px;font-weight:900}
 .freegift .fg2{font-size:10px;font-weight:800;opacity:.72;margin-top:2px}
 .freegift .fgb{background:#0A0705;color:#8DF2B8;font-size:11px;font-weight:900;border-radius:10px;padding:7px 14px}
 
 /* supporter entry effect */
 #fx.entry .fxart{display:none}
-#fx.entry .fxin{background:radial-gradient(120% 90% at 50% 0%,rgba(34,217,122,.22),transparent 70%)}
+#fx.entry .fxin{background:rgba(22,196,100,.10)}
 .entrycard{display:flex;flex-direction:column;align-items:center;gap:8px;animation:entryIn .5s cubic-bezier(.2,.9,.2,1)}
 .entryav{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;font-size:26px;font-weight:900;color:#0A0705;
-  background:linear-gradient(135deg,#8DF2B8,#22D97A);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 12px 34px rgba(34,217,122,.5)}
+  background:#22D97A;box-shadow:none}
 .entryname{font-size:16px;font-weight:900;color:#fff}
-.entrytitle{font-size:10.5px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#8DF2B8,#22D97A);border-radius:7px;padding:2px 8px}
+.entrytitle{font-size:10.5px;font-weight:900;color:#04140B;background:#22D97A;border-radius:7px;padding:2px 8px}
 .entrysub{font-size:11px;font-weight:800;color:#FFDC85}
 @keyframes entryIn{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
 
@@ -253,10 +251,10 @@ body{font-size:14px}
   border-top:1px solid rgba(255,255,255,.1);padding:14px 16px 22px;transform:translateY(14px);transition:transform .22s}
 .msheet.on .sheet{transform:none}
 /* super chat message */
-.msg.super{background:linear-gradient(135deg,rgba(255,198,61,.18),rgba(22,196,100,.12));border:1px solid rgba(255,198,61,.45);
+.msg.super{background:rgba(22,196,100,.14);border:1px solid rgba(22,196,100,.45);
   border-radius:14px;padding:8px 10px;margin:4px 0}
 .msg.super .u{color:#FFDC85}
-.msg.super .scpill{display:inline-block;font-size:9px;font-weight:900;color:#0A0705;background:linear-gradient(135deg,#8DF2B8,#22D97A);
+.msg.super .scpill{display:inline-block;font-size:9px;font-weight:900;color:#04140B;background:#22D97A;
   border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .lvpill{display:inline-block;font-size:9px;font-weight:900;color:#FFDC85;background:rgba(255,198,61,.14);
   border:1px solid rgba(255,198,61,.35);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
@@ -292,7 +290,7 @@ input,.field input{min-height:24px}
 #profTag{overflow-wrap:anywhere;max-width:100%}
 
 /* skeletons: the shell paints instantly, data fills in after */
-.sk{background:linear-gradient(100deg,rgba(255,255,255,.045) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.045) 70%);
+.sk{background:rgba(255,255,255,.06);
   background-size:220% 100%;animation:skmove 1.15s linear infinite;border-radius:16px}
 @keyframes skmove{0%{background-position:120% 0}100%{background-position:-40% 0}}
 .skhero{height:168px;margin-bottom:10px}
@@ -305,38 +303,38 @@ input,.field input{min-height:24px}
 .hostchip .hn,.hostchip .hs{max-width:100%}
 
 /* gift line in the chat: stays after the animation ends */
-.msg.giftmsg{display:flex;align-items:center;gap:6px;background:linear-gradient(118deg,#3A1D05,#4A2B08);border:1px solid rgba(22,196,100,.42);border-radius:12px;padding:6px 10px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.msg.giftmsg{display:flex;align-items:center;gap:6px;background:rgba(22,196,100,.14);border:1px solid rgba(22,196,100,.42);border-radius:12px;padding:6px 10px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 .msg.giftmsg .un{font-size:11.5px;font-weight:900;color:#FFC63D}
 .msg.giftmsg .tx{font-size:11.5px;font-weight:800;color:#F4E9DE;background:none;padding:0}
 
 /* the bottom bar must not let page content read through it */
-.nav{background:linear-gradient(180deg,rgba(10,7,5,.90) 0%,#0A0705 46%,#0A0705 100%)!important;
+.nav{background:#080808!important;
   -webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);
   border-top:1px solid rgba(255,255,255,.06)}
 
 /* drawn posters for stream cards: no empty dark rectangles waiting for an image */
-.thumb.p1{background:linear-gradient(150deg,#6A3208 0%,#2A1608 55%,#140E0A 100%)}
-.thumb.p2{background:linear-gradient(150deg,#5C1E0A 0%,#2A1208 58%,#140E0A 100%)}
-.thumb.p3{background:linear-gradient(150deg,#7A4A06 0%,#2C1C08 60%,#140E0A 100%)}
-.thumb.p4{background:linear-gradient(150deg,#3E2A18 0%,#241609 60%,#140E0A 100%)}
-.thumb.p5{background:linear-gradient(150deg,#8A3A0A 0%,#331606 58%,#140E0A 100%)}
+.thumb.p{background:#161616}
+.thumb.p{background:#161616}
+.thumb.p{background:#161616}
+.thumb.p{background:#161616}
+.thumb.p{background:#161616}
 .thumb.muted{filter:saturate(.45) brightness(.8)}
 .catmark{position:absolute;left:0;right:0;top:10px;display:block;text-align:center;font-weight:900;color:rgba(255,255,255,.06);pointer-events:none;letter-spacing:2px;line-height:1}
 .poster-av{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#FFB86B,#16C464 62%,#C23E00);color:#150A04;font-weight:900;
+  background:#16C464;color:#04140B;font-weight:900;
   box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.18);opacity:.95}
 .hero-bg{position:absolute;inset:0}
-.hero-bg.p1{background:linear-gradient(150deg,#6A3208,#2A1608 60%,#140E0A)}
-.hero-bg.p2{background:linear-gradient(150deg,#5C1E0A,#2A1208 60%,#140E0A)}
-.hero-bg.p3{background:linear-gradient(150deg,#7A4A06,#2C1C08 62%,#140E0A)}
-.hero-bg.p4{background:linear-gradient(150deg,#3E2A18,#241609 62%,#140E0A)}
-.hero-bg.p5{background:linear-gradient(150deg,#8A3A0A,#331606 60%,#140E0A)}
+.hero-bg.p{background:#161616}
+.hero-bg.p{background:#161616}
+.hero-bg.p{background:#161616}
+.hero-bg.p{background:#161616}
+.hero-bg.p{background:#161616}
 /* the big card carries the same poster language as the small ones */
 .hero-mark{font-size:58px;color:rgba(255,255,255,.055);top:26px;text-align:center;letter-spacing:3px}
 .hero-av{position:absolute;left:26px;top:38px;display:grid;place-items:center;border-radius:50%;
   box-shadow:0 14px 34px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.18)}
 .hero-av .avin{width:96px!important;height:96px!important;font-size:40px!important;
-  background:radial-gradient(circle at 35% 30%,#FFB86B,#16C464 62%,#C23E00)!important;color:#150A04!important;
+  background:#16C464!important;color:#04140B!important;
   font-weight:900;box-shadow:none}
 .hero-host{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .hero-host .hn{font-size:14.5px;font-weight:900;color:#fff}
@@ -369,12 +367,12 @@ input,.field input{min-height:24px}
 /* keep the newest chat line off the edge of the strip below it */
 .chat{padding-bottom:6px;gap:7px}
 /* host chat stops above the side rail so the rail never sits on top of messages */
-#s-room:not(.viewer) .chat{max-height:30vh;background:linear-gradient(180deg,rgba(6,4,3,0),rgba(6,4,3,.72) 60%,rgba(6,4,3,.86))}
+#s-room:not(.viewer) .chat{max-height:30vh;background:rgba(8,8,8,.72)}
 /* the host's chat sits on the video too: solid bubbles so no stream text shows through a message */
 #roomChat .msg .tx{background:#120C08;border-color:rgba(255,255,255,.15);backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 #roomChat .msg .u{background:rgba(18,12,8,.94);border-radius:9px;padding:1px 7px;text-shadow:none}
 /* gift lines are solid too: a translucent bubble lets the stream's own text show through */
-#roomChat .msg.giftline .tx,.wchat .msg.giftline .tx{background:linear-gradient(118deg,#3A1D05,#4B2C08);border-color:rgba(255,140,100,.5)}
+#roomChat .msg.giftline .tx,.wchat .msg.giftline .tx{background:rgba(22,196,100,.16);border-color:rgba(22,196,100,.5)}
 
 /* ============================================================
    HOME — rebuilt from scratch: one accent, big type, real stream
@@ -407,8 +405,7 @@ input,.field input{min-height:24px}
 .h2-hero .shot{position:relative;width:100%;aspect-ratio:16/10;background:#171009}
 .h2-hero .shot img,.h2-grid .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .h2-hero .shot .ph,.h2-grid .shot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
-  radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.30),transparent 62%),
-  linear-gradient(160deg,#101B15,#0A0C0B)}
+  background:#161616}
 .h2-hero .shot .ph svg,.h2-grid .shot .ph svg{width:52px;height:52px;stroke:rgba(34,217,122,.55);fill:none;stroke-width:1.5}
 .h2-grid .shot .ph svg{width:36px;height:36px}
 .h2-hero .grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,5,3,0) 46%,rgba(8,5,3,.42) 72%,rgba(8,5,3,.90) 100%)}
@@ -440,7 +437,7 @@ input,.field input{min-height:24px}
 .h2-cat .ic-wrap .ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .h2-cat span{font-size:11.5px;font-weight:800;color:#C9BBB1}
 
-.h2-nav{background:linear-gradient(180deg,rgba(11,8,6,0) 0,#0B0806 42%);border-top:1px solid rgba(255,255,255,.06)}
+.h2-nav{background:#080808;border-top:1px solid rgba(255,255,255,.06)}
 .h2-nav .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:800;color:#8A7C72;background:none;border:0}
 .h2-nav .tab .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .h2-nav .tab.on{color:#16C464}
@@ -451,15 +448,14 @@ input,.field input{min-height:24px}
 .h2-empty .e1{font-size:16px;font-weight:900;color:#FFF9F4}
 .h2-empty .e2{font-size:12.5px;font-weight:600;color:#9C8E84;margin-top:7px;line-height:1.7}
 .h2-empty .cta2{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 22px;border-radius:12px;background:#16C464;color:#160C05;font-size:13px;font-weight:900;margin-top:16px;border:0;font-family:inherit}
-.h2-sk{background:linear-gradient(100deg,rgba(255,255,255,.04) 20%,rgba(255,255,255,.09) 38%,rgba(255,255,255,.04) 56%);background-size:220% 100%;animation:h2sk 1.3s infinite;border-radius:16px}
+.h2-sk{background:rgba(255,255,255,.055);background-size:220% 100%;animation:h2sk 1.3s infinite;border-radius:16px}
 @keyframes h2sk{to{background-position:-120% 0}}
 #recentGrid{display:flex;flex-direction:column;gap:2px;padding:0 12px}
 .h2-recent{display:flex;align-items:center;gap:12px;width:100%;padding:9px 8px;background:none;border:0;font-family:inherit;text-align:right;color:inherit;border-bottom:1px solid rgba(255,255,255,.05)}
 .h2-recent .rshot{width:54px;height:54px;border-radius:11px;overflow:hidden;flex:0 0 auto;background:#171009;position:relative}
 .h2-recent .rshot img{width:100%;height:100%;object-fit:cover;display:block}
 .h2-recent .rshot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
-  radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.28),transparent 62%),
-  linear-gradient(160deg,#101B15,#0A0C0B)}
+  background:#161616}
 .h2-recent .rshot .ph svg{width:22px;height:22px;stroke:rgba(34,217,122,.6);fill:none;stroke-width:1.6}
 .h2-recent .rtxt{flex:1;min-width:0}
 .h2-recent .t{font-size:13.5px;font-weight:900;color:#FFF9F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -474,12 +470,12 @@ input,.field input{min-height:24px}
 
 /* ============ app shell: fixed bars, rail of live cards, segmented control ============ */
 #s-home .h2-top{position:sticky;top:0;z-index:30;padding-top:calc(env(safe-area-inset-top) + 4px);
-  background:linear-gradient(180deg,#0A0705 72%,rgba(10,7,5,.90) 100%);
+  background:#080808;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 #s-home{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 
 .seg2{display:flex;gap:4px;padding:6px 16px 2px;position:sticky;top:calc(env(safe-area-inset-top) + 48px);z-index:29;
-  background:linear-gradient(180deg,#0A0705 60%,rgba(10,7,5,.86) 100%)}
+  background:#080808}
 .seg2 button{flex:0 0 auto;height:30px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#9C8E84;
   font-family:inherit;font-size:13px;font-weight:900;letter-spacing:-.1px}
 .seg2 button.on{background:rgba(255,255,255,.07);color:#FFF9F4}
@@ -491,7 +487,7 @@ input,.field input{min-height:24px}
 .live3 .sh{position:relative;width:100%;aspect-ratio:9/14;border-radius:16px;overflow:hidden;background:#171009}
 .live3 .sh img{width:100%;height:100%;object-fit:cover;display:block}
 .live3 .sh .ph{position:absolute;inset:0;display:grid;place-items:center;
-  background:radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.30),transparent 62%),linear-gradient(160deg,#101B15,#0A0C0B)}
+  background:#161616}
 .live3 .sh .ph svg{width:38px;height:38px;stroke:rgba(34,217,122,.6);fill:none;stroke-width:1.5}
 .live3 .lv{position:absolute;top:9px;right:9px;display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 7px;
   border-radius:6px;background:#FF2D55;color:#fff;font-size:9px;font-weight:900;letter-spacing:.5px}
@@ -512,7 +508,7 @@ input,.field input{min-height:24px}
 .h3-empty .e2{font-size:12px;font-weight:700;color:#9C8E84;margin-top:6px;line-height:1.7}
 
 .live3.golive3 .sh{display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(120% 90% at 50% 20%,rgba(22,196,100,.22),transparent 60%),linear-gradient(160deg,#1B120C,#120C08);
+  background:#161616;
   border:1px dashed rgba(22,196,100,.35)}
 .live3.golive3 .ic-w{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#16C464}
 .live3.golive3 .ic-w svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.9}
@@ -564,11 +560,11 @@ input,.field input{min-height:24px}
 .sheet-kv{display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px;font-weight:800;color:#C8D3CB}
 .sheet-kv b{color:#FFF9F4}
 .sheet-cta{width:100%;height:52px;margin-top:14px;border:0;border-radius:16px;font-family:inherit;font-size:15px;font-weight:900;
-  color:#04140B;background:linear-gradient(118deg,#16C464,#0E9F4F 55%,#22D97A)}
+  color:#04140B;background:#16C464}
 
 /* app-style sticky header for the secondary screens */
 .apptop{position:sticky;top:0;z-index:30;margin:0!important;padding:calc(env(safe-area-inset-top) + 6px) 16px 10px!important;
-  background:linear-gradient(180deg,#0A0705 74%,rgba(10,7,5,.90) 100%);
+  background:#080808;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .apptop .h1{font-size:19px}
 #bellDot{width:16px;min-width:16px;height:16px;border-radius:9px;display:none;place-items:center;font-size:9.5px;font-weight:900;
@@ -602,7 +598,7 @@ input,.field input{min-height:24px}
 @keyframes tapheart{0%{transform:scale(.4);opacity:0}22%{transform:scale(1.15);opacity:1}70%{transform:scale(1) translateY(-24px);opacity:1}100%{transform:scale(.9) translateY(-56px);opacity:0}}
 
 /* cards never look empty while a still is loading */
-.live3 .sh,.h2-recent .rshot{background-image:linear-gradient(100deg,#171009 20%,#241811 42%,#171009 64%);
+.live3 .sh,.h2-recent .rshot{background-image:none;background-color:#141414;
   background-size:220% 100%;animation:shimmer 1.6s linear infinite}
 .live3 .sh img,.h2-recent .rshot img{animation:imgIn .28s ease-out}
 @keyframes shimmer{to{background-position:-220% 0}}
@@ -622,3 +618,18 @@ input,.field input{min-height:24px}
 .h2-hero .shot .ph .phi{font-size:30px}
 .h2-grid .shot .ph .phi{font-size:22px}
 .live3 .sh .ph .phi{font-size:19px}
+
+/* ---------- flat theme: one green, black surfaces, and a shape hierarchy instead of one repeated box ---------- */
+.secthead .h3{position:relative;padding-right:13px}
+.secthead .h3::before{content:"";position:absolute;right:0;top:50%;transform:translateY(-50%);width:3px;height:15px;border-radius:2px;background:#16C464}
+.secthead .more{color:#16C464}
+/* rows read as a list, not as another card */
+.h2-recent{border-radius:12px;border-bottom:0;padding:8px 6px}
+.h2-recent:active{background:#141414}
+/* cards keep the big radius, tiles and packs a smaller one, chips smaller still */
+.card{border-radius:20px}
+.pkg,.pack{border-radius:14px}
+.vcard{border-radius:14px}
+.chip,.tchip{border-radius:10px}
+/* the empty hero is a quiet block, not a giant rounded card */
+.h2-empty{border-radius:14px}
