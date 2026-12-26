@@ -1391,6 +1391,30 @@ function paintHostStrip() {
   if ($('#hostStats')) $('#hostStats').textContent = 'مشاهدين ' + v + ' · ' + coins + ' كوين';
   if ($('#hostLockChat')) $('#hostLockChat').textContent = roomMeta?.chatLocked ? 'فتح الشات' : 'قفل الشات';
 }
+
+/* host tools in one place: one sheet instead of hunting across the rail */
+function openHostTools() {
+  const chatOn = !!roomMeta?.chatLocked;
+  const giftsOff = !!roomMeta?.giftsDisabled;
+  const row = (id, label, sub, on) => `<button class="sheetrow" id="${id}" style="${on ? 'border-color:rgba(34,217,122,.5);background:rgba(22,196,100,.10)' : ''}">
+      <span>${label}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${sub}</span></span>
+      ${on ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`;
+  openSheet('أدوات البث',
+    row('htChat', chatOn ? 'الشات مقفول' : 'الشات شغال', 'اقفله لو فيه كلام وحش', chatOn) +
+    row('htGifts', giftsOff ? 'الهدايا مقفولة' : 'الهدايا شغالة', 'اقفلها لو مش عايز هدايا دلوقتي', giftsOff) +
+    row('htWords', 'كلمات محظورة', 'أي كلمة فيها تتحجب تلقائي', false) +
+    row('htShare', 'مشاركة البث', 'ابعت اللينك لأصحابك', false) +
+    row('htEnd', 'إنهاء البث', 'هيقفل على المشاهدين', false),
+    box => {
+      box.querySelector('#htChat').onclick = async () => { closeSheet(); await hostMod('lockChat', { value: !roomMeta?.chatLocked }); };
+      box.querySelector('#htGifts').onclick = async () => { closeSheet(); const r = await hostMod('lockGifts', { value: !roomMeta?.giftsDisabled }); if (r) { roomMeta.giftsDisabled = !!r.giftsDisabled; toast(roomMeta.giftsDisabled ? 'الهدايا اتقفلت' : 'الهدايا اتفتحت'); } };
+      box.querySelector('#htWords').onclick = () => { closeSheet(); if ($('#hostWords')) $('#hostWords').click(); };
+      box.querySelector('#htShare').onclick = () => { closeSheet(); if ($('#railShare')) $('#railShare').click(); };
+      box.querySelector('#htEnd').onclick = () => { closeSheet(); if ($('#roomEnd')) $('#roomEnd').click(); };
+    });
+}
+if ($('#roomTools')) $('#roomTools').onclick = openHostTools;
+
 async function hostMod(action, payload) {
   try {
     const r = await api('/api/rooms/' + roomId + '/moderate', { method: 'POST', body: JSON.stringify({ action, ...(payload || {}) }) });
@@ -1923,6 +1947,7 @@ async function enterRoom(id, host) {
   if ($('#wpanel')) $('#wpanel').style.display = 'flex';
   $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
+  if ($('#roomTools')) $('#roomTools').style.display = host ? '' : 'none';
   if ($('#promoteBtn')) $('#promoteBtn').style.display = host ? 'flex' : 'none';
   if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
