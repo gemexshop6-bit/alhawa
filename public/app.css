@@ -608,3 +608,11 @@ input,.field input{min-height:24px}
 @keyframes shimmer{to{background-position:-220% 0}}
 @keyframes imgIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.live3 .sh,.h2-recent .rshot{animation:none}.live3 .sh img,.h2-recent .rshot img{animation:none}}
+
+/* narrow phones: keep the room top bar readable instead of squeezing the host name */
+@media (max-width:430px){
+  #roomTitle{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #recBtn{padding:0 9px}
+  #recBtn #recLbl{display:none}
+  .topbar .pill{font-size:10.5px}
+}
