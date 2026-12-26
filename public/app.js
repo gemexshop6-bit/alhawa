@@ -2,7 +2,7 @@
 /* accent preview: ?theme=gold|blue|red swaps one colour, the layout stays exactly the same */
 try {
   const th = new URLSearchParams(location.search).get('theme');
-  if (th === 'gold' || th === 'blue' || th === 'red') document.documentElement.classList.add('theme-' + th), document.addEventListener('DOMContentLoaded', () => document.body.classList.add('theme-' + th));
+  if (['gold', 'blue', 'red', 'ice', 'burgundy'].indexOf(th) > -1) document.documentElement.classList.add('theme-' + th), document.addEventListener('DOMContentLoaded', () => document.body.classList.add('theme-' + th));
 } catch {}
 
 const $ = s => document.querySelector(s);

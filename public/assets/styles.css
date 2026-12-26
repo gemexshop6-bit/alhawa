@@ -320,3 +320,5 @@ svg{display:block}
 body.theme-gold{--acc:#D4AF37;--acc2:#B8952C;--acc3:#E8C86A;--acc-rgb:212,175,55;--acc2-rgb:184,149,44;--acc3-rgb:232,200,106;--on-acc:#1A1400}
 body.theme-blue{--acc:#2563EB;--acc2:#1D4ED8;--acc3:#60A5FA;--acc-rgb:37,99,235;--acc2-rgb:29,78,216;--acc3-rgb:96,165,250;--on-acc:#FFFFFF}
 body.theme-red{--acc:#E11D48;--acc2:#BE123C;--acc3:#FB7185;--acc-rgb:225,29,72;--acc2-rgb:190,18,60;--acc3-rgb:251,113,133;--on-acc:#FFFFFF}
+body.theme-ice{--acc:#CBD5E1;--acc2:#94A3B8;--acc3:#E2E8F0;--acc-rgb:203,213,225;--acc2-rgb:148,163,184;--acc3-rgb:226,232,240;--on-acc:#0B1220}
+body.theme-burgundy{--acc:#7B1F2B;--acc2:#5E1620;--acc3:#A63B49;--acc-rgb:123,31,43;--acc2-rgb:94,22,32;--acc3-rgb:166,59,73;--on-acc:#FFFFFF}
