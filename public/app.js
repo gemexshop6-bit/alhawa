@@ -745,13 +745,18 @@ async function loadProfile() {
     if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
   } catch {}
   $('#profName').textContent = u.name;
-  const nmRaw = (u.name || '').trim();
-  const handle = nmRaw.replace(/\s+/g, '_');
-  $('#profTag').textContent = u.title ? u.title : (nmRaw.indexOf('@') > -1 ? 'مستخدم على الهوا' : '@' + handle);
+  if ($('#profTag')) {
+    $('#profTag').textContent = u.title || '';
+    $('#profTag').style.display = u.title ? '' : 'none';
+  }
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'لقب يظهر جنب اسمك — للداعمين';
   try {
     const d = await api('/api/me');
     if (typeof d.followers === 'number') meFollowers = d.followers;
+    const given = Number(d.givenCoins) || 0;
+    if ($('#badgeSupporter')) $('#badgeSupporter').classList.toggle('off', given <= 0);
+    if ($('#badgeVerified')) $('#badgeVerified').classList.toggle('off', !u.verified);
+    if ($('#badgeNew')) $('#badgeNew').classList.toggle('off', (Number(d.level && d.level.xp) || 0) >= 500);
     if ($('#statFollowers')) $('#statFollowers').textContent = meFollowers || 0;
     if (d.level && $('#levelCard')) {
       const l = d.level;

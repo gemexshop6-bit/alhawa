@@ -185,8 +185,8 @@ svg{display:block}
 .ggrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .gitem{position:relative;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.02));
   border:1px solid var(--line);padding:9px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
-.gitem.on{border-color:rgba(255,120,90,.75);background:linear-gradient(180deg,rgba(var(--sh),.18),rgba(255,176,58,.06));
-  box-shadow:0 0 0 1px rgba(255,120,90,.28),0 14px 28px -16px rgba(var(--sh),.9)}
+.gitem.on{border-color:rgba(22,196,100,.8);background:linear-gradient(180deg,rgba(var(--sh),.18),rgba(255,176,58,.06));
+  box-shadow:0 0 0 1px rgba(22,196,100,.3),0 14px 28px -16px rgba(var(--sh),.9)}
 .gitem .gn{font-size:11px;font-weight:900;color:#FFF9F4}
 .gitem .gp{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:900;color:#FFDC85}
 .gitem .gp svg{width:11px;height:11px;fill:#FFDC85;stroke:none}
@@ -195,7 +195,7 @@ svg{display:block}
 .qty{display:flex;gap:8px}
 .qty .q{flex:1;height:36px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);
   display:grid;place-items:center;font-size:12.5px;font-weight:900;color:#D9CBBF}
-.qty .q.on{background:rgba(var(--sh),.18);border-color:rgba(255,120,90,.65);color:#fff}
+.qty .q.on{background:rgba(22,196,100,.18);border-color:rgba(22,196,100,.7);color:#fff}
 .cta{height:52px;border-radius:17px;background:var(--grad);display:flex;align-items:center;justify-content:center;gap:9px;
   font-size:14.5px;font-weight:900;box-shadow:0 16px 32px -12px rgba(var(--sh),.95),inset 0 1px 0 rgba(255,255,255,.32)}
 
@@ -219,6 +219,7 @@ svg{display:block}
 .badge{height:28px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line);
   display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:900;color:#DFE7F3}
 .badge svg{width:13px;height:13px}
+.badge.off{opacity:.42;filter:grayscale(1)}
 .pgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
 .pgrid .t{position:relative;aspect-ratio:1/1.02;border-radius:13px;overflow:hidden;background:var(--card2)}
 .pgrid .t img{width:100%;height:100%;object-fit:cover}
