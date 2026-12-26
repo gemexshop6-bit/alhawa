@@ -622,6 +622,26 @@ async function handleRequest(req, env, ctx) {
       });
     }
 
+    /* who supported this host the most — across every stream, newest gifts included */
+    if (p === '/api/top' && req.method === 'GET') {
+      const hostId = clean(url.searchParams.get('host'), 24) || null;
+      const users = await allUsers(env);
+      const rows = [];
+      for (const u of users) {
+        const h = (await getJson(env, 'gh:' + u.id)) || [];
+        let total = 0, gifts = 0, last = 0;
+        for (const x of h) {
+          if (hostId && x.hostId !== hostId) continue;
+          if (hostId && u.id === hostId) continue;
+          total += x.coins || 0; gifts += 1;
+          if ((x.at || 0) > last) last = x.at || 0;
+        }
+        if (total > 0) rows.push({ id: u.id, name: u.name, coins: total, gifts, last });
+      }
+      rows.sort((a, b) => b.coins - a.coins || b.last - a.last);
+      return j({ host: hostId, rows: rows.slice(0, 50) });
+    }
+
     if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
 
     if (p === '/api/packages') { const stp = await getSettings(env); return j({ packages: await packagesList(env), vodafone: VODAFONE_NUMBER || null, topupPaused: !VODAFONE_NUMBER, coinEgp: stp.coinEgp, customMin: CUSTOM_MIN_COINS, customMax: CUSTOM_MAX_COINS }); }

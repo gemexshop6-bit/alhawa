@@ -7,7 +7,7 @@
 <title>على الهوا</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5C00'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="/assets/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/styles.css?v=3">
+<link rel="stylesheet" href="/assets/styles.css?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icon-192.png">
 <meta name="theme-color" content="#0A0705">
@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="على الهوا">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="/app.css?v=3">
-<script src="/assets/sprite.js?v=3" defer></script>
+<link rel="stylesheet" href="/app.css?v=4">
+<script src="/assets/sprite.js?v=4" defer></script>
 </head>
 <body>
   <div id="netbar" class="netbar" hidden>
@@ -142,6 +142,17 @@
   </section>
 
   <!-- ================= EXPLORE ================= -->
+  <!-- supporters leaderboard -->
+  <section class="scr" id="s-top">
+    <div class="pad" style="padding-top:18px;display:flex;align-items:center;gap:10px">
+      <div class="iconbtn" data-back="1" style="width:36px;height:36px;border-radius:13px"><svg class="ic" style="width:18px;height:18px"><use href="#i-back"/></svg></div>
+      <div style="flex:1;min-width:0"><div class="h1" style="font-size:19px" id="topTitle">أكرم الداعمين</div>
+        <div class="sub" id="topSub" style="font-size:11.5px">الأكثر دعماً على كل بثوثه</div></div>
+    </div>
+    <div class="pad" style="margin-top:14px" id="topPodium"></div>
+    <div class="pad" style="margin-top:8px"><div class="card" style="padding:6px 12px" id="topList"></div></div>
+  </section>
+
   <section class="scr" id="s-explore">
     <div class="pad apptop">
       <div class="between" style="margin:0"><div class="h1" style="font-size:19px">استكشف</div>
@@ -238,6 +249,7 @@
         <div class="row-item" id="refRow"><div class="ti"><svg class="ic"><use href="#i-gift"/></svg></div><div class="tt"><div class="t1">كوبون الإحالة</div><div class="t2" id="refSub">اعزم أصحابك على منصة «على الهوا»</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="tournament"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">مسابقة الأسبوع</div><div class="t2">ترتيب المذيعين بالأرباح</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="clips"><div class="ti"><svg class="ic"><use href="#i-play"/></svg></div><div class="tt"><div class="t1">الكليبس</div><div class="t2">كليبس من البثوث</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
+        <div class="row-item" data-go="top"><div class="ti"><svg class="ic"><use href="#i-crown"/></svg></div><div class="tt"><div class="t1">أكرم الداعمين</div><div class="t2">ترتيب اللي بيدعموك بالأكثر</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" id="teamRow"><div class="ti"><svg class="ic"><use href="#i-users"/></svg></div><div class="tt"><div class="t1">فريقي</div><div class="t2" id="teamSub">اعمل فريق أو انضم بكود</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="earnings"><div class="ti"><svg class="ic"><use href="#i-wallet"/></svg></div><div class="tt"><div class="t1">أرباحي</div><div class="t2">أرباح البث وسحبها بالجنيه</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
         <div class="row-item" data-go="settings"><div class="ti"><svg class="ic"><use href="#i-gear"/></svg></div><div class="tt"><div class="t1">الإعدادات</div><div class="t2">الحساب والإشعارات والخصوصية</div></div><svg class="chev"><use href="#i-chev"/></svg></div>
@@ -840,7 +852,7 @@
     </div>
   </section>
 </div>
-<script src="/app.js?v=3" defer></script>
+<script src="/app.js?v=4" defer></script>
 
   <!-- ================= BOTTOM SHEET ================= -->
   <div class="shw" id="shw" aria-hidden="true">

@@ -153,6 +153,7 @@ function show(name, opts = {}) {
   if (name === 'notif') loadNotif();
   if (name === 'settings') { $('#setName').textContent = session?.user?.name || '—'; pushState(); }
   if (name === 'earnings') loadEarnings();
+  if (name === 'top') loadTop();
   if (name === 'login') paintLoginCard();
   window.scrollTo(0, 0);
   const scr = $('#s-' + name); if (scr) scr.scrollTop = 0;
@@ -2903,6 +2904,39 @@ if ($('#boxBtn')) $('#boxBtn').onclick = async () => {
   }
 };
 
+
+
+/* ---------- supporters leaderboard: who gave the most, across every stream ---------- */
+async function loadTop() {
+  const pod = $('#topPodium'), list = $('#topList');
+  if (pod) pod.innerHTML = '';
+  if (list) list.innerHTML = '<div class="sub" style="padding:14px 4px;text-align:center">بنجيب الترتيب…</div>';
+  let rows = [];
+  try { const d = await api('/api/top?host=' + (session?.user?.id || '')); rows = d.rows || []; } catch {}
+  if (!rows.length) {
+    if (list) list.innerHTML = '<div class="sub" style="padding:16px 4px;text-align:center;line-height:1.8">لسه محدش بعت هدية — أول داعم هياخد المركز الأول</div>';
+    return;
+  }
+  const money = n => Number(n || 0).toLocaleString('en-US');
+  const top3 = rows.slice(0, 3);
+  if (pod) pod.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${top3.length},1fr);gap:8px;align-items:end">` + top3.map((r, i) => {
+    const h = i === 0 ? 96 : (i === 1 ? 78 : 66);
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;background:${i === 0 ? 'rgba(var(--acc-rgb),.14)' : '#141414'};border:1px solid ${i === 0 ? 'rgba(var(--acc-rgb),.45)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:10px 6px;min-height:${h}px;justify-content:flex-end">
+      <div style="font-size:10px;font-weight:900;color:${i === 0 ? 'var(--acc3)' : '#8C93A3'}">${i + 1}</div>
+      ${avin(r.name, i === 0 ? 44 : 36)}
+      <div style="font-size:11.5px;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</div>
+      <div style="font-size:10.5px;font-weight:900;color:var(--acc3)">${money(r.coins)} كوين</div>
+    </div>`;
+  }).join('') + '</div>';
+  const rest = rows.slice(3);
+  if (list) list.innerHTML = rest.length ? rest.map((r, i) => `<div style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div style="width:20px;text-align:center;font-size:11px;font-weight:900;color:#8C93A3">${i + 4}</div>
+      ${avin(r.name, 30)}
+      <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</div>
+      <div style="font-size:10.5px;font-weight:800;color:#8C93A3">${money(r.gifts)} هدية</div></div>
+      <div style="font-size:12px;font-weight:900;color:var(--acc3)">${money(r.coins)}</div>
+    </div>`).join('') : '<div class="sub" style="padding:12px 4px;text-align:center">التلاتة اللي فوق هما كل الداعمين لحد دلوقتي</div>';
+}
 
 function egp(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 let erMin = 100, erAvail = 0;
