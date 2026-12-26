@@ -1225,7 +1225,7 @@ async function startCameraMode(id) {
     await camRoom.connect(tok.url, tok.token);
     const track = camStream.getVideoTracks()[0];
     await camRoom.localParticipant.publishTrack(track);
-    if (state) state.textContent = 'الكاميرا شغالة — سيب الشاشة دي مفتوحة. الكاميرا ظهرت على جهاز المذيع.';
+    if (state) state.textContent = 'الكاميرا شغالة — سيب الشاشة دي مفتوحة';
   } catch (e) {
     if (state) state.textContent = e && e.message === 'not_host' ? 'الحساب ده مش صاحب البث' : 'مش قادر أوصل الكاميرا بالبث — جرّب تاني';
   }
