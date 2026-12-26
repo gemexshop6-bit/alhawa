@@ -595,3 +595,8 @@ input,.field input{min-height:24px}
 .h2-recent .rshot .rlive{position:absolute;bottom:4px;left:4px;display:inline-flex;align-items:center;gap:3px;height:15px;
   padding:0 4px;border-radius:4px;background:#FF2D55;color:#fff;font-size:7.5px;font-weight:900;letter-spacing:.4px}
 .h2-recent .rshot .rlive i{width:3px;height:3px;border-radius:50%;background:#fff}
+
+/* the heart that pops where the finger landed */
+.tapheart{position:fixed;z-index:140;width:44px;height:44px;pointer-events:none;animation:tapheart .85s ease-out forwards}
+.tapheart svg{width:44px;height:44px;fill:#22D97A;stroke:#22D97A;stroke-width:1.4;filter:drop-shadow(0 4px 14px rgba(34,217,122,.55))}
+@keyframes tapheart{0%{transform:scale(.4);opacity:0}22%{transform:scale(1.15);opacity:1}70%{transform:scale(1) translateY(-24px);opacity:1}100%{transform:scale(.9) translateY(-56px);opacity:0}}

@@ -2547,6 +2547,31 @@ if ($('#railShare')) $('#railShare').onclick = async () => {
   }
   shareRoom();
 };
+/* double tap the video to like it, the way people already expect */
+(function () {
+  const wrap = document.querySelector('#s-room .vidwrap');
+  if (!wrap) return;
+  let lastTap = 0;
+  wrap.addEventListener('click', async e => {
+    if (isHost || curScreen !== 'room' || !roomId) return;
+    const now = Date.now();
+    if (now - lastTap > 320) { lastTap = now; return; }
+    lastTap = 0;
+    const heart = document.createElement('div');
+    heart.className = 'tapheart';
+    heart.style.left = (e.clientX - 22) + 'px';
+    heart.style.top = (e.clientY - 22) + 'px';
+    heart.innerHTML = '<svg viewBox="0 0 24 24"><use href="#i-heartfill"/></svg>';
+    document.body.appendChild(heart);
+    setTimeout(() => heart.remove(), 900);
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+    try {
+      const r = await api('/api/rooms/' + roomId + '/like', { method: 'POST', body: '{}' });
+      if ($('#railLikes')) $('#railLikes').textContent = r.likes;
+      if ($('#railLike')) $('#railLike').style.color = '#16C464';
+    } catch {}
+  });
+})();
 $('#sendGiftBtn').onclick = () => sendSelectedGift();
 
 let giftSending = false;
