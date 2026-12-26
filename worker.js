@@ -1318,6 +1318,8 @@ async function handleRequest(req, env, ctx) {
       if (!userId) userId = await env.KV.get('n:' + name);
       let u = userId ? await getJson(env, 'u:' + userId) : null;
       if (u && u.banned) return j({ error:'banned' }, 403);
+      /* an account with a password signs in with the password only: a PIN must never open it again */
+      if (u && u.pw) return j({ error: 'use_password' }, 409);
       if (!u) {
         if (pin.length !== 4) return j({ error:'pin_required', isNew:true }, 400);
         const nu = { id: uid(), name, coins: 0, banned: false };
