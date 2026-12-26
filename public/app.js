@@ -772,6 +772,7 @@ async function loadProfile() {
   if ($('#profAv')) { $('#profAv').textContent = initial || '؟'; $('#profAv').style.fontSize = initial.length > 1 ? '24px' : '30px'; }
   $('#statCoins').textContent = u.coins ?? 0;
   $('#statFollowers').textContent = (typeof meFollowers === 'number' ? meFollowers : 0);
+  if ($('#statEarn')) $('#statEarn').textContent = '—';
   api('/api/earnings').then(d => {
     const bal = Number(d && d.balance) || 0;
     if ($('#statEarn')) { $('#statEarn').textContent = egp(bal); $('#statEarn').style.fontSize = bal >= 1000 ? '14px' : ''; }
