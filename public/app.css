@@ -408,7 +408,7 @@ input,.field input{min-height:24px}
 .h2-hero .shot img,.h2-grid .shot img{width:100%;height:100%;object-fit:cover;display:block}
 .h2-hero .shot .ph,.h2-grid .shot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
   radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.30),transparent 62%),
-  linear-gradient(160deg,#2B1A0C,#150E08)}
+  linear-gradient(160deg,#101B15,#0A0C0B)}
 .h2-hero .shot .ph svg,.h2-grid .shot .ph svg{width:52px;height:52px;stroke:rgba(34,217,122,.55);fill:none;stroke-width:1.5}
 .h2-grid .shot .ph svg{width:36px;height:36px}
 .h2-hero .grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,5,3,0) 46%,rgba(8,5,3,.42) 72%,rgba(8,5,3,.90) 100%)}
@@ -459,7 +459,7 @@ input,.field input{min-height:24px}
 .h2-recent .rshot img{width:100%;height:100%;object-fit:cover;display:block}
 .h2-recent .rshot .ph{position:absolute;inset:0;display:grid;place-items:center;background:
   radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.28),transparent 62%),
-  linear-gradient(160deg,#2B1A0C,#150E08)}
+  linear-gradient(160deg,#101B15,#0A0C0B)}
 .h2-recent .rshot .ph svg{width:22px;height:22px;stroke:rgba(34,217,122,.6);fill:none;stroke-width:1.6}
 .h2-recent .rtxt{flex:1;min-width:0}
 .h2-recent .t{font-size:13.5px;font-weight:900;color:#FFF9F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -491,7 +491,7 @@ input,.field input{min-height:24px}
 .live3 .sh{position:relative;width:100%;aspect-ratio:9/14;border-radius:16px;overflow:hidden;background:#171009}
 .live3 .sh img{width:100%;height:100%;object-fit:cover;display:block}
 .live3 .sh .ph{position:absolute;inset:0;display:grid;place-items:center;
-  background:radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.30),transparent 62%),linear-gradient(160deg,#2B1A0C,#150E08)}
+  background:radial-gradient(120% 90% at 70% 18%,rgba(22,196,100,.30),transparent 62%),linear-gradient(160deg,#101B15,#0A0C0B)}
 .live3 .sh .ph svg{width:38px;height:38px;stroke:rgba(34,217,122,.6);fill:none;stroke-width:1.5}
 .live3 .lv{position:absolute;top:9px;right:9px;display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 7px;
   border-radius:6px;background:#FF2D55;color:#fff;font-size:9px;font-weight:900;letter-spacing:.5px}
