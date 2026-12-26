@@ -533,7 +533,7 @@ input,.field input{min-height:24px}
 .sht{font-size:15px;font-weight:900;color:#FFF9F4}
 .shx{width:32px;height:32px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:#B9C4BC;display:grid;place-items:center}
 .shx svg{width:16px;height:16px}
-.shc{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px}
+.shc{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 10px}
 
 /* ============ pull to refresh ============ */
 .ptr{position:absolute;top:calc(env(safe-area-inset-top) + 2px);left:0;right:0;display:grid;place-items:center;

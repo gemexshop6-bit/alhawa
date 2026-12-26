@@ -804,9 +804,15 @@ cfgSummary();
 if ($('#cfgBtn')) $('#cfgBtn').onclick = () => {
   openSheet('إعدادات البث', '<div id="cfgSlot"></div>');
   const slot = $('#cfgSlot');
-  if (slot) { if ($('#srcChips')) slot.appendChild($('#srcChips')); if ($('#catChips')) slot.appendChild($('#catChips')); }
+  const labels = [];
+  const mkLabel = t => { const d = document.createElement('div'); d.className = 'sub'; d.style.cssText = 'margin:12px 2px 7px;font-size:11.5px'; d.textContent = t; labels.push(d); return d; };
+  if (slot) {
+    if ($('#srcChips')) { slot.appendChild(mkLabel('مصدر البث')); slot.appendChild($('#srcChips')); }
+    if ($('#catChips')) { slot.appendChild(mkLabel('نوع البث')); slot.appendChild($('#catChips')); }
+  }
   window.__sheetBack = () => {
     const home = $('#cfgHome');
+    labels.forEach(l => l.remove());
     if (!home) return;
     if ($('#srcChips')) home.appendChild($('#srcChips'));
     if ($('#catChips')) home.appendChild($('#catChips'));
