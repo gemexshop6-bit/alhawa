@@ -1132,6 +1132,9 @@ function startThumbLoop() {
 function attachTrack(track) {
   try {
     const mt = track.mediaStreamTrack; if (!mt) return;
+    /* echo: the host's own mic and system audio are local tracks. Playing them back is the
+       feedback loop the broadcaster hears — only other people's audio ever reaches a speaker. */
+    if (track.kind === 'audio' && track.participant && track.participant.isLocal) return;
     if (track.kind === 'video') {
       videoAttached = true; showVidFallback(false);
       const v = $('#stageVideo'); v.muted = true;
@@ -1305,7 +1308,7 @@ async function loadTeam() {
       <div class="secthead" style="margin-top:12px"><div class="h3">الأعضاء (${t.members.length})</div></div>
       <div class="rows">${t.members.map(m => `<div class="row-item"><div class="avwrap">${avin(m.name, 34)}</div>
         <div class="tt"><div class="t1">${esc(m.name)}${m.id === t.ownerId ? ' <span class="utitle">قائد</span>' : ''}</div></div>
-        <div class="val" style="font-size:11px">Lv ${levelFromXp(m.xp)}</div></div>`).join('')}</div>
+        <div class="val" style="font-size:11px">مستوى ${levelFromXp(m.xp)}</div></div>`).join('')}</div>
       <div class="cta" id="teamLeave" style="margin-top:12px;height:44px;background:rgba(255,255,255,.08);color:#FFB3B3">اسيب الفريق</div>`;
     $('#teamLeave').onclick = async () => {
       try { await api('/api/teams/leave', { method: 'POST', body: '{}' }); toast('سيبت الفريق'); loadTeam(); } catch { toast('مش قادر أسيب الفريق'); }
@@ -2200,11 +2203,12 @@ async function connectLive(id, host, tokenP) {
       adaptiveStream: false,
       dynacast: true,
       videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution },
-      publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] }
+      audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360], dtx: true, red: true }
     });
     const myRoom = lk;
     lk.on(LK.RoomEvent.TrackSubscribed, t => { if (lk !== myRoom) return; if (t.kind === 'video') { remoteVideoTrack = t; applyQuality(); } attachTrack(t); paintQChip(); });
-    lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track) attachTrack(pub.track); });
+    lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track && pub.track.kind === 'video') attachTrack(pub.track); });
     lk.on(LK.RoomEvent.Reconnecting, () => { if (lk === myRoom && !netDown) netBar('weak', 'الاتصال اتقطع — بنحاول نرجع'); });
     lk.on(LK.RoomEvent.Reconnected, () => { if (lk === myRoom) { netBar(null); noteOk(); } });
     lk.on(LK.RoomEvent.Disconnected, () => {
@@ -2372,11 +2376,11 @@ function msgHTML(m, small) {
       <span class="un">${esc(m.name)}</span><span class="tx">بعت ${esc(m.text)}</span>${m.coins ? `<span class="scpill">${m.coins} كوين</span>` : ''}</div>`;
   }
   const badge = m.badge && BADGE_ICON[m.badge]
-    ? `<svg style="width:11px;height:11px;stroke:#FFC63D;fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
+    ? `<svg style="width:11px;height:11px;stroke:var(--acc3);fill:none;stroke-width:2;vertical-align:-1px;margin-left:3px"><use href="#${BADGE_ICON[m.badge]}"/></svg>` : '';
   const ttl = m.title ? `<span class="utitle">${esc(m.title)}</span>` : '';
   const scPill = m.super ? `<span class="scpill">${m.coins} كوين</span>` : '';
-  const lvPill = m.level ? `<span class="lvpill">Lv ${m.level}</span>` : '';
-  const vf = m.verified ? `<svg style="width:12px;height:12px;vertical-align:-2px;margin-left:3px;flex:0 0 auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#FF7A18"/><path d="M7 12.4l3.3 3.3L17 9.2" fill="none" stroke="#1A0D03" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+  const lvPill = m.level ? `<span class="lvpill">مستوى ${m.level}</span>` : '';
+  const vf = m.verified ? `<svg style="width:12px;height:12px;vertical-align:-2px;margin-left:3px;flex:0 0 auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--acc)"/><path d="M7 12.4l3.3 3.3L17 9.2" fill="none" stroke="#1A0D03" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
   const u = `<span class="u"><span class="un">${esc(m.name)}</span>${vf}${badge}</span>${ttl}`;
   return `<div class="msg${m.super ? ' super' : ''}" data-msg="${m.id}" data-user="${m.userId || ''}" data-name="${esc(m.name)}"${small ? ' style="font-size:12px"' : ''}>${u}${lvPill}${scPill}<span class="tx"${small ? ' style="background:rgba(255,255,255,.055);padding:5px 10px"' : ''}>${esc(m.text)}</span></div>`;
 }

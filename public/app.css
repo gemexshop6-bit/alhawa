@@ -157,7 +157,7 @@ body{font-size:14px}
 .wchat .msg{flex:0 0 auto;align-items:flex-start;gap:6px;row-gap:4px}
 .wchat .msg .lvpill{margin-inline-start:6px}
 .wchat .msg .scpill{margin-inline-start:6px}
-.wchat .msg .u{background:#1F1F1F;border-radius:9px;padding:1px 7px;text-shadow:none}
+.wchat .msg .u{background:none;border-radius:0;padding:0;text-shadow:0 1px 4px #000}
 .wchat .msg .tx{background:#151515;border:1px solid rgba(255,255,255,.13);backdrop-filter:none;
   box-shadow:0 3px 12px rgba(0,0,0,.5);padding:6px 10px}
 .wchat .msg.giftmsg .tx{background:rgba(var(--acc-rgb),.16);border-color:rgba(var(--acc-rgb),.45)}
@@ -254,8 +254,8 @@ body{font-size:14px}
 .msg.super .u{color:#FFDC85}
 .msg.super .scpill{display:inline-block;font-size:9px;font-weight:900;color:var(--on-acc);background:var(--acc3);
   border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
-.lvpill{display:inline-block;font-size:9px;font-weight:900;color:#FFDC85;background:rgba(255,198,61,.14);
-  border:1px solid rgba(255,198,61,.35);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.lvpill{display:inline-block;font-size:9px;font-weight:900;color:#B9C9EA;background:rgba(var(--acc-rgb),.12);
+  border:1px solid rgba(var(--acc-rgb),.30);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:1px}
 
 /* mobile touch targets + legibility (Realme C100 class devices) */
 .chip{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
@@ -368,7 +368,7 @@ input,.field input{min-height:24px}
 #s-room:not(.viewer) .chat{max-height:30vh;background:rgba(8,8,8,.72)}
 /* the host's chat sits on the video too: solid bubbles so no stream text shows through a message */
 #roomChat .msg .tx{background:#120C08;border-color:rgba(255,255,255,.15);backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.45)}
-#roomChat .msg .u{background:rgba(18,12,8,.94);border-radius:9px;padding:1px 7px;text-shadow:none}
+#roomChat .msg .u{background:none;border-radius:0;padding:0;text-shadow:0 1px 4px #000}
 /* gift lines are solid too: a translucent bubble lets the stream's own text show through */
 #roomChat .msg.giftline .tx,.wchat .msg.giftline .tx{background:rgba(var(--acc-rgb),.16);border-color:rgba(var(--acc-rgb),.5)}
 
