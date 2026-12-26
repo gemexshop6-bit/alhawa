@@ -1802,6 +1802,63 @@ async function handleRequest(req, env, ctx) {
           ledger: led.slice(-200).reverse()
         });
       }
+      if (p === '/api/admin/demo') {
+        const b = await req.json().catch(() => ({}));
+        const uidTarget = String(b.userId || '');
+        const target = uidTarget ? await getJson(env, 'u:' + uidTarget) : null;
+        if (!target) return j({ error: 'no_user' }, 400);
+        const DAY = 86400000;
+        const now = Date.now();
+        if (b.action === 'clear') {
+          const strip = async (key) => { const arr = (await getJson(env, key)) || []; const left = arr.filter(x => !x.demo); await putJson(env, key, left); return arr.length - left.length; };
+          const n1 = await strip('led:' + target.id);
+          const n2 = await strip('led:platform');
+          const n3 = await strip('wd:' + target.id);
+          const all = (await getJson(env, 'withdrawals')) || [];
+          const left = all.filter(x => !(x.demo && x.userId === target.id));
+          await putJson(env, 'withdrawals', left);
+          await audit(env, 'admin', 'demo_clear', target.name, { n1, n2, n3 });
+          return j({ ok: true, removed: n1 + n2 + n3 + (all.length - left.length) });
+        }
+        const rows = [
+          { gift: 'وردة', from: 'سارة', gross: 25, days: 2 },
+          { gift: 'تاج', from: 'محمد', gross: 50, days: 4 },
+          { gift: 'سوبر شات', from: 'نور', gross: 100, days: 5, kind: 'superchat' },
+          { gift: 'صاروخ', from: 'كريم', gross: 200, days: 7 },
+          { gift: 'قلعة', from: 'مي', gross: 400, days: 8 },
+          { gift: 'إكليل', from: 'يوسف', gross: 500, days: 9 }
+        ];
+        const st2 = await getSettings(env);
+        const split = typeof st2.earningsSplit === 'number' ? st2.earningsSplit : 50;
+        const hostLed = ((await getJson(env, 'led:' + target.id)) || []).filter(x => !x.demo);
+        const platLed = ((await getJson(env, 'led:platform')) || []).filter(x => !x.demo);
+        let hostTotal = 0, platTotal = 0, grossTotal = 0;
+        rows.forEach((r, i) => {
+          const gross = Math.round(r.gross * 100) / 100;
+          const hostEgp = Math.round(gross * split) / 100;
+          const platformEgp = Math.round((gross - hostEgp) * 100) / 100;
+          hostTotal += hostEgp; platTotal += platformEgp; grossTotal += gross;
+          const at = now - r.days * DAY - i * 3600000;
+          const base = { id: uid(6), at, kind: r.kind || 'gift', roomId: 'demo' + i, roomTitle: 'بث الليل', giftName: r.gift, fromId: 'demo', from: r.from, coins: Math.round(gross / 0.5), grossEgp: gross, sharePct: split, hostEgp, platformEgp, demo: true };
+          hostLed.push(base);
+          platLed.push({ ...base, kind: (r.kind || 'gift') + '_p' });
+        });
+        const promoGross = 50;
+        platLed.push({ id: uid(6), at: now - 3 * DAY, kind: 'promo', roomId: 'demop', roomTitle: 'بث الليل', fromId: 'demo', from: 'أحمد', coins: 100, grossEgp: promoGross, hostEgp: 0, platformEgp: promoGross, minutes: 30, demo: true });
+        platLed.push({ id: uid(6), at: now - 6 * DAY, kind: 'payout', amount: 200, userName: target.name, vodafone: '01006846277', withdrawalId: 'demowd2', demo: true });
+        await putJson(env, 'led:' + target.id, hostLed.slice(-2000));
+        await putJson(env, 'led:platform', platLed.slice(-3000));
+        const wd = [
+          { id: 'demowd1', userId: target.id, userName: target.name, amount: 300, vodafone: '01006846277', status: 'pending', at: now - 1 * DAY, demo: true },
+          { id: 'demowd2', userId: target.id, userName: target.name, amount: 200, vodafone: '01006846277', status: 'paid', at: now - 6 * DAY, decidedAt: now - 5 * DAY, demo: true }
+        ];
+        const allWd = ((await getJson(env, 'withdrawals')) || []).filter(x => !(x.demo && x.userId === target.id));
+        await putJson(env, 'withdrawals', allWd.concat(wd).slice(-500));
+        const mine = ((await getJson(env, 'wd:' + target.id)) || []).filter(x => !x.demo);
+        await putJson(env, 'wd:' + target.id, mine.concat(wd));
+        await audit(env, 'admin', 'demo_seed', target.name, { hostTotal, platTotal });
+        return j({ ok: true, hostTotal, platformTotal: Math.round((platTotal + promoGross) * 100) / 100, gross: Math.round((grossTotal + promoGross) * 100) / 100 });
+      }
       if (p === '/api/admin/errors') {
         const list = (await getJson(env, 'errs')) || [];
         if (req.method === 'POST') {

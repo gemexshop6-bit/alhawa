@@ -184,10 +184,10 @@ function render() {
         <div class="li"><div class="grow"><div class="t1">مستني تحويل</div><div class="t2">${d.waitingCount || 0} طلب قيد المراجعة/الموافقة</div></div><div class="tag2">${egp(d.waitingOut)} ج.م</div></div>`;
       if ($('#moneyLedger')) {
         const kind = { gift: 'هدية', superchat: 'سوبر شات', entry: 'دخول مدفوع', promo: 'ترويج', payout: 'تحويل لمذيع',
-          gift_p: 'هدية', superchat_p: 'سوبر شات', entry_p: 'دخول مدفوع' };
+          gift_p: 'هدية', superchat_p: 'سوبر شات', entry_p: 'دخول مدفوع', referral: 'إحالة', demo: 'حركة' };
         const rows = d.ledger || [];
         $('#moneyLedger').innerHTML = rows.length ? rows.map(x => `<div class="li">
-          <div class="grow"><div class="t1">${kind[x.kind] || esc(x.kind)}${x.giftName ? ' · ' + esc(x.giftName) : ''}${x.userName ? ' · ' + esc(x.userName) : ''}</div>
+          <div class="grow"><div class="t1">${kind[x.kind] || 'حركة'}${x.giftName ? ' · ' + esc(x.giftName) : ''}${x.userName ? ' · ' + esc(x.userName) : ''}</div>
           <div class="t2">${fmtTime(x.at)}${x.roomTitle ? ' · ' + esc(x.roomTitle) : ''}${x.vodafone ? ' · ' + esc(x.vodafone) : ''}</div></div>
           <div class="tag2 ${x.kind === 'payout' ? 'rej' : ''}">${x.kind === 'payout' ? '−' : '+'}${egp(x.kind === 'payout' ? x.amount : x.platformEgp)} ج.م</div>
         </div>`).join('') : '<div class="t2">مفيش حركات لسه</div>';
@@ -195,6 +195,36 @@ function render() {
     }).catch(() => { if ($('#moneyBox')) $('#moneyBox').innerHTML = '<div class="t2">مش قادر أجيب أرقام المنصة</div>'; });
   }
   loadMoney();
+
+  api('/api/admin/overview').then(d => {
+    const box = $('#demoTargets');
+    if (!box) return;
+    const users = d.users || [];
+    const pick = users.find(u => u.name === 'احمد') || users[0];
+    box.innerHTML = `<select id="demoUser" style="width:100%;height:38px;background:#151A23;color:#EAF0F8;border:1px solid #263040;border-radius:10px;padding:0 10px;font-family:inherit">` +
+      users.map(u => `<option value="${u.id}" ${pick && u.id === pick.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('') + `</select>`;
+  }).catch(() => {});
+
+  if ($('#demoSeed')) $('#demoSeed').onclick = () => {
+    const sel = $('#demoUser');
+    if (!sel) return;
+    if (!confirm('تشغيل بيانات تجريبية على حساب «' + sel.options[sel.selectedIndex].text + '»؟')) return;
+    run(async () => {
+      const r = await api('/api/admin/demo', { method: 'POST', body: JSON.stringify({ action: 'seed', userId: sel.value }) });
+      if ($('#demoState')) $('#demoState').textContent = 'اتشغلت — أرباح المذيع ' + r.hostTotal.toFixed(2) + ' ج.م';
+      loadMoney();
+    }, 'اتشغلت البيانات التجريبية');
+  };
+  if ($('#demoClear')) $('#demoClear').onclick = () => {
+    const sel = $('#demoUser');
+    if (!sel) return;
+    if (!confirm('مسح كل البيانات التجريبية من الحساب ده؟')) return;
+    run(async () => {
+      const r = await api('/api/admin/demo', { method: 'POST', body: JSON.stringify({ action: 'clear', userId: sel.value }) });
+      if ($('#demoState')) $('#demoState').textContent = 'اتمسح ' + (r.removed || 0) + ' سطر';
+      loadMoney();
+    }, 'اتمسحت البيانات التجريبية');
+  };
 
   api('/api/admin/withdrawals').then(d => {
     const st = { pending: 'قيد المراجعة', approved: 'اتوافق', rejected: 'مرفوض', paid: 'اتحوّل' };
