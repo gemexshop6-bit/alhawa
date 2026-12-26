@@ -2448,6 +2448,15 @@ document.addEventListener('click', e => {
 }, true);
 $('#watchInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
 $('#roomInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+// keyboard: keep the chat box and the newest message visible when the field is focused
+['#roomInput', '#watchInput'].forEach(sel => {
+  const el = $(sel); if (!el) return;
+  el.addEventListener('focus', () => setTimeout(() => {
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const log = $('#chatLog') || $('#watchChat');
+    if (log) log.scrollTop = log.scrollHeight;
+  }, 320));
+});
 
 /* ---------- gifts ---------- */
 async function loadGiftCatalog() {
