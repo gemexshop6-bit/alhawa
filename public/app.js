@@ -180,6 +180,13 @@ function authSay(msg, bad) {
   const m = $('#authMsg'); if (!m) return;
   m.style.display = ''; m.textContent = msg; m.style.color = bad ? '#FF9AAE' : '#B9C9EA';
 }
+document.addEventListener('click', e => {
+  const hit = e.target && e.target.closest ? e.target.closest('[data-go-top]') : null;
+  if (!hit) return;
+  const strip = $('#supStrip');
+  if (strip) { strip.setAttribute('aria-expanded', 'false'); const b = $('#supList'); if (b) b.hidden = true; }
+  show('top', { back: true });
+});
 $('#tabLogin').onclick = () => { authMode = 'login'; authPaint(); };
 $('#tabSignup').onclick = () => { authMode = 'signup'; authPaint(); };
 
@@ -2480,7 +2487,8 @@ function renderSupporters(list) {
   if (cnt) cnt.textContent = String(all.length);
   if (!all.length) {
     box.innerHTML = '';
-    if (listBox) listBox.innerHTML = `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:8px 6px;text-align:center">لسه محدش بعت هدية — كن أول داعم</div>`;
+    if (listBox) listBox.innerHTML = `<div style="font-size:11px;font-weight:800;color:#8E7F74;padding:8px 6px;text-align:center">لسه محدش بعت هدية — كن أول داعم</div>`
+      + `<div class="srow" data-go-top="1" style="justify-content:center;cursor:pointer;border-top:1px solid rgba(255,255,255,.08);padding-top:8px"><div class="sn" style="flex:0 0 auto;color:var(--acc3)">شوف الترتيب الكامل</div></div>`;
     return;
   }
   box.innerHTML = all.slice(0, 4).map(s2 => avin(s2.name, 22)).join('');
@@ -2488,7 +2496,9 @@ function renderSupporters(list) {
     listBox.innerHTML = all.slice(0, 12).map((s2, i) => `<div class="srow">
       <div class="sr">${i + 1}</div>${avin(s2.name, 26)}
       <div class="sn">${esc(s2.name)}</div>
-      <div class="sc">${s2.coins} كوين</div></div>`).join('');
+      <div class="sc">${s2.coins} كوين</div></div>`).join('')
+      + `<div class="srow" data-go-top="1" style="justify-content:center;cursor:pointer;border-top:1px solid rgba(255,255,255,.08);margin-top:4px;padding-top:8px">
+        <div class="sn" style="flex:0 0 auto;color:var(--acc3)">شوف الترتيب الكامل</div></div>`;
   }
 }
 if ($('#supStrip')) {
@@ -2914,7 +2924,15 @@ async function loadTop() {
   let rows = [];
   try { const d = await api('/api/top?host=' + (session?.user?.id || '')); rows = d.rows || []; } catch {}
   if (!rows.length) {
-    if (list) list.innerHTML = '<div class="sub" style="padding:16px 4px;text-align:center;line-height:1.8">لسه محدش بعت هدية — أول داعم هياخد المركز الأول</div>';
+    if (pod) pod.innerHTML = '';
+    if (list) list.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 18px;border:1px solid rgba(255,255,255,.08);border-radius:20px;background:#111">
+      <div style="width:76px;height:76px;border-radius:50%;background:rgba(var(--acc-rgb),.12);border:1px solid rgba(var(--acc-rgb),.34);display:grid;place-items:center">
+        <svg class="ic" style="width:32px;height:32px;stroke:var(--acc3);fill:none;stroke-width:1.8"><use href="#i-crown"/></svg>
+      </div>
+      <div style="font-size:16px;font-weight:900;margin-top:15px">مفيش داعمين لسه</div>
+      <div class="sub" style="margin-top:7px;font-size:11.5px;line-height:1.9;max-width:252px">أول هدية تتبعت في أي بث بتظهر هنا على طول، والأسماء بتترتب بالأكثر دعماً.</div>
+      <div class="chip" style="margin-top:17px;height:40px;padding:0 18px;font-size:12px" data-go-top="1">شوف البثوث الشغالة</div>
+    </div>`;
     return;
   }
   const money = n => Number(n || 0).toLocaleString('en-US');

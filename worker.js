@@ -181,6 +181,19 @@ async function monthlyRank(env, userId) {
   return i >= 0 && i < 3 ? i + 1 : 0;
 }
 
+
+/* one small board per host, kept up to date on every gift: reading the ranking must never walk every user */
+async function bumpHostBoard(env, hostId, supporterId, coins) {
+  try {
+    if (!hostId || !supporterId || hostId === supporterId) return;
+    const k = 'hb:' + hostId;
+    const b = (await getJson(env, k)) || {};
+    const cur = b[supporterId] || { c: 0, g: 0, t: 0 };
+    b[supporterId] = { c: cur.c + (coins || 0), g: cur.g + 1, t: Date.now() };
+    await putJson(env, k, b);
+  } catch {}
+}
+
 async function topSupporterOf(env, hostId, withinMs) {
   const since = Date.now() - (withinMs || 30 * 24 * 3600 * 1000);
   const users = await allUsers(env);
@@ -622,24 +635,36 @@ async function handleRequest(req, env, ctx) {
       });
     }
 
-    /* who supported this host the most — across every stream, newest gifts included */
+    /* who supported this host the most — read from the host's own board, never by walking every user */
     if (p === '/api/top' && req.method === 'GET') {
       const hostId = clean(url.searchParams.get('host'), 24) || null;
-      const users = await allUsers(env);
-      const rows = [];
-      for (const u of users) {
-        const h = (await getJson(env, 'gh:' + u.id)) || [];
-        let total = 0, gifts = 0, last = 0;
-        for (const x of h) {
-          if (hostId && x.hostId !== hostId) continue;
-          if (hostId && u.id === hostId) continue;
-          total += x.coins || 0; gifts += 1;
-          if ((x.at || 0) > last) last = x.at || 0;
+      let board = hostId ? ((await getJson(env, 'hb:' + hostId)) || null) : null;
+      if (hostId && !board) {
+        /* first read after this feature shipped: build the board once from the ledgers, then keep it current */
+        board = {};
+        const users = await allUsers(env);
+        for (const u of users) {
+          if (u.id === hostId) continue;
+          const h = (await getJson(env, 'gh:' + u.id)) || [];
+          let c = 0, g = 0, t = 0;
+          for (const x of h) {
+            if (x.hostId !== hostId) continue;
+            c += x.coins || 0; g += 1;
+            if ((x.at || 0) > t) t = x.at || 0;
+          }
+          if (c > 0) board[u.id] = { c, g, t };
         }
-        if (total > 0) rows.push({ id: u.id, name: u.name, coins: total, gifts, last });
+        try { await putJson(env, 'hb:' + hostId, board); } catch {}
+      }
+      const ids = Object.keys(board || {});
+      const rows = [];
+      for (const id of ids.slice(0, 200)) {
+        const u = await getJson(env, 'u:' + id);
+        const e = board[id];
+        if (u && e && e.c > 0) rows.push({ id, name: u.name, coins: e.c, gifts: e.g, last: e.t });
       }
       rows.sort((a, b) => b.coins - a.coins || b.last - a.last);
-      return j({ host: hostId, rows: rows.slice(0, 50) });
+      return j({ host: hostId, rows: rows.slice(0, 50), total: rows.reduce((a, r) => a + r.coins, 0) });
     }
 
     if (p === '/api/gifts') { const gl = await giftsList(env); return j({ gifts: gl.map(g => ({ id: g.id, name: g.name, price: g.price, dur: g.dur, videoUrl: g.videoUrl || null, stillUrl: g.stillUrl || null })) }); }
@@ -1626,6 +1651,7 @@ async function handleRequest(req, env, ctx) {
         const gh = (await getJson(env, 'gh:' + u.id)) || [];
         gh.push({ at: Date.now(), coins, giftId: 'superchat', roomId: room.id, hostId: room.hostId });
         await putJson(env, 'gh:' + u.id, gh.slice(-1000));
+        await bumpHostBoard(env, room.hostId, u.id, coins);
       } catch {}
       return j({ ok: true, coins: u.coins, message: msg });
     }
@@ -1810,6 +1836,7 @@ async function handleRequest(req, env, ctx) {
         const gh = (await getJson(env, 'gh:' + u.id)) || [];
         gh.push({ at: Date.now(), coins: gift.price, giftId: gift.id, roomId: room.id, hostId: room.hostId });
         await putJson(env, 'gh:' + u.id, gh.slice(-1000));
+        await bumpHostBoard(env, room.hostId, u.id, gift.price);
       }
       {
         const stl = await getSettings(env);
