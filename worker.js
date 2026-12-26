@@ -1864,6 +1864,19 @@ async function handleRequest(req, env, ctx) {
           ledger: led.slice(-200).reverse()
         });
       }
+      if (p === '/api/admin/usage') {
+        if (!(await isAdmin(env, req))) return j({ error: 'forbidden' }, 403);
+        const k = 'use:' + monthKey();
+        const before = Number(await env.KV.get(k)) || 0;
+        if (req.method === 'POST') {
+          const b = await req.json().catch(() => ({}));
+          const to = typeof b.to === 'number' ? Math.max(0, b.to) : 0;
+          await env.KV.put(k, String(Math.round(to * 100) / 100));
+          await audit(env, 'admin', 'usage_set', '', { before, to });
+          return j({ ok: true, before, now: to, month: monthKey() });
+        }
+        return j({ month: monthKey(), used: before, limit: LK_FREE_MINUTES });
+      }
       if (p === '/api/admin/demo') {
         const b = await req.json().catch(() => ({}));
         const uidTarget = String(b.userId || '');

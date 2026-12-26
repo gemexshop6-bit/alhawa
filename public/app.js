@@ -1478,11 +1478,11 @@ async function openHostTools() {
       ${on ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`;
   openSheet('أدوات البث',
     usageRow +
-    row('htChat', chatOn ? 'الشات مقفول' : 'الشات شغال', 'اقفله لو فيه كلام وحش', chatOn) +
-    row('htGifts', giftsOff ? 'الهدايا مقفولة' : 'الهدايا شغالة', 'اقفلها لو مش عايز هدايا دلوقتي', giftsOff) +
-    row('htWords', 'كلمات محظورة', 'أي كلمة فيها تتحجب تلقائي', false) +
+    row('htChat', chatOn ? 'الشات مقفول' : 'الشات مفتوح', chatOn ? 'دوس عشان تفتح الشات تاني' : 'اقفله لو فيه كلام مش مناسب', chatOn) +
+    row('htGifts', giftsOff ? 'الهدايا مقفولة' : 'الهدايا مفتوحة', giftsOff ? 'دوس عشان تفتح الهدايا تاني' : 'اقفلها لو مش عايز هدايا دلوقتي', giftsOff) +
+    row('htWords', 'كلمات محظورة', 'أي كلمة تضيفها بتتشال من الشات لوحدها', false) +
     row('htShare', 'مشاركة البث', 'ابعت اللينك لأصحابك', false) +
-    row('htEnd', 'إنهاء البث', 'هيقفل على المشاهدين', false),
+    row('htEnd', 'إنهاء البث', 'هيقفل البث على كل المشاهدين', false),
     box => {
       box.querySelector('#htChat').onclick = async () => { closeSheet(); await hostMod('lockChat', { value: !roomMeta?.chatLocked }); };
       box.querySelector('#htGifts').onclick = async () => { closeSheet(); const r = await hostMod('lockGifts', { value: !roomMeta?.giftsDisabled }); if (r) { roomMeta.giftsDisabled = !!r.giftsDisabled; toast(roomMeta.giftsDisabled ? 'الهدايا اتقفلت' : 'الهدايا اتفتحت'); } };
