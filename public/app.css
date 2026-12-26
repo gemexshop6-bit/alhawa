@@ -365,7 +365,7 @@ input,.field input{min-height:24px}
 /* keep the newest chat line off the edge of the strip below it */
 .chat{padding-bottom:6px;gap:7px}
 /* host chat stops above the side rail so the rail never sits on top of messages */
-#s-room:not(.viewer) .chat{max-height:30vh;background:rgba(8,8,8,.72)}
+#s-room:not(.viewer) .chat{max-height:26vh;bottom:158px;background:rgba(8,8,8,.72)}
 /* the host's chat sits on the video too: solid bubbles so no stream text shows through a message */
 #roomChat .msg .tx{background:#120C08;border-color:rgba(255,255,255,.15);backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 #roomChat .msg .u{background:none;border-radius:0;padding:0;text-shadow:0 1px 4px #000}
