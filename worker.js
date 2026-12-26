@@ -1155,14 +1155,15 @@ async function handleRequest(req, env, ctx) {
       const name = clean(b.name, 24).replace(/[<>\/]/g, '');
       if (name.length < 2) return j({ error: 'name_required' }, 400);
       if (name === u.name) return j({ ok: true, name, user: pub(u) });
-      const taken = await env.KV.get('n:' + name);
+      const nameKey = 'n:' + name.toLowerCase();
+      const taken = (await env.KV.get(nameKey)) || (await env.KV.get('n:' + name));
       if (taken && taken !== u.id) return j({ error: 'name_taken' }, 409);
       const old = u.name;
       u.name = name;
       u.nameChangedAt = Date.now();
       await putJson(env, 'u:' + u.id, u);
-      await env.KV.put('n:' + name, u.id);
-      if (old && old !== name) { try { await env.KV.delete('n:' + old); } catch {} }
+      await env.KV.put(nameKey, u.id);
+      if (old && old !== name) { try { await env.KV.delete('n:' + old); await env.KV.delete('n:' + old.toLowerCase()); } catch {} }
       try {
         const ids = (await getJson(env, 'rooms')) || [];
         const rs = await getJsonMany(env, ids.map(id => 'r:' + id));
