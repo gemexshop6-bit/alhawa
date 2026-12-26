@@ -101,7 +101,7 @@ async function reconnectRoom() {
     netBar('weak', 'بنحاول نرجع للبث… (' + (rejoinTries + 1) + '/5)');
     try {
       const chk = await api('/api/rooms/' + roomId);
-      if (chk?.room?.ended) { netBar('off', 'البث ده خلص'); rejoinTimer = null; return; }
+      if (chk?.room?.ended) { netBar('off', 'البث ده خلص'); rejoinTimer = null; showStreamEnded(); return; }
     } catch {}
     const ok = await connectLive(roomId, false);
     rejoinTries++;
@@ -1961,6 +1961,7 @@ async function enterRoom(id, host) {
   const tokenP = api('/api/token?room=' + id).catch(() => null);   /* and the stream ticket is fetched alongside the room */
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
+  streamEndedShown = false;
   const s = $('#s-room');
   s.classList.toggle('viewer', !host);
   const wb = $('#wbottom');
@@ -2194,6 +2195,27 @@ function askConfirm(title, body, okText) {
     $('#cfCancel').onclick = () => done(false);
   });
 }
+
+/* the host closed the stream: give the viewer somewhere to go instead of a dead stage */
+let streamEndedShown = false;
+async function showStreamEnded() {
+  if (isHost || streamEndedShown) return;
+  streamEndedShown = true;
+  let list = [];
+  try { const d = await api('/api/rooms'); list = (d.rooms || []).filter(r => r.id !== roomId).slice(0, 3); } catch {}
+  const rows = list.map(r => `<button class="sheetrow" data-go-room="${r.id}">
+      <span>${esc(r.title)}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${esc(r.hostName)} · ${r.viewers || 0} بيتفرج</span></span>
+      <span style="color:#FF2D55;font-size:9.5px;font-weight:900;letter-spacing:.4px">LIVE</span></button>`).join('');
+  openSheet('البث خلص',
+    (rows || '<div class="sub" style="padding:6px 2px 4px;font-size:12px">مفيش بث شغال دلوقتي — تقدر تبدأ انت وتكون أول واحد.</div>')
+    + `<button class="sheet-cta" id="seLive">ابدأ بثك</button>`,
+    box => {
+      box.querySelectorAll('[data-go-room]').forEach(b => b.onclick = () => { closeSheet(); leaveRoom(); enterRoom(b.dataset.goRoom, false); });
+      const g = box.querySelector('#seLive');
+      if (g) g.onclick = () => { closeSheet(); leaveRoom(); show('golive', { back: true }); };
+    });
+}
+
 function fmtDur(sec) {
   const m = Math.floor(sec / 60), s2 = sec % 60;
   if (m >= 60) return Math.floor(m / 60) + ' س ' + (m % 60) + ' د';
