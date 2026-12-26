@@ -682,3 +682,10 @@ input,.field input{min-height:24px}
 #s-room.viewer .topbar .pill{padding:0 8px;height:30px}
 /* a taller picture: in portrait the comments list never eats more than a third of the screen */
 @media (orientation:portrait){#s-room.viewer .wchat{max-height:32vh}}
+
+/* the comments list fades at its top edge, so a half-scrolled bubble does not look cut */
+#s-room.viewer .wchat{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px);mask-image:linear-gradient(to bottom,transparent 0,#000 18px)}
+/* landscape: the host chip keeps its own width instead of stretching across the bar */
+@media (orientation:landscape) and (max-height:560px){
+  #s-room.viewer .topbar .hostchip{flex:0 0 auto;max-width:32vw}
+}
