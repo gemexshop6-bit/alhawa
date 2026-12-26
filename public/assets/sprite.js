@@ -1,8 +1,8 @@
 const SPRITE = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-  <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF5C00"/><stop offset="1" stop-color="#FFB320"/></linearGradient>
-  <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF5C00"/><stop offset=".55" stop-color="#FF8A00"/><stop offset="1" stop-color="#FFB320"/></linearGradient>
+  <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16C464"/><stop offset="1" stop-color="#22D97A"/></linearGradient>
+  <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16C464"/><stop offset=".55" stop-color="#0E9F4F"/><stop offset="1" stop-color="#22D97A"/></linearGradient>
 <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4.5 4.5 0 0 1 5 0"/><circle cx="12" cy="19.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20h8M12 16.5V20"/></symbol>
 </defs>
@@ -131,7 +131,7 @@ function giftArt(id,size){
       <path d="M50 59.6v4.2M44 66.4c2.8 2.2 9.2 2.2 12 0" stroke="#3B2416" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg>`,
     rocket:`<svg viewBox="0 0 100 100" width="${s}" height="${s}"><defs>
       <linearGradient id="rk1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C3D2F2"/></linearGradient>
-      <linearGradient id="rk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#FF5A2D"/></linearGradient></defs>
+      <linearGradient id="rk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8DF2B8"/><stop offset="1" stop-color="#FF5A2D"/></linearGradient></defs>
       <path d="M50 10c12 12 15 30 12 46H38c-3-16 0-34 12-46z" fill="url(#rk1)"/>
       <path d="M38 56 26 70l14-2M62 56l12 14-14-2" fill="#7C9CFF"/>
       <circle cx="50" cy="38" r="8" fill="#22304C"/><circle cx="50" cy="38" r="5.4" fill="#67E8F9"/>

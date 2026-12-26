@@ -24,7 +24,7 @@ body{font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--t
 .screen{position:relative;width:360px;height:780px;overflow:hidden;
   background:
    radial-gradient(120% 52% at 86% -6%,rgba(var(--sh),.20),transparent 60%),
-   radial-gradient(85% 42% at -8% 1%,rgba(255,179,32,.13),transparent 58%),
+   radial-gradient(85% 42% at -8% 1%,rgba(34,217,122,.13),transparent 58%),
    linear-gradient(180deg,var(--bg2) 0%,var(--bg) 58%,#080503 100%);}
 .screen.plain{background:linear-gradient(180deg,var(--bg2),#080503)}
 svg{display:block}
