@@ -2379,21 +2379,21 @@ async function connectLive(id, host, tokenP) {
       publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360], dtx: true, red: true }
     });
     const myRoom = lk;
-    lk.on(LK.RoomEvent.TrackSubscribed, t => {
+    lk.on(LK.RoomEvent.TrackSubscribed, (t, pub, participant) => {
       if (lk !== myRoom) return;
-      if (t.kind === 'video' && host && t.participant && !t.participant.isLocal) {
+      if (t.kind === 'video' && host && participant && !participant.isLocal) {
         /* another device's camera: it becomes a tile the host controls, never the stage behind his back */
-        camFeeds.set(t.participant.identity, { track: t, name: t.participant.name || 'كاميرا', main: false });
+        camFeeds.set(participant.identity, { track: t, name: participant.name || 'كاميرا', main: false });
         camTileRender();
-        if (camFeeds.size === 1) camMakeMain(t.participant.identity);
+        if (camFeeds.size === 1) camMakeMain(participant.identity);
         return;
       }
       if (t.kind === 'video') { remoteVideoTrack = t; applyQuality(); }
       attachTrack(t); paintQChip();
     });
-    lk.on(LK.RoomEvent.TrackUnsubscribed, t => {
-      if (lk !== myRoom || t.kind !== 'video' || !t.participant) return;
-      const id = t.participant.identity;
+    lk.on(LK.RoomEvent.TrackUnsubscribed, (t, pub, participant) => {
+      if (lk !== myRoom || t.kind !== 'video' || !participant) return;
+      const id = participant.identity;
       if (camFeeds.has(id)) { camFeeds.delete(id); camTileRender(); }
     });
     lk.on(LK.RoomEvent.LocalTrackPublished, pub => { if (lk === myRoom && pub.track && pub.track.kind === 'video') attachTrack(pub.track); });
