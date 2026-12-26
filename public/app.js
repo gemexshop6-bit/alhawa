@@ -135,6 +135,16 @@ function giftArt2(id, size) {
 const avin = (name, size) => `<div class="avin" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px">${esc((name || '؟').trim().charAt(0))}</div>`;
 
 /* ---------- navigation ---------- */
+
+/* the stream keeps running while the host walks around the app: always one tap back to it */
+function paintLiveBack() {
+  const bar = $('#liveBackBar');
+  if (!bar) return;
+  const live = window.__liveRoomId;
+  bar.style.display = live ? 'flex' : 'none';
+  if (live) bar.onclick = () => enterRoom(live, true);
+}
+
 function show(name, opts = {}) {
   if (name !== 'room') { /* leaving room handled explicitly */ }
   if (opts.back) backTarget = curScreen;
@@ -142,7 +152,7 @@ function show(name, opts = {}) {
   $$('.scr').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
   /* a stream in landscape uses the whole screen, not the 520px phone column */
   document.body.classList.toggle('room-on', name === 'room');
-  if (name === 'home') { loadRooms(); refreshNotifDot(); }
+  if (name === 'home') { loadRooms(); refreshNotifDot(); paintLiveBack(); }
   if (name === 'explore') loadExplore();
   if (name === 'clips') loadClips();
   if (name === 'settings') loadPrefs();
@@ -987,6 +997,7 @@ if ($('#cfgBtn')) $('#cfgBtn').onclick = () => {
 };
 
 $('#startBtn').onclick = async () => {
+  if (window.__liveRoomId) { enterRoom(window.__liveRoomId, true); return; }
   const title = $('#titleInput').value.trim() || ('بث ' + (session?.user?.name || ''));
   const category = ($('#catChips .chip.on') || {}).dataset?.cat || 'دردشة';
   try {
@@ -2177,13 +2188,13 @@ function openPaywall(room) {
   $('#pwPay').textContent = short ? 'مش كفاية — اشحن كوينز' : 'ادخل البث بـ ' + room.entryPrice + ' كوين';
   el.classList.add('on');
 }
-if ($('#paywall')) $('#paywall').onclick = e => { if (e.target.id === 'paywall') { e.currentTarget.classList.remove('on'); leaveRoom(); } };
+if ($('#paywall')) $('#paywall').onclick = e => { if (e.target.id === 'paywall') e.currentTarget.classList.remove('on'); };
 if ($('#pwPay')) $('#pwPay').onclick = async () => {
   if (!paywallRoom) return;
   if (paywallShort) {
     $('#paywall').classList.remove('on');
     toast('رصيدك مش كفاية — اشحن كوينز الأول');
-    leaveRoom(); show('wallet');
+    show('wallet', { back: true });
     return;
   }
   const btn = $('#pwPay');
@@ -2207,6 +2218,7 @@ async function enterRoom(id, host) {
   const tokenP = api('/api/token?room=' + id).catch(() => null);   /* and the stream ticket is fetched alongside the room */
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
+  paintLiveBack();
   streamEndedShown = false;
   if (roomEndPoll) { clearInterval(roomEndPoll); roomEndPoll = null; }
   if (!host) {
@@ -2805,7 +2817,11 @@ if ($('#seeAllCats')) $('#seeAllCats').onclick = () => {
   });
 };
 bindHomeSeg();
-if ($('#fabGo')) $('#fabGo').onclick = () => show('golive');
+if ($('#fabGo')) $('#fabGo').onclick = () => {
+  /* a stream already running is resumed, never replaced by a new one */
+  if (window.__liveRoomId) return enterRoom(window.__liveRoomId, true);
+  show('golive');
+};
 
 if ($('#railLike')) $('#railLike').onclick = async () => {
   if (!roomId) return;
