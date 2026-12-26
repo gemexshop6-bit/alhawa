@@ -223,11 +223,15 @@ function posterArt(r, size, markSize) {
 
 /* ---------- home v2: real stream stills, big type, no boxes ---------- */
 function thumbUrl(r) { return r && r.thumbAt ? ('/api/rooms/' + r.id + '/thumb?v=' + r.thumbAt) : ''; }
+const CAT_ICON = { 'ألعاب': 'i-play', 'موسيقى': 'i-wave', 'دردشة': 'i-users', 'طبخ': 'i-fire', 'ترفيه': 'i-star', 'رياضة': 'i-trend' };
+function catIcon(c) { return CAT_ICON[c] || 'i-users'; }
+/* no still yet: a designed tile (soft accent glow + the section icon), never a bare letter or empty block */
+function phHTML(r) { return `<div class="ph"><svg class="ic"><use href="#${catIcon(r.category)}"/></svg></div>`; }
 function shotHTML(r) {
   const t = thumbUrl(r);
   return `<div class="shot">`
     + (t ? `<img src="${t}" alt="" loading="lazy" decoding="async">` : '')
-    + `<div class="ph" style="${t ? 'display:none' : ''}">${esc((r.hostName || '؟').trim().charAt(0))}</div>`
+    + (t ? '' : phHTML(r))
     + `<span class="h2-live"><i></i>LIVE</span>`
     + `<span class="h2-eyes"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>`
     + `</div>`;
@@ -237,7 +241,7 @@ function heroCard2(r) {
   return `<button class="hero2" data-room="${r.id}">
     <div class="shot" style="aspect-ratio:16/10">
       ${t ? `<img src="${t}" alt="" loading="eager" decoding="async">` : ''}
-      <div class="ph" style="${t ? 'display:none' : ''}">${esc((r.hostName || '؟').trim().charAt(0))}</div>
+      ${t ? '' : phHTML(r)}
       <div class="grad"></div>
       <span class="h2-live"><i></i>LIVE</span>
       <span class="h2-eyes"><svg class="ic"><use href="#i-eye"/></svg>${r.viewers || 0}</span>
@@ -260,7 +264,7 @@ function roomCard2(r) {
 function recentRow2(r) {
   const t = thumbUrl(r);
   return `<button class="h2-recent" data-recent="${r.id}">
-    <div class="rshot">${t ? `<img src="${t}" alt="" loading="lazy">` : `<div class="ph">${esc((r.hostName || '؟').trim().charAt(0))}</div>`}</div>
+    <div class="rshot">${t ? `<img src="${t}" alt="" loading="lazy">` : phHTML(r)}</div>
     <div class="rtxt"><div class="t">${esc(r.title)}</div><div class="h">${esc(r.hostName)} · بث خلص</div></div>
     <svg class="ic" style="width:16px;height:16px;stroke:#6B5D53;fill:none;stroke-width:2"><use href="#i-back"/></svg>
   </button>`;
