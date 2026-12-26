@@ -1,9 +1,7 @@
 /* app shell overrides on top of the approved design system (assets/styles.css) */
-html,body{width:100%;height:100%;overflow:hidden;background:#0A0705}
+html,body{width:100%;height:100%;overflow:hidden;background:#080808}
 body{font-size:14px}
-#app{position:relative;width:100%;height:100dvh;max-width:520px;margin:0 auto;overflow:hidden;
-  background:
-   background:#080808}
+#app{position:relative;width:100%;height:100dvh;max-width:520px;margin:0 auto;overflow:hidden;background:#080808}
 .scr{position:absolute;inset:0;padding-top:env(safe-area-inset-top);overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:96px;
   -webkit-overflow-scrolling:touch}
 .scr.on{display:block}
@@ -207,13 +205,13 @@ body{font-size:14px}
   background:#22D97A;color:#04140B;font-family:Cairo,system-ui,sans-serif}
 .freegift .fg1{font-size:12px;font-weight:900}
 .freegift .fg2{font-size:10px;font-weight:800;opacity:.72;margin-top:2px}
-.freegift .fgb{background:#0A0705;color:#8DF2B8;font-size:11px;font-weight:900;border-radius:10px;padding:7px 14px}
+.freegift .fgb{background:#080808;color:#8DF2B8;font-size:11px;font-weight:900;border-radius:10px;padding:7px 14px}
 
 /* supporter entry effect */
 #fx.entry .fxart{display:none}
 #fx.entry .fxin{background:rgba(22,196,100,.10)}
 .entrycard{display:flex;flex-direction:column;align-items:center;gap:8px;animation:entryIn .5s cubic-bezier(.2,.9,.2,1)}
-.entryav{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;font-size:26px;font-weight:900;color:#0A0705;
+.entryav{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;font-size:26px;font-weight:900;color:#04140B;
   background:#22D97A;box-shadow:none}
 .entryname{font-size:16px;font-weight:900;color:#fff}
 .entrytitle{font-size:10.5px;font-weight:900;color:#04140B;background:#22D97A;border-radius:7px;padding:2px 8px}
@@ -341,8 +339,8 @@ input,.field input{min-height:24px}
 .hero-host .hc{font-size:11px;font-weight:800;color:#FFC63D}
 
 /* host tools sit on top of the video: give them a solid base so text never mixes with the chat behind */
-#hostStrip{padding-top:10px;background:#0A0705;border-top:1px solid rgba(255,255,255,.06)}
-#hostStrip>div{background:#0A0705}
+#hostStrip{padding-top:10px;background:#080808;border-top:1px solid rgba(255,255,255,.06)}
+#hostStrip>div{background:#080808}
 #pinnedBar .pad,#pinnedBar{padding-left:10px;padding-right:10px}
 
 /* rail: icons only, words come from the tooltip / on tap */
