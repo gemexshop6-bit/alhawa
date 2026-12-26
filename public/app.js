@@ -739,7 +739,14 @@ let remoteVideoTrack = null;
 let qMode = (() => { try { return localStorage.getItem('alhawa_q') || 'auto'; } catch { return 'auto'; } })();
 function applyQuality() {
   if (!remoteVideoTrack || typeof remoteVideoTrack.setVideoQuality !== 'function') return;
-  try { remoteVideoTrack.setVideoQuality(qMode === 'high' ? 'high' : qMode === 'low' ? 'low' : undefined); } catch {}
+  /* "auto" is decided here, not by the player: a phone-sized stage gets the sharp layer, a small window the middle one */
+  let want = 'high';
+  if (qMode === 'low') want = 'low';
+  else if (qMode !== 'high') {
+    const w = ($('#stageVideo') && $('#stageVideo').getBoundingClientRect().width) || window.innerWidth || 360;
+    want = w >= 340 ? 'high' : 'medium';
+  }
+  try { remoteVideoTrack.setVideoQuality(want); } catch {}
 }
 function paintQChip() {
   const el = $('#qChip'); if (!el) return;
@@ -1803,7 +1810,9 @@ async function connectLive(id, host, tokenP) {
     try { await lk?.disconnect(); } catch {}
     /* adaptiveStream + dynacast: each viewer gets the layer their connection can carry, and unused layers stop */
     lk = new LK.Room({
-      adaptiveStream: true,
+      /* the picture layer is chosen by our own quality chip, not by the player's size guess:
+         with adaptiveStream on, a phone was landing on the 180p layer and the stream looked broken */
+      adaptiveStream: false,
       dynacast: true,
       videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution },
       publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] }
