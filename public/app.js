@@ -170,7 +170,7 @@ async function login() {
     if (m === 'banned') return toast('الحساب محظور');
     if (m === 'bad_pin') return toast('الاسم ده مستخدم بالفعل — الـPIN غلط، أو اختار اسم تاني');
     if (m === 'pin_required') return toast('اكتب PIN ٤ أرقام');
-    toast('حصل خطأ، جرب تاني');
+    toast('حصل خطأ، جرّب تاني');
   }
 }
 $('#loginBtn').onclick = login;
@@ -2806,7 +2806,7 @@ if ($('#boxBtn')) $('#boxBtn').onclick = async () => {
   try {
     const r = await api('/api/luckybox', { method: 'POST', body: '{}' });
     setCoins(r.coins);
-    $('#boxResult').textContent = r.prize ? ('كسبت ' + r.prize + ' كوين') : 'مفيش حظ المرة دي — جرب تاني بعد شوية';
+    $('#boxResult').textContent = r.prize ? ('كسبت ' + r.prize + ' كوين') : 'مفيش حظ المرة دي — جرّب تاني بعد شوية';
     toast(r.prize ? ('صندوق الحظ: +' + r.prize + ' كوين') : 'صندوق الحظ: مفيش مكسب');
     loadMissions();
   } catch (e) {
