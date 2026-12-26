@@ -144,10 +144,10 @@ body{font-size:14px}
 
 /* ---------- viewer room: 9:16 stage, chat floating over the video, compact bottom panel ---------- */
 #wbottom{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;flex-direction:column;
-  background:#0B0806;border-top:1px solid rgba(255,255,255,.06)}
+  background:#0E0E0E;border-top:1px solid rgba(255,255,255,.07)}
 #s-room:not(.viewer) #wbottom{display:none}
 /* the picture keeps the whole area above the panel, so a 9:16 stream is a real 9:16 stage */
-#s-room.viewer .vidwrap{height:calc(100% - var(--panel-h,150px))}
+#s-room.viewer .vidwrap{height:calc(100% - var(--wb-h,var(--panel-h,150px)))}
 #s-room.viewer .vshade{background:linear-gradient(180deg,rgba(4,3,2,.45) 0%,rgba(4,3,2,.06) 30%,rgba(4,3,2,0) 62%,rgba(4,3,2,.35) 100%)}
 
 /* chat: one row per message, opaque bubbles, rows never overlap or clip */
@@ -157,12 +157,12 @@ body{font-size:14px}
 .wchat .msg{flex:0 0 auto;align-items:flex-start;gap:6px;row-gap:4px}
 .wchat .msg .lvpill{margin-inline-start:6px}
 .wchat .msg .scpill{margin-inline-start:6px}
-.wchat .msg .u{background:#171009;border-radius:9px;padding:1px 7px;text-shadow:none}
-.wchat .msg .tx{background:#120C08;border:1px solid rgba(255,255,255,.16);backdrop-filter:none;
+.wchat .msg .u{background:#1F1F1F;border-radius:9px;padding:1px 7px;text-shadow:none}
+.wchat .msg .tx{background:#151515;border:1px solid rgba(255,255,255,.13);backdrop-filter:none;
   box-shadow:0 3px 12px rgba(0,0,0,.5);padding:6px 10px}
 .wchat .msg.giftmsg .tx{background:rgba(var(--acc-rgb),.16);border-color:rgba(var(--acc-rgb),.45)}
 .wchat .msg .scpill,.wchat .msg .lvpill,.wchat .msg .utitle{box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.wchat .chempty,.wchat .chfail{background:rgba(10,8,6,.82);border-color:rgba(255,255,255,.14)}
+.wchat .chempty,.wchat .chfail{background:rgba(14,14,14,.9);border-color:rgba(255,255,255,.14)}
 
 /* bottom panel: supporters strip (collapsed) + quick gifts + input */
 #wpanel{position:relative;border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:9px;
@@ -672,3 +672,12 @@ input,.field input{min-height:24px}
   #s-room.viewer #hostStrip{display:none!important}
   #s-room.viewer #vidFallback{padding:64px 20px 20px!important}
 }
+
+/* viewer top bar: the host name gets the room it needs, the buttons stay small */
+#s-room.viewer .topbar .hostchip{min-width:0;flex:1 1 auto;overflow:hidden}
+#s-room.viewer .topbar .hostchip>div:last-child{min-width:0;overflow:hidden}
+#s-room.viewer .topbar .hn,#s-room.viewer .topbar .hs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#s-room.viewer #followBtn{font-size:10.5px;padding:0 9px;height:30px;border-radius:10px}
+#s-room.viewer .topbar .pill{padding:0 8px;height:30px}
+/* a taller picture: the comments list never eats more than a third of the screen */
+#s-room.viewer .wchat{max-height:32vh}

@@ -947,6 +947,12 @@ function measurePanel() {
   if (!wp) return;
   const h = Math.round(wp.getBoundingClientRect().height || 0);
   if (h > 0) document.documentElement.style.setProperty('--panel-h', h + 'px');
+  /* the picture gets everything the chat + panel do not use, so the stage is never half covered */
+  const wb = $('#wbottom');
+  if (wb && wb.getClientRects().length) {
+    const hb = Math.round(wb.getBoundingClientRect().height || 0);
+    if (hb > 0) document.documentElement.style.setProperty('--wb-h', hb + 'px');
+  }
 }
 if (window.ResizeObserver && $('#wpanel')) { panelRO = new ResizeObserver(measurePanel); panelRO.observe($('#wpanel')); }
 window.addEventListener('resize', measurePanel);
@@ -2047,7 +2053,7 @@ async function enterRoom(id, host) {
   if ($('#promoteBtn')) $('#promoteBtn').style.display = host ? 'flex' : 'none';
   if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
-  $('#watchGift').style.display = host ? 'none' : '';
+  $('#watchGift').style.display = 'none';
   $('#watchClose').style.display = host ? 'none' : '';
   if ($('#roomRotate')) $('#roomRotate').style.display = host ? 'none' : '';
   show('room');
