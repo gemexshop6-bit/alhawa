@@ -1962,6 +1962,14 @@ async function enterRoom(id, host) {
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
   streamEndedShown = false;
+  if (roomEndPoll) { clearInterval(roomEndPoll); roomEndPoll = null; }
+  if (!host) {
+    /* a viewer should never sit on a dead stage: check now and then whether the host closed the stream */
+    roomEndPoll = setInterval(async () => {
+      if (curScreen !== 'room' || !roomId || isHost) return;
+      try { const d = await api('/api/rooms/' + roomId); if (d && d.room && d.room.ended) { clearInterval(roomEndPoll); roomEndPoll = null; showStreamEnded(); } } catch {}
+    }, 15000);
+  }
   const s = $('#s-room');
   s.classList.toggle('viewer', !host);
   const wb = $('#wbottom');
@@ -2239,6 +2247,7 @@ function showEndSummary(sum) {
 }
 if ($('#esOk')) $('#esOk').onclick = () => { $('#endSummary').style.display = 'none'; show('home'); };
 let endedAlready = false;
+let roomEndPoll = null;
 $('#roomEnd').onclick = async () => {
   const ok = await askConfirm('إنهاء البث؟', 'البث هيقفل على كل المشاهدين ومش هتقدر ترجع لنفس البث تاني.', 'إنهاء البث');
   if (!ok) return;
