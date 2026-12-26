@@ -723,6 +723,7 @@ async function loadProfile() {
     if (fresh?.user) { session.user = { ...u, ...fresh.user }; localStorage.setItem('alhawa', JSON.stringify(session)); u = session.user; }
   } catch {}
   $('#profName').textContent = u.name;
+  api('/api/follow?userId=' + encodeURIComponent(u.id)).then(d => { if ($('#statFollowers')) $('#statFollowers').textContent = d.followers || 0; }).catch(() => {});
   $('#profTag').textContent = '@' + u.name + (u.title ? ' · ' + u.title : '');
   if ($('#titleVal')) $('#titleVal').textContent = u.title || 'للداعمين فقط — اكتب لقب يظهر جنب اسمك';
   try {
