@@ -2524,14 +2524,28 @@ if ($('#railLike')) $('#railLike').onclick = async () => {
     toast(r.already ? 'انت عملت لايك للبث ده' : 'عملت لايك');
   } catch { toast('مش قادر أعمل لايك'); }
 };
-if ($('#railShare')) $('#railShare').onclick = async () => {
+function shareRoom() {
   const url = location.origin + '/?room=' + encodeURIComponent(roomId || '');
-  const data = { title: document.querySelector('#roomTitle')?.textContent || 'على الهوا', text: 'تعالى شوف البث ده على على الهوا', url };
-  try {
-    if (navigator.share) { await navigator.share(data); return; }
-    await navigator.clipboard.writeText(url);
-    toast('اتنسخ لينك البث');
-  } catch { toast('لينك البث: ' + url); }
+  const title = ($('#roomTitle')?.textContent || 'على الهوا').trim();
+  const text = 'تعالى شوف «' + title + '» على على الهوا';
+  openSheet('شارك البث',
+    `<div class="sheet-kv" style="border:0;padding:4px 2px"><span>اللينك</span><b style="font-size:11px;direction:ltr;max-width:60%;overflow:hidden;text-overflow:ellipsis">${esc(url)}</b></div>
+     <button class="sheet-cta" id="shCopy">انسخ اللينك</button>
+     <a class="sheetrow" id="shWa" href="https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}" target="_blank" rel="noopener"
+        style="margin-top:10px;text-decoration:none;justify-content:center;gap:8px">
+       <svg class="ic" style="width:17px;height:17px;stroke:#22D97A;fill:none;stroke-width:1.9"><use href="#i-send"/></svg> ابعت على واتساب</a>`,
+    box => {
+      box.querySelector('#shCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(url); toast('اتنسخ لينك البث'); closeSheet(); }
+        catch { toast('اللينك: ' + url); }
+      };
+    });
+}
+if ($('#railShare')) $('#railShare').onclick = async () => {
+  if (navigator.share) {
+    try { await navigator.share({ title: 'على الهوا', text: 'تعالى شوف البث ده على على الهوا', url: location.origin + '/?room=' + encodeURIComponent(roomId || '') }); return; } catch {}
+  }
+  shareRoom();
 };
 $('#sendGiftBtn').onclick = () => sendSelectedGift();
 
