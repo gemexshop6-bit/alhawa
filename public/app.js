@@ -810,6 +810,14 @@ async function loadProfile() {
   let rooms = [];
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
+  const myLive = rooms.filter(r => !r.endedAt)[0];
+  if ($('#profLiveBar')) {
+    if (myLive) {
+      $('#profLiveBar').style.display = 'flex';
+      $('#profLiveTitle').textContent = myLive.title || 'إنت بتبث دلوقتي';
+      $('#profLiveBar').onclick = () => enterRoom(myLive.id, true);
+    } else $('#profLiveBar').style.display = 'none';
+  }
   $('#profStreams').innerHTML = rooms.length ? `<div class="grid">${rooms.map(roomCard).join('')}</div>`
     : emptyBox('i-play', 'لسه مبدأتش حاجة', 'ابدأ بثك الأول وهتلاقيه هنا');
   $$('#profStreams [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
