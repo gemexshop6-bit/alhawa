@@ -93,13 +93,17 @@ async function earningsFor(env, userId) {
   const st = await getSettings(env);
   const entries = (await getJson(env, 'led:' + userId)) || [];
   const withdrawals = (await getJson(env, 'wd:' + userId)) || [];
+  /* one round of lookups for every distinct room, in parallel: the serial version made the earnings screen crawl */
+  const roomIds = [];
+  for (const e of entries) if (e.roomId && roomIds.indexOf(e.roomId) < 0) roomIds.push(e.roomId);
+  const matureFlags = await Promise.all(roomIds.map(id => roomMature(env, id).catch(() => false)));
   const matureCache = {};
+  for (let i = 0; i < roomIds.length; i++) matureCache[roomIds[i]] = matureFlags[i];
   let total = 0, available = 0;
   const tx = [];
   for (const e of entries) {
     total += e.hostEgp;
-    if (!(e.roomId in matureCache)) matureCache[e.roomId] = await roomMature(env, e.roomId);
-    const mature = matureCache[e.roomId];
+    const mature = !!matureCache[e.roomId];
     if (mature) available += e.hostEgp;
     tx.push({ ...e, mature });
   }
