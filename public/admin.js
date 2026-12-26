@@ -172,6 +172,30 @@ function render() {
   $$('[data-end]').forEach(b => b.onclick = () => { if (!confirm('إنهاء البث؟ هيقفل على المشاهدين.')) return; run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.end, action: 'end' }) }); await load(); }, 'اتنهى البث'); });
   $$('[data-lockchat]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockchat, action: 'lockChat', value: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتقفل الشات' : 'اتفتح الشات'));
   $$('[data-lockgifts]').forEach(b => b.onclick = () => run(async () => { await api('/api/admin/room', { method: 'POST', body: JSON.stringify({ id: b.dataset.lockgifts, action: 'lockGifts', value: b.dataset.val === '1' }) }); await load(); }, b.dataset.val === '1' ? 'اتقفلت الهدايا' : 'اتفتحت الهدايا'));
+  function loadMoney() {
+    api('/api/admin/money').then(d => {
+      const egp = n => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if ($('#moneyBox')) $('#moneyBox').innerHTML = `
+        <div class="li"><div class="grow"><div class="t1">المتاح للمنصة</div><div class="t2">دخل − حصة المذيعين − المسحوب</div></div><div class="tag2 app">${egp(d.available)} ج.م</div></div>
+        <div class="li"><div class="grow"><div class="t1">إجمالي الدخل</div><div class="t2">هدايا + سوبر شات + دخول مدفوع + ترويج</div></div><div class="tag2">${egp(d.gross)} ج.م</div></div>
+        <div class="li"><div class="grow"><div class="t1">حصة المذيعين</div><div class="t2">اللي اتقفل عليهم من كل حركة</div></div><div class="tag2">${egp(d.hostShare)} ج.م</div></div>
+        <div class="li"><div class="grow"><div class="t1">حصة المنصة</div><div class="t2">قبل أي سحب</div></div><div class="tag2">${egp(d.platformShare)} ج.م</div></div>
+        <div class="li"><div class="grow"><div class="t1">اتسحب فعلاً</div><div class="t2">طلبات اتعلّمت «اتحوّل»</div></div><div class="tag2 rej">${egp(d.paidOut)} ج.م</div></div>
+        <div class="li"><div class="grow"><div class="t1">مستني تحويل</div><div class="t2">${d.waitingCount || 0} طلب قيد المراجعة/الموافقة</div></div><div class="tag2">${egp(d.waitingOut)} ج.م</div></div>`;
+      if ($('#moneyLedger')) {
+        const kind = { gift: 'هدية', superchat: 'سوبر شات', entry: 'دخول مدفوع', promo: 'ترويج', payout: 'تحويل لمذيع',
+          gift_p: 'هدية', superchat_p: 'سوبر شات', entry_p: 'دخول مدفوع' };
+        const rows = d.ledger || [];
+        $('#moneyLedger').innerHTML = rows.length ? rows.map(x => `<div class="li">
+          <div class="grow"><div class="t1">${kind[x.kind] || esc(x.kind)}${x.giftName ? ' · ' + esc(x.giftName) : ''}${x.userName ? ' · ' + esc(x.userName) : ''}</div>
+          <div class="t2">${fmtTime(x.at)}${x.roomTitle ? ' · ' + esc(x.roomTitle) : ''}${x.vodafone ? ' · ' + esc(x.vodafone) : ''}</div></div>
+          <div class="tag2 ${x.kind === 'payout' ? 'rej' : ''}">${x.kind === 'payout' ? '−' : '+'}${egp(x.kind === 'payout' ? x.amount : x.platformEgp)} ج.م</div>
+        </div>`).join('') : '<div class="t2">مفيش حركات لسه</div>';
+      }
+    }).catch(() => { if ($('#moneyBox')) $('#moneyBox').innerHTML = '<div class="t2">مش قادر أجيب أرقام المنصة</div>'; });
+  }
+  loadMoney();
+
   api('/api/admin/withdrawals').then(d => {
     const st = { pending: 'قيد المراجعة', approved: 'اتوافق', rejected: 'مرفوض', paid: 'اتحوّل' };
     $('#withdrawals').innerHTML = d.withdrawals.length ? d.withdrawals.map(w => `<div class="li">

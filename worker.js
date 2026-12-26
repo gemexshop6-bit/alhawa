@@ -1433,6 +1433,7 @@ async function handleRequest(req, env, ctx) {
         const led = (await getJson(env, 'led:' + room.hostId)) || [];
         led.push({ id: uid(6), at: Date.now(), kind: 'superchat', roomId: room.id, roomTitle: room.title, giftName: 'سوبر شات', fromId: u.id, from: u.name, coins, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
         await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+        try { const pl = (await getJson(env, 'led:platform')) || []; pl.push({ ...led[led.length-1], kind: led[led.length-1].kind + '_p' }); await putJson(env, 'led:platform', pl.slice(-3000)); } catch {}
         const gh = (await getJson(env, 'gh:' + u.id)) || [];
         gh.push({ at: Date.now(), coins, giftId: 'superchat', roomId: room.id, hostId: room.hostId });
         await putJson(env, 'gh:' + u.id, gh.slice(-1000));
@@ -1463,6 +1464,7 @@ async function handleRequest(req, env, ctx) {
         const led = (await getJson(env, 'led:' + room.hostId)) || [];
         led.push({ id: uid(6), at: Date.now(), kind: 'entry', roomId: room.id, roomTitle: room.title, giftName: 'دخول البث', fromId: u.id, from: u.name, coins: price, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
         await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+        try { const pl = (await getJson(env, 'led:platform')) || []; pl.push({ ...led[led.length-1], kind: led[led.length-1].kind + '_p' }); await putJson(env, 'led:platform', pl.slice(-3000)); } catch {}
       } catch {}
       return j({ ok: true, coins: u.coins });
     }
@@ -1628,6 +1630,7 @@ async function handleRequest(req, env, ctx) {
         const led = (await getJson(env, 'led:' + room.hostId)) || [];
         led.push({ id: uid(6), at: Date.now(), kind: 'gift', roomId: room.id, roomTitle: room.title, giftId: gift.id, giftName: gift.name, fromId: u.id, from: u.name, coins: freeOk ? 0 : gift.price, free: !!freeOk, grossEgp: gross, sharePct, hostEgp, platformEgp: Math.round((gross - hostEgp) * 100) / 100 });
         await putJson(env, 'led:' + room.hostId, led.slice(-2000));
+        try { const pl = (await getJson(env, 'led:platform')) || []; pl.push({ ...led[led.length-1], kind: led[led.length-1].kind + '_p' }); await putJson(env, 'led:platform', pl.slice(-3000)); } catch {}
       }
       events.push(ev);
       if (battleHost) {
@@ -1764,6 +1767,13 @@ async function handleRequest(req, env, ctx) {
           }
           if (!['approved', 'rejected', 'paid'].includes(b.status)) return j({ error: 'bad_status' }, 400);
           w.status = b.status; w.decidedAt = Date.now();
+          if (b.status === 'paid') {
+            try {
+              const pl = (await getJson(env, 'led:platform')) || [];
+              pl.push({ id: uid(6), at: Date.now(), kind: 'payout', amount: Number(w.amount) || 0, userName: w.userName || '', vodafone: w.vodafone || '', withdrawalId: w.id });
+              await putJson(env, 'led:platform', pl.slice(-3000));
+            } catch {}
+          }
           await putJson(env, 'withdrawals', all);
           const list = (await getJson(env, 'wd:' + w.userId)) || [];
           const mine = list.find(x => x.id === w.id);
@@ -1772,6 +1782,25 @@ async function handleRequest(req, env, ctx) {
           return j({ ok: true });
         }
         return j({ withdrawals: all.slice(-200).reverse() });
+      }
+      if (p === '/api/admin/money') {
+        const led = (await getJson(env, 'led:platform')) || [];
+        const payouts = led.filter(x => x.kind === 'payout');
+        const rows = led.filter(x => x.kind !== 'payout');
+        const r2 = n => Math.round(n * 100) / 100;
+        const gross = r2(rows.reduce((a, x) => a + (Number(x.grossEgp) || 0), 0));
+        const hostShare = r2(rows.reduce((a, x) => a + (Number(x.hostEgp) || 0), 0));
+        const platformShare = r2(rows.reduce((a, x) => a + (Number(x.platformEgp) || 0), 0));
+        const paidOut = r2(payouts.reduce((a, x) => a + (Number(x.amount) || 0), 0));
+        const all = (await getJson(env, 'withdrawals')) || [];
+        const waiting = all.filter(w => w.status === 'pending' || w.status === 'approved');
+        return j({
+          gross, hostShare, platformShare, paidOut,
+          waitingOut: r2(waiting.reduce((a, w) => a + (Number(w.amount) || 0), 0)),
+          available: r2(platformShare - paidOut),
+          waitingCount: waiting.length,
+          ledger: led.slice(-200).reverse()
+        });
       }
       if (p === '/api/admin/errors') {
         const list = (await getJson(env, 'errs')) || [];
