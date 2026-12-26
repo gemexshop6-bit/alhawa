@@ -41,11 +41,16 @@
 
     <div style="position:relative;z-index:2;padding:30px 22px 0">
       <div class="h2" style="font-size:19px">ادخل باسمك وابدأ</div>
-      <div class="sub" style="margin-top:5px">مفيش باسورد ولا تسجيل طويل. اسمك وبس.</div>
+      <div class="sub" style="margin-top:5px">اسمك بيخصك لوحدك، وPIN ٤ أرقام بيفضل معاك على الجهاز.</div>
 
       <div class="field" style="margin-top:15px">
         <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-user"/></svg>
         <input id="nameInput" placeholder="اسمك" autocomplete="off" maxlength="24" style="text-align:right">
+      </div>
+
+      <div class="field" style="margin-top:9px">
+        <svg class="ic" style="width:19px;height:19px;stroke:#A89689"><use href="#i-shield"/></svg>
+        <input id="pinInput" placeholder="PIN ٤ أرقام" inputmode="numeric" autocomplete="off" maxlength="4" style="text-align:right;letter-spacing:6px">
       </div>
 
       <div class="cta" id="loginBtn" style="margin-top:21px;height:50px">يلا ندخل
@@ -301,7 +306,7 @@
         <div class="field"><input id="customCoins" placeholder="اكتب عدد الكوينز" inputmode="numeric" maxlength="8"></div>
         <div class="row between" style="margin-top:9px">
           <div class="sub" style="font-size:11px">من 10 لـ 3,000,000 كوين</div>
-          <div style="font-size:13px;font-weight:900;color:#FFDC85" id="customPrice">—</div>
+          <div style="font-size:13px;font-weight:900;color:#FFDC85" id="customPrice"></div>
         </div>
       </div>
     </div>

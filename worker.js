@@ -1192,19 +1192,33 @@ async function handleRequest(req, env, ctx) {
 
     if (p === '/api/login' && req.method === 'POST') {
       const b = await req.json().catch(()=>({}));
-      const name = clean(b.name, 24).replace(/[<>\/]/g, '');
+      const name = clean(b.name, 24).replace(/[<>\/]/g, '').trim();
       if (name.length < 2) return j({ error:'name_required' }, 400);
-      let userId = await env.KV.get('n:' + name);
+      const pin = String(b.pin == null ? '' : b.pin).replace(/\D/g, '');
+      const nameKey = 'n:' + name.toLowerCase();
+      let userId = await env.KV.get(nameKey);
+      if (!userId) userId = await env.KV.get('n:' + name);
       let u = userId ? await getJson(env, 'u:' + userId) : null;
+      if (u && u.banned) return j({ error:'banned' }, 403);
       if (!u) {
-        u = { id: uid(), name, coins: 0, banned: false };
-        userId = u.id;
+        if (pin.length !== 4) return j({ error:'pin_required', isNew:true }, 400);
+        const nu = { id: uid(), name, coins: 0, banned: false };
+        nu.pin = await sha256hex(pin + ':' + nu.id);
+        await putJson(env, 'u:' + nu.id, nu);
+        await env.KV.put(nameKey, nu.id);
+        u = nu;
+      } else if (!u.pin) {
+        /* accounts made before the PIN existed: the first login sets it */
+        if (pin.length !== 4) return j({ error:'pin_required', isNew:false }, 400);
+        u.pin = await sha256hex(pin + ':' + u.id);
         await putJson(env, 'u:' + u.id, u);
-        await env.KV.put('n:' + name, u.id);
+        await env.KV.put(nameKey, u.id);
+      } else {
+        if (pin.length !== 4) return j({ error:'pin_required' }, 401);
+        if ((await sha256hex(pin + ':' + u.id)) !== u.pin) return j({ error:'bad_pin' }, 401);
       }
-      if (u.banned) return j({ error:'banned' }, 403);
       const t = uid(20);
-      await env.KV.put('t:' + t, u.id, { expirationTtl: 604800 });
+      await env.KV.put('t:' + t, u.id, { expirationTtl: 15552000 });
       return j({ token: t, user: pub(u) });
     }
 

@@ -157,12 +157,20 @@ $$('[data-back]').forEach(b => b.onclick = () => show(backTarget || 'home'));
 /* ---------- auth ---------- */
 async function login() {
   const name = $('#nameInput').value.trim();
+  const pin = (($('#pinInput') && $('#pinInput').value) || '').replace(/\D/g, '');
   if (name.length < 2) return toast('اكتب اسمك الأول');
+  if (pin.length !== 4) return toast('الـPIN لازم ٤ أرقام');
   try {
-    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ name }) });
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ name, pin }) });
     session = d; localStorage.setItem('alhawa', JSON.stringify(d));
     paintUser(); show('home');
-  } catch (e) { toast(e.message === 'banned' ? 'الحساب محظور' : 'حصل خطأ، جرب تاني'); }
+  } catch (e) {
+    const m = e.message;
+    if (m === 'banned') return toast('الحساب محظور');
+    if (m === 'bad_pin') return toast('الاسم ده مستخدم بالفعل — الـPIN غلط، أو اختار اسم تاني');
+    if (m === 'pin_required') return toast('اكتب PIN ٤ أرقام');
+    toast('حصل خطأ، جرب تاني');
+  }
 }
 $('#loginBtn').onclick = login;
 /* change the display name (name-only login, so the name is the identity) */
@@ -787,7 +795,7 @@ async function loadProfile() {
   try { rooms = (await api('/api/rooms')).rooms.filter(r => r.hostId === u.id || r.hostName === u.name); } catch {}
   $('#statStreams').textContent = rooms.length;
   $('#profStreams').innerHTML = rooms.length ? `<div class="grid">${rooms.map(roomCard).join('')}</div>`
-    : emptyBox('i-play', 'لسه مبثتش حاجة', 'ابدأ بثك الأول وهتلاقيه هنا');
+    : emptyBox('i-play', 'لسه مبدأتش حاجة', 'ابدأ بثك الأول وهتلاقيه هنا');
   $$('#profStreams [data-room]').forEach(el => el.onclick = () => enterRoom(el.dataset.room, false));
 }
 
@@ -2911,7 +2919,7 @@ $('#shotInput').onchange = e => {
 let coinEgp = 0.5;
 $('#customCoins').addEventListener('input', e => {
   const n = Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')));
-  if (!n) { $('#customPrice').textContent = '—'; return; }
+  if (!n) { $('#customPrice').textContent = ''; return; }
   if (n < 10) { $('#customPrice').textContent = 'الحد الأدنى 10 كوين'; return; }
   if (n > 3000000) { $('#customPrice').textContent = 'الحد الأقصى 3,000,000 كوين'; return; }
   $('#customPrice').textContent = Math.round(n * coinEgp) + ' جنيه';
@@ -2934,7 +2942,7 @@ $('#topupBtn').onclick = async () => {
     $('#senderInput').value = ''; shotData = null;
     $('#shotPreview').style.display = 'none'; $('#shotPreview').src = '';
     $('#uploadTitle').textContent = 'ارفع صورة التحويل'; $('#uploadSub').textContent = 'من معرض الصور · صورة واحدة';
-    $('#customCoins').value = ''; $('#customPrice').textContent = '—';
+    $('#customCoins').value = ''; $('#customPrice').textContent = '';
     loadWallet();
   } catch { toast('مش قادر أبعت الطلب'); }
 };
