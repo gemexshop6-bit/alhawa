@@ -1,5 +1,5 @@
 /* على الهوا — service worker: الشبكة الأول، والكاش لما النت يقطع */
-const CACHE = 'alhawa-v1';
+const CACHE = 'alhawa-v2';
 const SHELL = ['/', '/app.css', '/app.js', '/assets/styles.css', '/assets/sprite.js', '/manifest.webmanifest', '/assets/icon-192.png'];
 
 self.addEventListener('install', e => {

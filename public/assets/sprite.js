@@ -1,8 +1,8 @@
 const SPRITE = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-  <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16C464"/><stop offset="1" stop-color="#22D97A"/></linearGradient>
-  <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16C464"/><stop offset=".55" stop-color="#0E9F4F"/><stop offset="1" stop-color="#22D97A"/></linearGradient>
+  <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc3)"/></linearGradient>
+  <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset=".55" stop-color="var(--acc2)"/><stop offset="1" stop-color="var(--acc3)"/></linearGradient>
 <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4.5 4.5 0 0 1 5 0"/><circle cx="12" cy="19.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20h8M12 16.5V20"/></symbol>
 </defs>
@@ -48,6 +48,7 @@ const SPRITE = `
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 11v2M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></symbol>
 <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5h16l-1.4-9-4.1 3.6L12 5.5l-2.5 6.6L5.4 8.5z"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M2.5 9.5A6.5 6.5 0 0 1 6 4.2"/><path d="M2.2 4.4v5.1h5.1"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z" fill="currentColor" stroke="none"/></symbol>
 </svg>`;
 document.addEventListener('DOMContentLoaded',()=>{document.body.insertAdjacentHTML('afterbegin',SPRITE);});

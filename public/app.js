@@ -1,8 +1,5 @@
 /* على الهوا — app logic */
-/* accent preview: ?theme=gold|blue|red swaps one colour, the layout stays exactly the same */
 try {
-  const th = new URLSearchParams(location.search).get('theme');
-  if (['gold', 'blue', 'red', 'ice', 'burgundy'].indexOf(th) > -1) document.documentElement.classList.add('theme-' + th), document.addEventListener('DOMContentLoaded', () => document.body.classList.add('theme-' + th));
 } catch {}
 
 const $ = s => document.querySelector(s);
@@ -316,7 +313,7 @@ if ($('#shw')) {
 function thumbUrl(r) { return r && r.thumbAt ? ('/api/rooms/' + r.id + '/thumb?v=' + r.thumbAt) : ''; }
 const CAT_ICON = { 'ألعاب': 'i-play', 'موسيقى': 'i-wave', 'دردشة': 'i-users', 'طبخ': 'i-fire', 'ترفيه': 'i-star', 'رياضة': 'i-trend' };
 function catIcon(c) { return CAT_ICON[c] || 'i-users'; }
-/* no still yet: the host's own initials on a soft green tile — a person, never a bare letter or an empty block */
+/* no still yet: the host's own initials on a soft accent tile — a person, never a bare letter or an empty block */
 function phHTML(r) {
   const nm = ((r && (r.hostName || r.name)) || '').trim();
   const ini = /^[\u0600-\u06FF]/.test(nm) ? nm.slice(0, 2) : nm.charAt(0).toUpperCase();
@@ -1481,12 +1478,12 @@ async function openHostTools() {
     const left = Math.round(us.left).toLocaleString('en-US');
     const warn = us.left <= 60;
     usageRow = `<div class="sheetrow" style="border-color:${warn ? 'rgba(255,45,85,.5)' : 'rgba(var(--acc3-rgb),.35)'}">
-      <span>دقايق المشاهدة<span style="display:block;font-size:10.5px;font-weight:700;color:${warn ? '#FF9AAE' : '#8FA396'};margin-top:2px">فاضل ${left} دقيقة الشهر ده${warn ? ' — قربت تخلص' : ''}</span></span></div>`;
+      <span>دقايق المشاهدة<span style="display:block;font-size:10.5px;font-weight:700;color:${warn ? '#FF9AAE' : '#8C93A3'};margin-top:2px">فاضل ${left} دقيقة الشهر ده${warn ? ' — قربت تخلص' : ''}</span></span></div>`;
   } catch {}
   const chatOn = !!roomMeta?.chatLocked;
   const giftsOff = !!roomMeta?.giftsDisabled;
   const row = (id, label, sub, on) => `<button class="sheetrow" id="${id}" style="${on ? 'border-color:rgba(var(--acc3-rgb),.5);background:rgba(var(--acc-rgb),.10)' : ''}">
-      <span>${label}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${sub}</span></span>
+      <span>${label}<span style="display:block;font-size:10.5px;font-weight:700;color:#8C93A3;margin-top:2px">${sub}</span></span>
       ${on ? '<svg class="tick"><use href="#i-check"/></svg>' : ''}</button>`;
   openSheet('أدوات البث',
     usageRow +
@@ -2052,6 +2049,7 @@ async function enterRoom(id, host) {
   $('#roomBack').style.display = host ? '' : 'none';
   $('#watchGift').style.display = host ? 'none' : '';
   $('#watchClose').style.display = host ? 'none' : '';
+  if ($('#roomRotate')) $('#roomRotate').style.display = host ? 'none' : '';
   show('room');
   /* paint the header from the card the user just tapped, before the network answers */
   const seed = roomCache[id];
@@ -2287,7 +2285,7 @@ async function showStreamEnded() {
   let list = [];
   try { const d = await api('/api/rooms'); list = (d.rooms || []).filter(r => r.id !== roomId).slice(0, 3); } catch {}
   const rows = list.map(r => `<button class="sheetrow" data-go-room="${r.id}">
-      <span>${esc(r.title)}<span style="display:block;font-size:10.5px;font-weight:700;color:#8FA396;margin-top:2px">${esc(r.hostName)} · ${r.viewers || 0} بيتفرج</span></span>
+      <span>${esc(r.title)}<span style="display:block;font-size:10.5px;font-weight:700;color:#8C93A3;margin-top:2px">${esc(r.hostName)} · ${r.viewers || 0} بيتفرج</span></span>
       <span style="color:#FF2D55;font-size:9.5px;font-weight:900;letter-spacing:.4px">LIVE</span></button>`).join('');
   openSheet('البث خلص',
     (rows || '<div class="sub" style="padding:6px 2px 4px;font-size:12px">مفيش بث شغال دلوقتي — تقدر تبدأ انت وتكون أول واحد.</div>')
@@ -2337,6 +2335,15 @@ $('#roomEnd').onclick = async () => {
 };
 $('#roomBack').onclick = leaveRoom;
 $('#watchClose').onclick = leaveRoom;
+/* full-screen landscape: the comments move into the side box the moment the phone turns */
+if ($('#roomRotate')) $('#roomRotate').onclick = async () => {
+  const el = document.documentElement;
+  try {
+    if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+    if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock('landscape'); toast('البث بقى بالعرض'); return; }
+  } catch (e) {}
+  toast('لف الموبايل بالعرض وشوف التعليقات على الجنب');
+};
 $('#followBtn').onclick = toggleFollow;
 
 /* ---------- chat ---------- */
