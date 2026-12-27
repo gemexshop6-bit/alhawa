@@ -2227,6 +2227,11 @@ async function enterRoom(id, host) {
   const tokenP = api('/api/token?room=' + id).catch(() => null);   /* and the stream ticket is fetched alongside the room */
   roomId = id; isHost = host;
   window.__liveRoomId = host ? id : null;
+  /* the stream belongs to the app, not to the screen: a reload must find it again */
+  try {
+    if (host) localStorage.setItem('alhawa_live', JSON.stringify({ id, at: Date.now() }));
+    else localStorage.removeItem('alhawa_live');
+  } catch {}
   paintLiveBack();
   streamEndedShown = false;
   if (roomEndPoll) { clearInterval(roomEndPoll); roomEndPoll = null; }
@@ -2468,6 +2473,7 @@ async function leaveRoom() {
   try { await lk?.disconnect(); } catch {}
   if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
   lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
+  try { localStorage.removeItem('alhawa_live'); } catch {}
   videoAttached = false; showVidFallback(false);
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
   if (giftTimer) { clearInterval(giftTimer); giftTimer = null; }
@@ -2512,7 +2518,7 @@ async function showStreamEnded() {
     box => {
       box.querySelectorAll('[data-go-room]').forEach(b => b.onclick = () => { closeSheet(); leaveRoom(); enterRoom(b.dataset.goRoom, false); });
       const g = box.querySelector('#seLive');
-      if (g) g.onclick = () => { closeSheet(); leaveRoom(); show('golive', { back: true }); };
+      if (g) g.onclick = () => { closeSheet(); if (window.__liveRoomId) { enterRoom(window.__liveRoomId, true); return; } show('golive', { back: true }); };
     });
 }
 
@@ -3274,5 +3280,11 @@ $('#topupBtn').onclick = async () => {
 
 /* ---------- boot ---------- */
 $$('[data-go]').forEach(b => b._b = 1);
-if (session) { paintUser(); show('home'); openLinkedRoom(); } else { show('login'); }
+if (session) {
+  paintUser();
+  let resume = null;
+  try { const r = JSON.parse(localStorage.getItem('alhawa_live') || 'null'); if (r && r.id && Date.now() - (r.at || 0) < 6 * 3600 * 1000) resume = r.id; } catch {}
+  if (resume) { window.__liveRoomId = resume; enterRoom(resume, true); }
+  else { show('home'); openLinkedRoom(); }
+} else { show('login'); }
 window.addEventListener('beforeunload', () => { if (isHost && roomId) navigator.sendBeacon('/api/rooms/' + roomId + '/end'); });
