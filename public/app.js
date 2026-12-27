@@ -1201,7 +1201,7 @@ function startThumbLoop() {
 
 
 /* ---------- cameras: any other device on the host's account can be a camera ---------- */
-let camStream = null, camRoom = null, camFacing = 'environment';
+let camStream = null, camRoom = null, camFacing = 'environment', camDevFX = null;
 function camLinkFor(id) { return location.origin + '/?cam=' + (id || roomId || ''); }
 async function startCameraMode(id) {
   const state = $('#camState');
@@ -1223,14 +1223,46 @@ async function startCameraMode(id) {
     try { await camRoom?.disconnect(); } catch {}
     camRoom = new LK.Room({ adaptiveStream: false, dynacast: false, videoCaptureDefaults: { resolution: LK.VideoPresets.h720.resolution }, publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360] } });
     await camRoom.connect(tok.url, tok.token);
-    const track = camStream.getVideoTracks()[0];
-    await camRoom.localParticipant.publishTrack(track);
+    camDevFX = camFXStart(camStream.getVideoTracks()[0], camFXState);
+    camDevPaintPreview();
+    await camRoom.localParticipant.publishTrack(camDevFX ? camDevFX.track : camStream.getVideoTracks()[0], { name: 'camera', source: 'camera' });
     if (state) state.textContent = 'الكاميرا شغالة — سيب الشاشة دي مفتوحة';
   } catch (e) {
     if (state) state.textContent = e && e.message === 'not_host' ? 'الحساب ده مش صاحب البث' : 'مش قادر أوصل الكاميرا بالبث — جرّب تاني';
   }
 }
+function camDevPaintPreview() {
+  const v = $('#camVideo');
+  if (!v) return;
+  const st = camFXState;
+  v.style.filter = camFXCss(st);
+  v.style.transform = (st.mirror ? 'scaleX(-1) ' : '') + 'scale(' + Math.max(1, st.zoom || 1) + ')';
+}
+/* changing resolution or framerate needs a fresh track on the camera device too */
+async function camDevRebuild() {
+  if (!camRoom || !camStream) return false;
+  const old = camDevFX;
+  const fx = camFXStart(camStream.getVideoTracks()[0], camFXState);
+  if (!fx) return false;
+  try { await camRoom.localParticipant.publishTrack(fx.track, { name: 'camera', source: 'camera' }); }
+  catch { fx.stop(); return false; }
+  if (old) { old.on = false; if (old.raf) cancelAnimationFrame(old.raf); try { old.track.stop(); } catch {} }
+  camDevFX = fx;
+  camDevPaintPreview();
+  return true;
+}
+if ($('#camFxBtn')) $('#camFxBtn').onclick = () => {
+  const wasRes = camFXState.res + ':' + camFXState.fps;
+  openCamFxSheet();
+  const prevClose = window.__sheetBack;
+  window.__sheetBack = () => {
+    if (prevClose) { try { prevClose(); } catch {} }
+    camDevPaintPreview();
+    if (wasRes !== camFXState.res + ':' + camFXState.fps) camDevRebuild().catch(() => {});
+  };
+};
 function stopCameraMode() {
+  if (camDevFX) { camDevFX.stop(); camDevFX = null; }
   try { camStream && camStream.getTracks().forEach(t => t.stop()); } catch {}
   camStream = null;
   try { camRoom && camRoom.disconnect(); } catch {}
@@ -1245,13 +1277,16 @@ if ($('#camFlip')) $('#camFlip').onclick = async () => {
   try {
     const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: false });
     const t = next.getVideoTracks()[0];
+    if (camStream) camStream.getTracks().forEach(x => x.stop());
+    camStream = next;
+    if (camDevFX) { camDevFX.on = false; if (camDevFX.raf) cancelAnimationFrame(camDevFX.raf); try { camDevFX.track.stop(); } catch {} camDevFX = null; }
+    camDevFX = camFXStart(t, camFXState);
+    camDevPaintPreview();
     if (camRoom && camRoom.localParticipant) {
       const pubs = camRoom.localParticipant.videoTrackPublications;
       for (const p of pubs.values()) { try { await camRoom.localParticipant.unpublishTrack(p.track, true); } catch {} }
-      await camRoom.localParticipant.publishTrack(t);
+      await camRoom.localParticipant.publishTrack(camDevFX ? camDevFX.track : t, { name: 'camera', source: 'camera' });
     }
-    if (camStream) camStream.getTracks().forEach(x => x.stop());
-    camStream = next;
     const v = $('#camVideo'); if (v) { v.srcObject = next; v.play().catch(() => {}); }
   } catch { toast('الكاميرا التانية مش متاحة'); }
 };
