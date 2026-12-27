@@ -1238,6 +1238,7 @@ function stopCameraMode() {
   const v = $('#camVideo'); if (v) v.srcObject = null;
   location.href = '/';
 }
+if ($('#railCamFx')) $('#railCamFx').onclick = () => openCamFxSheet();
 if ($('#camStop')) $('#camStop').onclick = stopCameraMode;
 if ($('#camFlip')) $('#camFlip').onclick = async () => {
   camFacing = camFacing === 'user' ? 'environment' : 'user';
@@ -1263,6 +1264,179 @@ if ($('#camCopy')) $('#camCopy').onclick = async () => {
   const v = ($('#camLink') || {}).value || '';
   try { await navigator.clipboard.writeText(v); toast('اللينك اتنسخ'); } catch { toast('انسخه من فوق'); }
 };
+
+/* ---------- camera picture: what leaves the phone is a canvas, so the look travels with the stream ---------- */
+const CAM_FILTERS = {
+  none: { label: 'بدون', css: '' },
+  warm: { label: 'دافي', css: 'sepia(.28) saturate(1.18) contrast(1.05)' },
+  cool: { label: 'بارد', css: 'hue-rotate(-14deg) saturate(1.08) brightness(1.03)' },
+  mono: { label: 'أبيض وأسود', css: 'grayscale(1) contrast(1.12)' },
+  cine: { label: 'سينمائي', css: 'contrast(1.18) saturate(.88) brightness(.94) sepia(.12)' },
+  neon: { label: 'نيون', css: 'saturate(1.75) hue-rotate(10deg) contrast(1.12) brightness(1.04)' }
+};
+const CAM_FX_DEFAULT = { mirror: false, zoom: 1, filter: 'none', bright: 1, contrast: 1, sat: 1, smooth: 0, res: 720, fps: 30 };
+let camFX = null;                       /* the running canvas pipeline for the host's own camera */
+const camFXState = (() => {
+  try { return Object.assign({}, CAM_FX_DEFAULT, JSON.parse(localStorage.getItem('alhawa_camfx') || '{}')); }
+  catch { return Object.assign({}, CAM_FX_DEFAULT); }
+})();
+function camFXSave() { try { localStorage.setItem('alhawa_camfx', JSON.stringify(camFXState)); } catch {} }
+function camFXCss(st) {
+  const f = (CAM_FILTERS[st.filter] || CAM_FILTERS.none).css;
+  return 'brightness(' + st.bright + ') contrast(' + st.contrast + ') saturate(' + st.sat + ')' +
+    (st.smooth > 0 ? ' blur(' + st.smooth + 'px)' : '') + (f ? ' ' + f : '');
+}
+function camFXStart(videoTrack, st) {
+  if (!videoTrack) return null;
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+  v.srcObject = new MediaStream([videoTrack]);
+  v.play().catch(() => {});
+  const h = st.res >= 1080 ? 1080 : 720;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(h * 16 / 9); cv.height = h;
+  const ctx = cv.getContext('2d');
+  const fx = { st, cv, ctx, v, on: true, src: videoTrack };
+  const draw = () => {
+    if (!fx.on) return;
+    const w = cv.width, hh = cv.height;
+    const z = Math.max(1, Math.min(3, st.zoom || 1));
+    const sw = w / z, sh = hh / z;
+    ctx.save();
+    ctx.filter = camFXCss(st);
+    if (st.mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    try { ctx.drawImage(v, (w - sw) / 2, (hh - sh) / 2, sw, sh, 0, 0, w, hh); } catch {}
+    ctx.restore();
+    fx.raf = requestAnimationFrame(draw);
+  };
+  draw();
+  fx.stream = cv.captureStream(Math.max(15, Math.min(60, st.fps || 30)));
+  fx.track = fx.stream.getVideoTracks()[0];
+  fx.stop = () => {
+    fx.on = false;
+    if (fx.raf) cancelAnimationFrame(fx.raf);
+    try { fx.track.stop(); } catch {}
+    try { fx.src.stop(); } catch {}
+  };
+  return fx;
+}
+/* the host's camera goes out as the canvas track instead of the raw camera track */
+async function camFXAttachHost() {
+  if (!lk || !isHost || camFX) return false;
+  let pub = null;
+  lk.localParticipant.videoTrackPublications.forEach(p => { if (!pub && p.track && p.track.mediaStreamTrack) pub = p; });
+  if (!pub) return false;
+  let clone;
+  try { clone = pub.track.mediaStreamTrack.clone(); } catch { return false; }
+  const fx = camFXStart(clone, camFXState);
+  if (!fx) return false;
+  try { await lk.localParticipant.unpublishTrack(pub.track, true); } catch {}
+  try { await lk.localParticipant.publishTrack(fx.track, { name: 'camera', source: 'camera' }); }
+  catch { fx.stop(); return false; }
+  camFX = fx;
+  const sv = $('#stageVideo');
+  if (sv) { sv.srcObject = new MediaStream([fx.track]); sv.play().catch(() => {}); }
+  camFXSave();
+  return true;
+}
+/* resolution and framerate cannot change inside a running track: rebuild it and swap the publication */
+async function camFXRebuild() {
+  if (!camFX || !lk) return false;
+  const old = camFX;
+  const fx = camFXStart(old.src, camFXState);
+  if (!fx) return false;
+  try { await lk.localParticipant.unpublishTrack(old.track, false); } catch {}
+  try { await lk.localParticipant.publishTrack(fx.track, { name: 'camera', source: 'camera' }); }
+  catch { fx.stop(); return false; }
+  old.on = false;
+  if (old.raf) cancelAnimationFrame(old.raf);
+  try { old.track.stop(); } catch {}
+  camFX = fx;
+  const sv = $('#stageVideo');
+  if (sv) { sv.srcObject = new MediaStream([fx.track]); sv.play().catch(() => {}); }
+  return true;
+}
+function camFXDetach() { if (camFX) { camFX.stop(); camFX = null; } }
+
+function openCamFxSheet() {
+  const st = camFXState;
+  const row = (label, inner) => '<div class="fxrow"><div class="fxlbl">' + label + '</div>' + inner + '</div>';
+  const chips = Object.keys(CAM_FILTERS).map(k =>
+    '<button class="fxchip' + (st.filter === k ? ' on' : '') + '" data-f="' + k + '">' + CAM_FILTERS[k].label + '</button>').join('');
+  const sl = (id, val, min, max, step) =>
+    '<input class="fxrange" id="' + id + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '">';
+  openSheet('إعدادات الكاميرا', `
+    <div class="fxwrap">
+      <div class="fxsec">الشكل</div>
+      <div class="fxchips">${chips}</div>
+      ${row('مرايا', '<button class="fxtog' + (st.mirror ? ' on' : '') + '" id="fxMirror">' + (st.mirror ? 'مقفول' : 'مفتوح') + '</button>')}
+      ${row('زووم', sl('fxZoom', st.zoom, 1, 3, 0.1) + '<span class="fxval" id="fxZoomV">' + Number(st.zoom).toFixed(1) + '×</span>')}
+      <div class="fxsec">الضوء واللون</div>
+      ${row('سطوع', sl('fxBright', st.bright, 0.6, 1.6, 0.02) + '<span class="fxval" id="fxBrightV">' + Math.round(st.bright * 100) + '%</span>')}
+      ${row('تباين', sl('fxContrast', st.contrast, 0.6, 1.8, 0.02) + '<span class="fxval" id="fxContrastV">' + Math.round(st.contrast * 100) + '%</span>')}
+      ${row('تشبع', sl('fxSat', st.sat, 0, 2, 0.02) + '<span class="fxval" id="fxSatV">' + Math.round(st.sat * 100) + '%</span>')}
+      ${row('تنعيم', sl('fxSmooth', st.smooth, 0, 6, 0.5) + '<span class="fxval" id="fxSmoothV">' + (st.smooth ? st.smooth + 'px' : 'مقفول') + '</span>')}
+      <div class="fxsec">الجودة</div>
+      <div class="fxchips" id="fxRes">${[720, 1080].map(r => '<button class="fxchip' + (st.res === r ? ' on' : '') + '" data-r="' + r + '">' + (r === 720 ? '٧٢٠p' : '١٠٨٠p') + '</button>').join('')}</div>
+      <div class="fxchips" id="fxFps" style="margin-top:8px">${[24, 30].map(f => '<button class="fxchip' + (st.fps === f ? ' on' : '') + '" data-p="' + f + '">' + f + ' فريم</button>').join('')}</div>
+      <button class="btn ghost fxreset" id="fxReset">رجّع الافتراضي</button>
+      <div class="fxnote">${camFX ? 'التغيير بيظهر في البث على طول' : 'الشكل بيتحفظ ويتطبق أول ما الكاميرا تشتغل'}</div>
+    </div>`, slot => {
+      slot.querySelectorAll('.fxchip[data-f]').forEach(b => b.onclick = () => {
+        camFXState.filter = b.dataset.f;
+        slot.querySelectorAll('.fxchip[data-f]').forEach(x => x.classList.toggle('on', x === b));
+        camFXSave();
+      });
+      const mir = slot.querySelector('#fxMirror');
+      if (mir) mir.onclick = () => {
+        camFXState.mirror = !camFXState.mirror;
+        mir.classList.toggle('on', camFXState.mirror);
+        mir.textContent = camFXState.mirror ? 'مقفول' : 'مفتوح';
+        camFXSave();
+      };
+      const bind = (id, key, fmt, toVal) => {
+        const el = slot.querySelector('#' + id);
+        if (!el) return;
+        el.oninput = () => {
+          const v = toVal ? toVal(Number(el.value)) : Number(el.value);
+          camFXState[key] = v;
+          const lab = slot.querySelector('#' + id + 'V');
+          if (lab) lab.textContent = fmt(v);
+        };
+        el.onchange = () => camFXSave();
+      };
+      bind('fxZoom', 'zoom', v => v.toFixed(1) + '×');
+      bind('fxBright', 'bright', v => Math.round(v * 100) + '%');
+      bind('fxContrast', 'contrast', v => Math.round(v * 100) + '%');
+      bind('fxSat', 'sat', v => Math.round(v * 100) + '%');
+      bind('fxSmooth', 'smooth', v => (v ? v + 'px' : 'مقفول'));
+      slot.querySelectorAll('#fxRes .fxchip').forEach(b => b.onclick = async () => {
+        if (camFXState.res === Number(b.dataset.r)) return;
+        camFXState.res = Number(b.dataset.r);
+        slot.querySelectorAll('#fxRes .fxchip').forEach(x => x.classList.toggle('on', x === b));
+        camFXSave();
+        toast('بغيّر الدقة…');
+        const ok = await camFXRebuild();
+        toast(ok ? 'الدقة بقت ' + (camFXState.res === 1080 ? '١٠٨٠p' : '٧٢٠p') : 'مش قادر أغيّر الدقة دلوقتي');
+      });
+      slot.querySelectorAll('#fxFps .fxchip').forEach(b => b.onclick = async () => {
+        if (camFXState.fps === Number(b.dataset.p)) return;
+        camFXState.fps = Number(b.dataset.p);
+        slot.querySelectorAll('#fxFps .fxchip').forEach(x => x.classList.toggle('on', x === b));
+        camFXSave();
+        const ok = await camFXRebuild();
+        toast(ok ? 'الفريمات بقت ' + camFXState.fps : 'مش قادر أغيّر الفريمات دلوقتي');
+      });
+      const rst = slot.querySelector('#fxReset');
+      if (rst) rst.onclick = async () => {
+        Object.assign(camFXState, CAM_FX_DEFAULT);
+        camFXSave();
+        openCamFxSheet();
+        await camFXRebuild();
+        toast('رجّعت الإعدادات الافتراضية');
+      };
+    });
+}
 
 /* the host's stage: every other camera becomes a tile, and the host picks which one is the scene */
 const camFeeds = new Map();
@@ -2250,6 +2424,8 @@ async function enterRoom(id, host) {
   $$('#s-room > .rail, #s-room > .chat, #s-room > .inputbar').forEach(el => el.style.display = host ? '' : 'none');
   $('#roomEnd').style.display = host ? '' : 'none';
   if ($('#roomTools')) $('#roomTools').style.display = host ? '' : 'none';
+  if ($('#railCamFx')) $('#railCamFx').style.display = host ? '' : 'none';
+  if ($('#railCamFxLbl')) $('#railCamFxLbl').style.display = host ? '' : 'none';
   if ($('#promoteBtn')) $('#promoteBtn').style.display = host ? 'flex' : 'none';
   if ($('#recBtn')) $('#recBtn').style.display = host ? 'inline-flex' : 'none';
   $('#roomBack').style.display = host ? '' : 'none';
@@ -2436,6 +2612,7 @@ async function connectLive(id, host, tokenP) {
         catch { showVidFallback(true, 'مفيش كاميرا على الجهاز ده — ضيف كاميرا من موبايل تاني واختارها من الشريط'); }
       }
       lk.localParticipant.videoTrackPublications.forEach(pub => { if (pub.track) attachTrack(pub.track); });
+      camFXAttachHost().catch(() => {});
     }
     lkWasConnected = true;
     netBar(null);
@@ -2473,6 +2650,7 @@ async function leaveRoom() {
   try { await lk?.disconnect(); } catch {}
   if (hostScreenStream) { hostScreenStream.getTracks().forEach(t => t.stop()); hostScreenStream = null; }
   lk = null; roomId = null; lkWasConnected = false; window.__liveRoomId = null;
+  camFXDetach();
   try { localStorage.removeItem('alhawa_live'); } catch {}
   videoAttached = false; showVidFallback(false);
   if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
