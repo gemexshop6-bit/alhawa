@@ -1660,7 +1660,14 @@ function paintHostStrip() {
   const v = $('#roomViewers')?.textContent || '0';
   const coins = roomMeta?.coins || 0;
   if ($('#hostStats')) $('#hostStats').innerHTML = '<span dir="ltr">' + v + '</span> مشاهد · <span dir="ltr">' + coins + '</span> كوين';
-  if ($('#hostLockChat')) $('#hostLockChat').textContent = roomMeta?.chatLocked ? 'فتح الشات' : 'قفل الشات';
+  /* the button is an icon: the state lives in its tooltip and its colour, never in text that would eat the icon */
+  if ($('#hostLockChat')) {
+    const locked = !!roomMeta?.chatLocked;
+    $('#hostLockChat').setAttribute('title', locked ? 'فتح الشات' : 'قفل الشات');
+    $('#hostLockChat').setAttribute('aria-label', locked ? 'فتح الشات' : 'قفل الشات');
+    $('#hostLockChat').style.background = locked ? 'rgba(var(--acc-rgb),.22)' : 'rgba(255,255,255,.07)';
+    $('#hostLockChat').style.borderColor = locked ? 'rgba(var(--acc-rgb),.55)' : 'rgba(255,255,255,.16)';
+  }
 }
 
 /* host tools in one place: one sheet instead of hunting across the rail */
