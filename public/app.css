@@ -689,3 +689,10 @@ input,.field input{min-height:24px}
 @media (orientation:landscape) and (max-height:560px){
   #s-room.viewer .topbar .hostchip{flex:0 0 auto;max-width:32vw}
 }
+
+/* the host top bar at phone width: the record control is the dot, and the host chip
+   truncates with an ellipsis instead of being cut mid-word */
+#s-room:not(.viewer) #recBtn{min-width:36px;padding:0;justify-content:center}
+#s-room:not(.viewer) #recLbl{display:none}
+#s-room:not(.viewer) .topbar .hostchip .hs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#s-room:not(.viewer) .topbar .hostchip .hn{max-width:100%}
