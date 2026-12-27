@@ -3287,4 +3287,6 @@ if (session) {
   if (resume) { window.__liveRoomId = resume; enterRoom(resume, true); }
   else { show('home'); openLinkedRoom(); }
 } else { show('login'); }
-window.addEventListener('beforeunload', () => { if (isHost && roomId) navigator.sendBeacon('/api/rooms/' + roomId + '/end'); });
+/* a reload or a switch to another app is not the end of the stream: the room keeps its last heartbeat,
+   the host comes back into it, and only an explicit end (or four silent minutes) closes it */
+window.addEventListener('pagehide', () => { if (isHost && roomId) { try { navigator.sendBeacon('/api/rooms/' + roomId + '/heartbeat', '{}'); } catch {} } });
