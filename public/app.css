@@ -725,3 +725,4 @@ input,.field input{min-height:24px}
   background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-size:10px;font-weight:800;color:#C6B6A9}
 .authpt .ic{width:12px;height:12px;stroke:var(--acc);fill:none;stroke-width:2}
 #s-login{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#s-login{padding-bottom:0}
