@@ -285,6 +285,87 @@ const pub = u => ({ id: u.id, name: u.name, coins: u.coins, banned: u.banned, ve
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 /* Workers' WebCrypto refuses PBKDF2 above 100,000 iterations, so 100k is the ceiling on this platform. */
 const PBKDF2_ROUNDS = 100000;
+
+/* ---- transactional email ---- */
+function mailerKind(env) {
+  if (env.MAILJET_KEY && env.MAILJET_SECRET) return 'mailjet';
+  if (env.BREVO_KEY) return 'brevo';
+  if (env.RESEND_KEY) return 'resend';
+  return null;
+}
+async function sendMail(env, m) {
+  const kind = mailerKind(env);
+  const fromEmail = env.MAIL_FROM_EMAIL || 'no-reply@alhawa.app';
+  const fromName = env.MAIL_FROM_NAME || 'على الهوا';
+  if (!kind) return { ok: false, error: 'no_mailer' };
+  try {
+    if (kind === 'mailjet') {
+      const r = await fetch('https://api.mailjet.com/v3.1/send', {
+        method: 'POST',
+        headers: { 'Authorization': 'Basic ' + btoa(env.MAILJET_KEY + ':' + env.MAILJET_SECRET), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ Messages: [{ From: { Email: fromEmail, Name: fromName }, To: [{ Email: m.to, Name: m.toName || m.to }], Subject: m.subject, TextPart: m.text, HTMLPart: m.html }] })
+      });
+      if (!r.ok) return { ok: false, error: 'mailjet_' + r.status, detail: (await r.text()).slice(0, 200) };
+      return { ok: true };
+    }
+    if (kind === 'brevo') {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': env.BREVO_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: { email: fromEmail, name: fromName }, to: [{ email: m.to, name: m.toName || m.to }], subject: m.subject, textContent: m.text, htmlContent: m.html })
+      });
+      if (!r.ok) return { ok: false, error: 'brevo_' + r.status, detail: (await r.text()).slice(0, 200) };
+      return { ok: true };
+    }
+    if (kind === 'resend') {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: fromName + ' <' + fromEmail + '>', to: [m.to], subject: m.subject, text: m.text, html: m.html })
+      });
+      if (!r.ok) return { ok: false, error: 'resend_' + r.status, detail: (await r.text()).slice(0, 200) };
+      return { ok: true };
+    }
+  } catch (e) {
+    return { ok: false, error: 'mail_threw', detail: String(e && e.message || e).slice(0, 160) };
+  }
+  return { ok: false, error: 'no_mailer' };
+}
+function codeEmail(kind, code, name) {
+  const what = kind === 'reset' ? 'استرجاع كلمة السر' : 'تأكيد إيميلك';
+  const text = 'أهلاً ' + (name || '') + '،\n\nكود ' + what + ' على «على الهوا» هو: ' + code + '\n\nالكود صالح ١٥ دقيقة. لو مش انت اللي طلبته، تجاهل الرسالة.\n\nعلى الهوا — Alhawa, Alexandria, Egypt';
+  const html = '<div style="font-family:system-ui,Segoe UI,Arial;direction:rtl;text-align:right;color:#111">'
+    + '<p style="font-size:15px">أهلاً ' + escapeHtml(name || '') + '،</p>'
+    + '<p style="font-size:14px">كود ' + what + ' على «على الهوا»:</p>'
+    + '<div style="font-size:34px;font-weight:900;letter-spacing:10px;color:#2563EB;padding:14px 0">' + code + '</div>'
+    + '<p style="font-size:12px;color:#666">الكود صالح ١٥ دقيقة. لو مش انت اللي طلبته، تجاهل الرسالة.</p>'
+    + '<p style="font-size:11px;color:#999;margin-top:18px">على الهوا — Alhawa, Alexandria, Egypt</p></div>';
+  return { subject: 'كود ' + what + ' — على الهوا', text, html };
+}
+function escapeHtml(v) { return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+async function sendCode(env, user, kind) {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const m = codeEmail(kind, code, user.name);
+  const r = await sendMail(env, { to: user.email, toName: user.name, subject: m.subject, text: m.text, html: m.html });
+  if (!r.ok) return { sent: false, error: r.error };
+  await putJson(env, (kind === 'reset' ? 'rc:' : 'vc:') + user.id, { c: code, e: Date.now() + 15 * 60 * 1000, tries: 0 });
+  return { sent: true };
+}
+async function checkCode(env, userId, kind, code) {
+  const key = (kind === 'reset' ? 'rc:' : 'vc:') + userId;
+  const rec = await getJson(env, key);
+  if (!rec) return 'code_missing';
+  if (Date.now() > rec.e) { try { await env.KV.delete(key); } catch {} return 'code_expired'; }
+  if ((rec.tries || 0) >= 6) return 'code_locked';
+  if (rec.c !== code) {
+    rec.tries = (rec.tries || 0) + 1;
+    await putJson(env, key, rec);
+    return 'code_wrong';
+  }
+  try { await env.KV.delete(key); } catch {}
+  return null;
+}
+
 function pwOk(pw) { return typeof pw === 'string' && pw.length >= 8 && pw.length <= 200; }
 function unb64url(s) { const t = String(s).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0)); }
 async function hashPassword(pw) {
@@ -1305,7 +1386,62 @@ async function handleRequest(req, env, ctx) {
       await env.KV.put('em:' + email, nu.id);
       const t = await newSession(env, nu);
       try { await addXp(env, nu.id, 1); } catch {}
-      return j({ token: t, user: pub(nu), needsEmailVerify: true });
+      let mailed = false;
+      if (mailerKind(env)) { try { mailed = (await sendCode(env, nu, 'verify')).sent; } catch {} }
+      return j({ token: t, user: pub(nu), needsEmailVerify: !mailed, mailer: Boolean(mailerKind(env)) });
+    }
+
+    /* ---- email: one door, whichever provider key the deployment has ---- */
+    if (p === '/api/auth/verify/send' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const email = String(b.email || '').trim().toLowerCase();
+      const uid2 = await env.KV.get('em:' + email);
+      const u = uid2 ? await getJson(env, 'u:' + uid2) : null;
+      if (!u) return j({ error: 'no_account' }, 404);
+      if (u.emailVerified) return j({ ok: true, already: true });
+      const r = await sendCode(env, u, 'verify');
+      if (!r.sent) return j({ error: 'mail_unavailable' }, 503);
+      return j({ ok: true, sent: true });
+    }
+    if (p === '/api/auth/verify' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const email = String(b.email || '').trim().toLowerCase();
+      const code = String(b.code || '').replace(/\D/g, '');
+      const uid2 = await env.KV.get('em:' + email);
+      const u = uid2 ? await getJson(env, 'u:' + uid2) : null;
+      if (!u) return j({ error: 'no_account' }, 404);
+      const bad = await checkCode(env, u.id, 'verify', code);
+      if (bad) return j({ error: bad }, 400);
+      u.emailVerified = true;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true, user: pub(u) });
+    }
+    if (p === '/api/auth/forgot' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const email = String(b.email || '').trim().toLowerCase();
+      const uid2 = await env.KV.get('em:' + email);
+      const u = uid2 ? await getJson(env, 'u:' + uid2) : null;
+      /* the answer is the same whether or not the address is known: no account discovery from here */
+      if (!u) return j({ ok: true });
+      const r = await sendCode(env, u, 'reset');
+      if (!r.sent) return j({ error: 'mail_unavailable' }, 503);
+      return j({ ok: true });
+    }
+    if (p === '/api/auth/reset' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const email = String(b.email || '').trim().toLowerCase();
+      const code = String(b.code || '').replace(/\D/g, '');
+      const pw = String(b.password || '');
+      if (!pwOk(pw)) return j({ error: 'password_short' }, 400);
+      const uid2 = await env.KV.get('em:' + email);
+      const u = uid2 ? await getJson(env, 'u:' + uid2) : null;
+      if (!u) return j({ error: 'no_account' }, 404);
+      const bad = await checkCode(env, u.id, 'reset', code);
+      if (bad) return j({ error: bad }, 400);
+      u.pw = await hashPassword(pw);
+      u.emailVerified = true;
+      await putJson(env, 'u:' + u.id, u);
+      return j({ ok: true });
     }
 
     if (p === '/api/auth/login' && req.method === 'POST') {
