@@ -177,6 +177,10 @@ if (camParam) { setTimeout(() => startCameraMode(camParam), 60); }
 
 /* ---------- auth: email + password, with a one-time migration for accounts made before passwords ---------- */
 let authMode = 'login';      // login | signup | migrate
+function authClearFields() {
+  ['#emailInput', '#pwInput', '#pinInput'].forEach(sel => { const el = $(sel); if (el) el.value = ''; });
+  const m = $('#authMsg'); if (m) { m.textContent = ''; m.style.display = 'none'; }
+}
 function authPaint() {
   const login = authMode === 'login', signup = authMode === 'signup', mig = authMode === 'migrate';
   $('#tabLogin').classList.toggle('on', login);
@@ -189,6 +193,8 @@ function authPaint() {
     : (signup ? 'الاسم بيظهر للناس، والإيميل بيخصك إنت بس.' : 'اسمك أو إيميلك، وكلمة السر.');
   $('#loginBtn').firstChild.textContent = mig ? 'حوّل الحساب' : (signup ? 'اعمل الحساب' : 'دخول');
   const m = $('#authMsg'); if (m) m.style.display = 'none';
+  if ($('#nameInput')) $('#nameInput').placeholder = authMode === 'login' ? 'اسمك أو إيميلك' : 'اسمك';
+  if ($('#pwInput')) $('#pwInput').placeholder = authMode === 'signup' ? 'كلمة السر — ٨ حروف على الأقل' : 'كلمة السر';
 }
 function authSay(msg, bad) {
   const m = $('#authMsg'); if (!m) return;
@@ -201,8 +207,8 @@ document.addEventListener('click', e => {
   if (strip) { strip.setAttribute('aria-expanded', 'false'); const b = $('#supList'); if (b) b.hidden = true; }
   show('top', { back: true });
 });
-$('#tabLogin').onclick = () => { authMode = 'login'; authPaint(); };
-$('#tabSignup').onclick = () => { authMode = 'signup'; authPaint(); };
+$('#tabLogin').onclick = () => { authMode = 'login'; authClearFields(); authPaint(); };
+$('#tabSignup').onclick = () => { authMode = 'signup'; authClearFields(); authPaint(); };
 
 const AUTH_ERRORS = {
   name_required: 'اكتب اسم من حرفين على الأقل',
@@ -300,7 +306,7 @@ function setCoins(n) { if (session) { session.user.coins = n; localStorage.setIt
 
 function logout() {
   localStorage.removeItem('alhawa'); session = null;
-  $('#nameInput').value = ''; show('login');
+  $('#nameInput').value = ''; authClearFields(); authPaint(); show('login');
 }
 $('#logoutBtn').onclick = logout; $('#logoutBtn2').onclick = logout;
 
