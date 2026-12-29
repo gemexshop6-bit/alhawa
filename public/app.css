@@ -726,3 +726,6 @@ input,.field input{min-height:24px}
 .authpt .ic{width:12px;height:12px;stroke:var(--acc);fill:none;stroke-width:2}
 #s-login{overflow-y:auto;-webkit-overflow-scrolling:touch}
 #s-login{padding-bottom:0}
+#s-login{scrollbar-width:none}
+#s-login::-webkit-scrollbar{display:none;width:0;height:0}
+#s-login .authcard{margin-bottom:2px}
