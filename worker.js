@@ -288,6 +288,7 @@ const PBKDF2_ROUNDS = 100000;
 
 /* ---- transactional email ---- */
 function mailerKind(env) {
+  if (env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET) return 'gmail';
   if (env.MAILJET_KEY && env.MAILJET_SECRET) return 'mailjet';
   if (env.BREVO_KEY) return 'brevo';
   if (env.RESEND_KEY) return 'resend';
@@ -317,6 +318,20 @@ async function sendMail(env, m) {
       if (!r.ok) return { ok: false, error: 'brevo_' + r.status, detail: (await r.text()).slice(0, 200) };
       return { ok: true };
     }
+    if (kind === 'gmail') {
+      const rt = env.GMAIL_REFRESH_TOKEN || await env.KV.get('mail:gtoken');
+      if (!rt) return { ok: false, error: 'gmail_no_token' };
+      const tok = await gmailAccessToken(env, rt);
+      if (!tok.ok) return { ok: false, error: tok.error };
+      const raw = buildMime({ from: fromEmail, fromName, to: m.to, toName: m.toName, subject: m.subject, text: m.text, html: m.html });
+      const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + tok.access, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw })
+      });
+      if (!r.ok) return { ok: false, error: 'gmail_' + r.status, detail: (await r.text()).slice(0, 200) };
+      return { ok: true };
+    }
     if (kind === 'resend') {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -330,6 +345,53 @@ async function sendMail(env, m) {
     return { ok: false, error: 'mail_threw', detail: String(e && e.message || e).slice(0, 160) };
   }
   return { ok: false, error: 'no_mailer' };
+}
+
+/* ---- Gmail as the mailer: the project's own mailbox, authorised once by its owner ---- */
+function b64urlBytes(bytes) {
+  let bin = '';
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlText(str) { return b64urlBytes(new TextEncoder().encode(str)); }
+function buildMime(m) {
+  const boundary = 'alhawa-' + Math.random().toString(36).slice(2);
+  const encName = m.fromName ? '=?UTF-8?B?' + btoa(unescape(encodeURIComponent(m.fromName))) + '?=' : '';
+  const subj = '=?UTF-8?B?' + btoa(unescape(encodeURIComponent(m.subject))) + '?=';
+  const lines = [
+    'From: ' + (encName ? encName + ' ' : '') + '<' + m.from + '>',
+    'To: <' + m.to + '>',
+    'Subject: ' + subj,
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/alternative; boundary="' + boundary + '"',
+    '',
+    '--' + boundary,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    btoa(unescape(encodeURIComponent(m.text || ''))),
+    '--' + boundary,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    btoa(unescape(encodeURIComponent(m.html || ''))),
+    '--' + boundary + '--',
+    ''
+  ];
+  return b64urlText(lines.join('\r\n'));
+}
+async function gmailAccessToken(env, refresh) {
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: env.GMAIL_CLIENT_ID, client_secret: env.GMAIL_CLIENT_SECRET, refresh_token: refresh, grant_type: 'refresh_token' })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.access_token) return { ok: false, error: 'gmail_refresh_' + r.status };
+    return { ok: true, access: d.access_token };
+  } catch (e) { return { ok: false, error: 'gmail_refresh_threw' }; }
 }
 function codeEmail(kind, code, name) {
   const what = kind === 'reset' ? 'استرجاع كلمة السر' : 'تأكيد إيميلك';
@@ -1392,6 +1454,40 @@ async function handleRequest(req, env, ctx) {
     }
 
     /* ---- email: one door, whichever provider key the deployment has ---- */
+    /* the mailbox owner approves sending once; the refresh token is kept in KV, never in the page */
+    if (p === '/oauth/gmail/start') {
+      if (!env.GMAIL_CLIENT_ID) return j({ error: 'no_client' }, 503);
+      const state = uid() + uid();
+      await env.KV.put('ost:' + state, '1', { expirationTtl: 900 });
+      const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      u.searchParams.set('client_id', env.GMAIL_CLIENT_ID);
+      u.searchParams.set('redirect_uri', new URL(req.url).origin + '/oauth/gmail');
+      u.searchParams.set('response_type', 'code');
+      u.searchParams.set('scope', 'https://www.googleapis.com/auth/gmail.send');
+      u.searchParams.set('access_type', 'offline');
+      u.searchParams.set('prompt', 'consent');
+      u.searchParams.set('state', state);
+      return Response.redirect(u.toString(), 302);
+    }
+    if (p === '/oauth/gmail') {
+      const url = new URL(req.url);
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const okState = state ? await env.KV.get('ost:' + state) : null;
+      if (!okState) return new Response('state', { status: 400 });
+      try { await env.KV.delete('ost:' + state); } catch {}
+      if (!code) return new Response('no code', { status: 400 });
+      const r = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ code, client_id: env.GMAIL_CLIENT_ID, client_secret: env.GMAIL_CLIENT_SECRET, redirect_uri: new URL(req.url).origin + '/oauth/gmail', grant_type: 'authorization_code' })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!d.refresh_token) return new Response('no refresh token: ' + JSON.stringify(d).slice(0, 200), { status: 400 });
+      await env.KV.put('mail:gtoken', d.refresh_token);
+      return new Response('تم — الإيميل جاهز للبعت', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }
+
     if (p === '/api/auth/verify/send' && req.method === 'POST') {
       const b = await req.json().catch(() => ({}));
       const email = String(b.email || '').trim().toLowerCase();
